@@ -125,37 +125,32 @@ ssh opc@10.66.66.1
 The bootstrap script leaves `/var/lib/vpn-agent/csr.pem`. That directory is mode
 0700 and owned by `vpn-agent`, so it is read with `sudo`.
 
-1. Work in a temporary directory outside the repo, so the CA key can never be
-   staged by a stray `git add -A`. The `trap` removes it, with the CA key,
-   even if a later command fails:
+Run this from the repo root, pasted as one block. It works in a temporary
+directory outside the repo, so a stray `git add -A` cannot stage the CA key.
+It runs in a subshell, so the `trap` fires when the block ends, whether signing
+succeeded or not, and the directory (CA key included) is gone. The certificate
+is copied to the VM before that happens. `vpn-agent.service` has
+`ConditionPathExists=/var/lib/vpn-agent/cert.pem`, so it does not start by
+itself when the file appears; the block starts it.
 
-   ```bash
-   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
-   ssh -i <key> -p 2222 opc@localhost 'sudo cat /var/lib/vpn-agent/csr.pem' > "$d/vm.csr"
-   ```
+```bash
+(
+  set -e
+  action=start    # "restart" when rotating
+  d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; umask 077
+  ssh -i <key> -p 2222 opc@localhost 'sudo cat /var/lib/vpn-agent/csr.pem' > "$d/vm.csr"
+  echo "Paste the CA key from the password manager, then press Ctrl-D:"
+  cat > "$d/ca.key"
+  bash infra/vpn/scripts/sign-vm-cert.sh "$d/ca.key" "$PWD/infra/prod/account/vpn-ca.pem" "$d/vm.csr" "$d/vm-cert.pem"
+  scp -i <key> -P 2222 "$d/vm-cert.pem" opc@localhost:cert.pem
+  ssh -i <key> -p 2222 opc@localhost "sudo install -o vpn-agent -g vpn-agent -m 0644 cert.pem /var/lib/vpn-agent/cert.pem && rm cert.pem && sudo restorecon /var/lib/vpn-agent/cert.pem && sudo systemctl $action vpn-agent"
+)
+```
 
-2. Put the CA key from the password manager in `$d/ca.key` and sign:
+The signing script refuses any CSR whose subject is not exactly `CN=vpn-vm`.
+The certificate is valid for 365 days.
 
-   ```bash
-   bash infra/vpn/scripts/sign-vm-cert.sh "$d/ca.key" "$PWD/infra/prod/account/vpn-ca.pem" "$d/vm.csr" "$d/vm-cert.pem"
-   ```
-
-   The script refuses any CSR whose subject is not exactly `CN=vpn-vm`. The
-   certificate is valid for 365 days.
-
-3. Copy the certificate onto the VM, owned by `vpn-agent` with mode 0644, and
-   start the agent. `vpn-agent.service` has
-   `ConditionPathExists=/var/lib/vpn-agent/cert.pem`, so it does not start by
-   itself when the file appears:
-
-   ```bash
-   scp -i <key> -P 2222 "$d/vm-cert.pem" opc@localhost:cert.pem
-   ssh -i <key> -p 2222 opc@localhost 'sudo install -o vpn-agent -g vpn-agent -m 0644 cert.pem /var/lib/vpn-agent/cert.pem && rm cert.pem && sudo restorecon /var/lib/vpn-agent/cert.pem && sudo systemctl start vpn-agent'
-   ```
-
-   Then `rm -rf "$d"` (or close the shell) to remove the CA key and the files.
-
-4. Read the agent's log:
+2. Read the agent's log:
 
    ```bash
    ssh -i <key> -p 2222 opc@localhost 'sudo journalctl -u vpn-agent -n 20'
@@ -191,9 +186,8 @@ Make a new CSR from the existing key, on the VM:
 ssh -i <key> -p 2222 opc@localhost 'sudo -u vpn-agent openssl req -new -key /var/lib/vpn-agent/key.pem -subj /CN=vpn-vm -out /var/lib/vpn-agent/csr.pem'
 ```
 
-Then do steps 1 to 3 of [First certificate](#first-certificate), with its
-temporary directory (the `install` overwrites `cert.pem`), and in step 3 replace `start` with `restart`. Read the
-log as in step 4.
+Then run the block from [First certificate](#first-certificate) with
+`action=restart`, and read the log as in its step 2.
 
 ## Update the agent
 
