@@ -6,3 +6,22 @@ locals {
     sha256 = "b8a1800a9f483674a376170e1eabc0796a4ad3b7ac048670de9346975e9925dc"
   }
 }
+
+locals {
+  agent_dir = "${path.module}/agent"
+
+  # LF line endings, so an apply from Windows ships the same bytes as one from Linux.
+  agent_files = {
+    for f in setunion(fileset(local.agent_dir, "vpn_agent/*.py"), fileset(local.agent_dir, "requirements.txt")) :
+    f => replace(file("${local.agent_dir}/${f}"), "\r\n", "\n")
+  }
+
+  user_data = templatefile("${path.module}/cloud-init.yaml.tftpl", {
+    agent_files           = local.agent_files
+    trust_anchor_arn      = data.terraform_remote_state.prod_account.outputs.vpn_trust_anchor_arn
+    profile_arn           = data.terraform_remote_state.prod_account.outputs.vpn_profile_arn
+    role_arn              = data.terraform_remote_state.prod_account.outputs.vpn_role_arn
+    signing_helper_url    = local.signing_helper.url
+    signing_helper_sha256 = local.signing_helper.sha256
+  })
+}
