@@ -31,6 +31,7 @@ terminal-style command bar (`cd about`, `open bgm-looper`, `theme`, …).
 | Path | Tool | Status |
 |---|---|---|
 | `/tools/bgm-looper` | **BGM Looper** — upload a background-music track, get back a seamlessly looping version: silence trimmed, loudness-normalized, beat-aligned loop point, equal-power crossfaded seam. Output keeps the input's format. | Live |
+| `/tools/vpn` | **VPN** — manage a personal WireGuard VPN with a San Jose exit: add, remove and re-issue peers, with keys made in the browser and shown once as a QR code or `.conf`, and see each peer's last handshake and traffic. The page ships to every environment against that environment's own table, but only production has a VM (Oracle Cloud Always Free), so dev and stage show that the server hasn't reported. Setup is in `docs/runbooks/vpn.md`. | Live in production once the VM is built |
 | `/keystatic` | **Blog CMS** — [Keystatic](https://keystatic.com) in GitHub mode, editing `content/blog/*.mdx` by committing to this repo. | Live |
 | — | **BGM Extractor** — Demucs voice/music separation. Design spec and build plan approved; no code or infra yet (IAM policies already widened for it). | Specced |
 | — | **PDF Restorer** — see `docs/superpowers/specs/2026-08-13-pdf-restorer-design.md`. | Specced |
