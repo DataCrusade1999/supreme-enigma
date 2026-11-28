@@ -119,7 +119,7 @@ SESv2 `SendEmail`, about $0.10 per 1,000 messages, production only. Mail to
 
 A personal WireGuard VPN with a US exit (epic #591). The dashboard at
 `/tools/vpn` writes the desired peer list to a DynamoDB table; the VM polls
-the table, applies changes and writes status back. No port opens on the VM
+the table, applies changes and writes status back. No port is open to the internet
 besides WireGuard's UDP 51820. Design:
 `docs/superpowers/specs/2026-11-28-oci-wireguard-vpn-design.md`; operations:
 `docs/runbooks/vpn.md`.

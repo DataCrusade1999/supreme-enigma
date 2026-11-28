@@ -75,9 +75,10 @@ A fix to `cloud-init.yaml.tftpl` reaches a VM only through a
 Then check the host:
 
 ```bash
-firewall-cmd --get-zone-of-interface=wg0     # wg
-firewall-cmd --zone=wg --query-forward       # no
-sudo firewall-cmd --zone=public --list-all   # no ssh service listed
+sudo firewall-cmd --get-zone-of-interface=wg0     # wg
+sudo firewall-cmd --zone=wg --query-forward       # no
+sudo firewall-cmd --zone=public --list-services   # no ssh, no cockpit
+sudo firewall-cmd --policy=wg-out --list-rich-rules   # reject rules for 169.254.0.0/16 and 10.0.0.0/16
 sudo ausearch -m avc -ts boot                # no denials
 systemctl status wg-quick@wg0
 sudo wg show wg0
@@ -87,6 +88,13 @@ Never run `wg show wg0 private-key` or `wg show wg0 dump`: both print the
 server's private key.
 
 ## Reach the VM through the Bastion
+
+The instance's SSH public key (`ssh_public_key`) is fixed at creation, because
+Terraform ignores `metadata` afterwards. Back up the private key (for example
+`~/.ssh/oci_vpn`) in the password manager next to the CA key. If it is lost and
+no other key is on the VM, the only recovery is a
+[deliberate rebuild](#deliberate-rebuild). `ssh-keygen -p -f ~/.ssh/oci_vpn`
+adds a passphrase.
 
 The VM has no public SSH. Open a port-forwarding session (valid 3 hours):
 
@@ -137,10 +145,12 @@ itself when the file appears; the block starts it.
 (
   set -e
   action=start    # "restart" when rotating
-  d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; umask 077
+  d=$(mktemp -d); trap 'stty echo 2>/dev/null; rm -rf "$d"' EXIT; umask 077
   ssh -i <key> -p 2222 opc@localhost 'sudo cat /var/lib/vpn-agent/csr.pem' > "$d/vm.csr"
-  echo "Paste the CA key from the password manager, then press Ctrl-D:"
+  echo "Paste the CA key from the password manager (nothing is echoed), then press Enter and Ctrl-D:"
+  stty -echo
   cat > "$d/ca.key"
+  stty echo
   bash infra/vpn/scripts/sign-vm-cert.sh "$d/ca.key" "$PWD/infra/prod/account/vpn-ca.pem" "$d/vm.csr" "$d/vm-cert.pem"
   scp -i <key> -P 2222 "$d/vm-cert.pem" opc@localhost:cert.pem
   ssh -i <key> -p 2222 opc@localhost "sudo install -o vpn-agent -g vpn-agent -m 0644 cert.pem /var/lib/vpn-agent/cert.pem && rm cert.pem && sudo restorecon /var/lib/vpn-agent/cert.pem && sudo systemctl $action vpn-agent"
@@ -150,13 +160,13 @@ itself when the file appears; the block starts it.
 The signing script refuses any CSR whose subject is not exactly `CN=vpn-vm`.
 The certificate is valid for 365 days.
 
-2. Read the agent's log:
+Then read the agent's log:
 
-   ```bash
-   ssh -i <key> -p 2222 opc@localhost 'sudo journalctl -u vpn-agent -n 20'
-   ```
+```bash
+ssh -i <key> -p 2222 opc@localhost 'sudo journalctl -u vpn-agent -n 20'
+```
 
-   A written report means the credentials work. A `credential_process` error
+A `report written` line means the credentials work. A `credential_process` error
    means the certificate or the trust anchor is wrong.
 
 ## Check the agent's report
@@ -187,7 +197,7 @@ ssh -i <key> -p 2222 opc@localhost 'sudo -u vpn-agent openssl req -new -key /var
 ```
 
 Then run the block from [First certificate](#first-certificate) with
-`action=restart`, and read the log as in its step 2.
+`action=restart`, and read the log as it describes.
 
 ## Update the agent
 
