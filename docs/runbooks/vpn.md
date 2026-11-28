@@ -125,18 +125,19 @@ ssh opc@10.66.66.1
 The bootstrap script leaves `/var/lib/vpn-agent/csr.pem`. That directory is mode
 0700 and owned by `vpn-agent`, so it is read with `sudo`.
 
-1. Copy the CSR off the VM, through the tunnel:
+1. Work in a temporary directory outside the repo, so the CA key can never be
+   staged by a stray `git add -A`. The `trap` removes it, with the CA key,
+   even if a later command fails:
 
    ```bash
-   ssh -p 2222 opc@localhost 'sudo cat /var/lib/vpn-agent/csr.pem' > vm.csr
+   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
+   ssh -i <key> -p 2222 opc@localhost 'sudo cat /var/lib/vpn-agent/csr.pem' > "$d/vm.csr"
    ```
 
-2. Put the CA key from the password manager in `ca.key`, sign, and delete the
-   key:
+2. Put the CA key from the password manager in `$d/ca.key` and sign:
 
    ```bash
-   bash infra/vpn/scripts/sign-vm-cert.sh ca.key infra/prod/account/vpn-ca.pem vm.csr vm-cert.pem
-   rm ca.key
+   bash infra/vpn/scripts/sign-vm-cert.sh "$d/ca.key" "$PWD/infra/prod/account/vpn-ca.pem" "$d/vm.csr" "$d/vm-cert.pem"
    ```
 
    The script refuses any CSR whose subject is not exactly `CN=vpn-vm`. The
@@ -148,14 +149,16 @@ The bootstrap script leaves `/var/lib/vpn-agent/csr.pem`. That directory is mode
    itself when the file appears:
 
    ```bash
-   scp -P 2222 vm-cert.pem opc@localhost:cert.pem
-   ssh -p 2222 opc@localhost 'sudo install -o vpn-agent -g vpn-agent -m 0644 cert.pem /var/lib/vpn-agent/cert.pem && rm cert.pem && sudo restorecon /var/lib/vpn-agent/cert.pem && sudo systemctl start vpn-agent'
+   scp -i <key> -P 2222 "$d/vm-cert.pem" opc@localhost:cert.pem
+   ssh -i <key> -p 2222 opc@localhost 'sudo install -o vpn-agent -g vpn-agent -m 0644 cert.pem /var/lib/vpn-agent/cert.pem && rm cert.pem && sudo restorecon /var/lib/vpn-agent/cert.pem && sudo systemctl start vpn-agent'
    ```
+
+   Then `rm -rf "$d"` (or close the shell) to remove the CA key and the files.
 
 4. Read the agent's log:
 
    ```bash
-   ssh -p 2222 opc@localhost 'sudo journalctl -u vpn-agent -n 20'
+   ssh -i <key> -p 2222 opc@localhost 'sudo journalctl -u vpn-agent -n 20'
    ```
 
    A written report means the credentials work. A `credential_process` error
@@ -179,17 +182,17 @@ page is live it shows the server online with endpoint `<public_ip>:51820`.
 Do this before the certificate's `notAfter`:
 
 ```bash
-ssh -p 2222 opc@localhost 'sudo openssl x509 -in /var/lib/vpn-agent/cert.pem -noout -enddate'
+ssh -i <key> -p 2222 opc@localhost 'sudo openssl x509 -in /var/lib/vpn-agent/cert.pem -noout -enddate'
 ```
 
 Make a new CSR from the existing key, on the VM:
 
 ```bash
-ssh -p 2222 opc@localhost 'sudo -u vpn-agent openssl req -new -key /var/lib/vpn-agent/key.pem -subj /CN=vpn-vm -out /var/lib/vpn-agent/csr.pem'
+ssh -i <key> -p 2222 opc@localhost 'sudo -u vpn-agent openssl req -new -key /var/lib/vpn-agent/key.pem -subj /CN=vpn-vm -out /var/lib/vpn-agent/csr.pem'
 ```
 
-Then do steps 1 to 3 of [First certificate](#first-certificate) (the `install`
-overwrites `cert.pem`), and in step 3 replace `start` with `restart`. Read the
+Then do steps 1 to 3 of [First certificate](#first-certificate), with its
+temporary directory (the `install` overwrites `cert.pem`), and in step 3 replace `start` with `restart`. Read the
 log as in step 4.
 
 ## Update the agent
@@ -208,7 +211,7 @@ bash infra/vpn/scripts/deploy-agent.sh opc@10.66.66.1
 Through the Bastion tunnel:
 
 ```bash
-SSH_OPTS="-p 2222" bash infra/vpn/scripts/deploy-agent.sh opc@localhost
+SSH_OPTS="-p 2222 -i <key>" bash infra/vpn/scripts/deploy-agent.sh opc@localhost
 ```
 
 ## Deliberate rebuild
@@ -227,9 +230,10 @@ device must be re-issued and the certificate re-signed.
 
 3. Restore the `prevent_destroy = true` line and check that `git diff` shows no
    change to `instance.tf`.
-4. Run [First check after any build](#first-check-after-any-build), then
+4. The new VM has a new host key: `ssh-keygen -R "[localhost]:2222"`.
+5. Run [First check after any build](#first-check-after-any-build), then
    [First certificate](#first-certificate).
-5. Re-issue every device's configuration from the dashboard. The old
+6. Re-issue every device's configuration from the dashboard. The old
    configurations name the old server key.
 
 ## Revoke

@@ -13,6 +13,7 @@ target="$1"
 
 agent="$(cd "$(dirname "$0")/../agent" && pwd)"
 
+# The ${arr[@]+...} expansions keep an empty array from failing under set -u on bash 3.2 (macOS).
 # Word splitting of SSH_OPTS is intended. scp takes -P for the port where ssh
 # takes -p, so build each tool's options from the same variable.
 # shellcheck disable=SC2206
@@ -30,11 +31,11 @@ while [ $i -lt ${#ssh_opts[@]} ]; do
 done
 
 stage="vpn-agent-stage.$$"
-ssh "${ssh_opts[@]}" "$target" "rm -rf $stage && mkdir $stage"
-scp "${scp_opts[@]}" "$agent"/vpn_agent/*.py "$agent/requirements.txt" "$target:$stage/"
+ssh ${ssh_opts[@]+"${ssh_opts[@]}"} "$target" "rm -rf $stage && mkdir $stage"
+scp ${scp_opts[@]+"${scp_opts[@]}"} "$agent"/vpn_agent/*.py "$agent/requirements.txt" "$target:$stage/"
 
 # The install runs as root; the staging dir is removed whether or not it succeeds.
-ssh "${ssh_opts[@]}" "$target" "bash -s" <<REMOTE
+ssh ${ssh_opts[@]+"${ssh_opts[@]}"} "$target" "bash -s" <<REMOTE
 set -euo pipefail
 trap 'rm -rf $stage' EXIT
 # A Windows checkout may have CRLF line endings; the VM wants LF (as Terraform ships it).
