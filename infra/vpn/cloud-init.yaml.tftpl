@@ -18,6 +18,7 @@ write_files:
       [Interface]
       Address = 10.66.66.1/24
       ListenPort = 51820
+      MTU = 1420
       PostUp = wg set %i private-key /etc/wireguard/server.key
 
   - path: /etc/vpn-agent/aws-config
@@ -159,6 +160,9 @@ write_files:
       # 8. firewalld. SSH only from the VCN subnet and from VPN clients; VPN clients
       #    may leave through public, and nothing forwards wg back into wg.
       firewall-cmd --permanent --zone=public --remove-service=ssh
+      if firewall-cmd --permanent --zone=public --query-service=cockpit; then
+        firewall-cmd --permanent --zone=public --remove-service=cockpit
+      fi
       firewall-cmd --permanent --zone=public --add-port=51820/udp
       firewall-cmd --permanent --zone=public --add-masquerade
       firewall-cmd --permanent --zone=public --add-rich-rule='rule family=ipv4 source address=10.0.0.0/24 service name=ssh accept'
@@ -176,6 +180,10 @@ write_files:
       firewall-cmd --permanent --policy=wg-out --add-ingress-zone=wg
       firewall-cmd --permanent --policy=wg-out --add-egress-zone=public
       firewall-cmd --permanent --policy=wg-out --set-target=ACCEPT
+      # Rich rules run before the ACCEPT target: VPN clients may not reach the
+      # instance metadata service (it serves the instance-principal key) or the VCN.
+      firewall-cmd --permanent --policy=wg-out --add-rich-rule='rule family=ipv4 destination address=169.254.0.0/16 reject'
+      firewall-cmd --permanent --policy=wg-out --add-rich-rule='rule family=ipv4 destination address=10.0.0.0/16 reject'
       firewall-cmd --reload
 
       # 9. Services. vpn-agent starts once cert.pem exists.
