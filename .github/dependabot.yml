@@ -60,6 +60,19 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
 
+  - package-ecosystem: pip
+    directory: /infra/vpn/agent
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      pip:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
   # The Lambda base image is pinned by digest (#551); this keeps the digest current.
   - package-ecosystem: docker
     directory: /lambda
@@ -99,6 +112,7 @@ updates:
       - /infra/dev/app
       - /infra/stage/account
       - /infra/stage/app
+      - /infra/vpn
     schedule:
       interval: monthly
     commit-message:
