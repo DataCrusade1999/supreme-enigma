@@ -1,0 +1,187 @@
+#cloud-config
+# Rendered by Terraform's templatefile. The instance ignores metadata changes,
+# so an edit here reaches only a VM built after it.
+
+write_files:
+%{ for path, content in agent_files ~}
+  - path: /opt/vpn-agent/${path}
+    encoding: gz+b64
+    content: ${base64gzip(content)}
+    owner: root:root
+    permissions: '0644'
+%{ endfor ~}
+
+  - path: /etc/wireguard/wg0.conf
+    owner: root:root
+    permissions: '0600'
+    content: |
+      [Interface]
+      Address = 10.66.66.1/24
+      ListenPort = 51820
+      PostUp = wg set %i private-key /etc/wireguard/server.key
+
+  - path: /etc/vpn-agent/aws-config
+    owner: root:root
+    permissions: '0644'
+    content: |
+      [default]
+      region = us-east-1
+      credential_process = /usr/local/bin/aws_signing_helper credential-process --certificate /var/lib/vpn-agent/cert.pem --private-key /var/lib/vpn-agent/key.pem --trust-anchor-arn ${trust_anchor_arn} --profile-arn ${profile_arn} --role-arn ${role_arn}
+
+  - path: /etc/sysctl.d/90-wireguard.conf
+    owner: root:root
+    permissions: '0644'
+    content: |
+      net.ipv4.ip_forward = 1
+
+  # Written before dnf-automatic is installed; rpm keeps an existing config
+  # file, so this is the whole config, not an override.
+  - path: /etc/dnf/automatic.conf
+    owner: root:root
+    permissions: '0644'
+    content: |
+      [commands]
+      upgrade_type = security
+      random_sleep = 0
+      download_updates = yes
+      apply_updates = yes
+
+      [emitters]
+      emit_via = stdio
+
+      [base]
+      debuglevel = 1
+
+  - path: /etc/systemd/system/vpn-agent.service
+    owner: root:root
+    permissions: '0644'
+    content: |
+      [Unit]
+      Description=Keep WireGuard peers in step with DynamoDB
+      Wants=network-online.target
+      After=network-online.target wg-quick@wg0.service
+      Requires=wg-quick@wg0.service
+      ConditionPathExists=/var/lib/vpn-agent/cert.pem
+
+      [Service]
+      User=vpn-agent
+      Group=vpn-agent
+      AmbientCapabilities=CAP_NET_ADMIN
+      CapabilityBoundingSet=CAP_NET_ADMIN
+      Environment=AWS_CONFIG_FILE=/etc/vpn-agent/aws-config
+      WorkingDirectory=/opt/vpn-agent
+      ExecStart=/opt/vpn-agent/venv/bin/python -m vpn_agent.main
+      Restart=always
+      RestartSec=10
+      NoNewPrivileges=yes
+      ProtectSystem=strict
+      ReadWritePaths=/var/lib/vpn-agent
+
+      [Install]
+      WantedBy=multi-user.target
+
+  - path: /etc/systemd/system/needs-restart.service
+    owner: root:root
+    permissions: '0644'
+    content: |
+      [Unit]
+      Description=Reboot when updated packages need it
+
+      [Service]
+      Type=oneshot
+      ExecStart=/bin/sh -c 'needs-restarting -r || systemctl reboot'
+
+  - path: /etc/systemd/system/needs-restart.timer
+    owner: root:root
+    permissions: '0644'
+    content: |
+      [Unit]
+      Description=Weekly reboot check
+
+      [Timer]
+      OnCalendar=weekly
+      Persistent=true
+
+      [Install]
+      WantedBy=timers.target
+
+  # One script so that any failed step, the checksum above all, stops the rest.
+  - path: /usr/local/sbin/vpn-bootstrap.sh
+    owner: root:root
+    permissions: '0700'
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+
+      # 1. Packages. dnf-utils provides needs-restarting.
+      dnf install -y wireguard-tools python3.12 python3.12-pip dnf-automatic dnf-utils openssl
+
+      # 2. IAM Roles Anywhere signing helper, pinned by checksum.
+      helper=/usr/local/bin/aws_signing_helper
+      curl -fsSL --proto '=https' -o "$helper" '${signing_helper_url}'
+      if ! echo '${signing_helper_sha256}  /usr/local/bin/aws_signing_helper' | sha256sum -c -; then
+        rm -f "$helper"
+        echo 'aws_signing_helper checksum mismatch' >&2
+        exit 1
+      fi
+      chmod 755 "$helper"
+
+      # 3. Service user and its state directory (useradd --system makes no home).
+      if ! id vpn-agent >/dev/null 2>&1; then
+        useradd --system --home /var/lib/vpn-agent --shell /sbin/nologin vpn-agent
+      fi
+      install -d -m 0700 -o vpn-agent -g vpn-agent /var/lib/vpn-agent
+
+      # 4. WireGuard server key. Never printed.
+      chmod 700 /etc/wireguard
+      if [ ! -s /etc/wireguard/server.key ]; then
+        (umask 077 && wg genkey > /etc/wireguard/server.key)
+      fi
+      chmod 600 /etc/wireguard/server.key
+
+      # 5. Agent virtualenv.
+      python3.12 -m venv /opt/vpn-agent/venv
+      /opt/vpn-agent/venv/bin/pip install --no-cache-dir --require-hashes -r /opt/vpn-agent/requirements.txt
+
+      # 6. Roles Anywhere key and CSR, as vpn-agent. The CA signs the CSR off the box
+      #    and cert.pem is copied in afterwards.
+      if [ ! -s /var/lib/vpn-agent/key.pem ]; then
+        (umask 077 && runuser -u vpn-agent -- openssl ecparam -name prime256v1 -genkey -noout -out /var/lib/vpn-agent/key.pem)
+      fi
+      runuser -u vpn-agent -- chmod 600 /var/lib/vpn-agent/key.pem
+      runuser -u vpn-agent -- openssl req -new -key /var/lib/vpn-agent/key.pem -subj /CN=vpn-vm -out /var/lib/vpn-agent/csr.pem
+
+      restorecon -R /opt/vpn-agent /var/lib/vpn-agent /etc/wireguard /etc/vpn-agent /usr/local/bin/aws_signing_helper
+
+      # 7. IP forwarding.
+      sysctl --system
+
+      # 8. firewalld. SSH only from the VCN subnet and from VPN clients; VPN clients
+      #    may leave through public, and nothing forwards wg back into wg.
+      firewall-cmd --permanent --zone=public --remove-service=ssh
+      firewall-cmd --permanent --zone=public --add-port=51820/udp
+      firewall-cmd --permanent --zone=public --add-masquerade
+      firewall-cmd --permanent --zone=public --add-rich-rule='rule family=ipv4 source address=10.0.0.0/24 service name=ssh accept'
+      if ! firewall-cmd --permanent --info-zone=wg >/dev/null 2>&1; then
+        firewall-cmd --permanent --new-zone=wg
+      fi
+      firewall-cmd --permanent --zone=wg --add-interface=wg0
+      firewall-cmd --permanent --zone=wg --add-rich-rule='rule family=ipv4 source address=10.66.66.0/24 service name=ssh accept'
+      if firewall-cmd --permanent --zone=wg --query-forward; then
+        firewall-cmd --permanent --zone=wg --remove-forward
+      fi
+      if ! firewall-cmd --permanent --info-policy=wg-out >/dev/null 2>&1; then
+        firewall-cmd --permanent --new-policy=wg-out
+      fi
+      firewall-cmd --permanent --policy=wg-out --add-ingress-zone=wg
+      firewall-cmd --permanent --policy=wg-out --add-egress-zone=public
+      firewall-cmd --permanent --policy=wg-out --set-target=ACCEPT
+      firewall-cmd --reload
+
+      # 9. Services. vpn-agent starts once cert.pem exists.
+      systemctl daemon-reload
+      systemctl enable --now wg-quick@wg0 dnf-automatic.timer needs-restart.timer
+      systemctl enable vpn-agent
+
+runcmd:
+  - [/usr/local/sbin/vpn-bootstrap.sh]
