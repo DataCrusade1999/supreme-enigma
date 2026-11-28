@@ -96,28 +96,68 @@ no other key is on the VM, the only recovery is a
 [deliberate rebuild](#deliberate-rebuild). `ssh-keygen -p -f ~/.ssh/oci_vpn`
 adds a passphrase.
 
-The VM has no public SSH. Open a port-forwarding session (valid 3 hours):
+The VM has no public SSH. The Bastion accepts sessions only from
+`bastion_client_cidr` (your public IP `/32`). Sign in to both clouds first
+([Sign in](#sign-in)); run these from the repo root in Git Bash.
+
+Open a port-forwarding session (valid 3 hours). The command waits until the
+session is ready and prints its OCID:
 
 ```bash
-oci bastion session create-port-forwarding --bastion-id <bastion_id> \
-  --target-private-ip <private_ip> --target-port 22 \
-  --ssh-public-key-file <key.pub> --session-ttl 10800 \
-  --profile personal-oci --auth security_token --region us-sanjose-1
+export AWS_PROFILE=personal OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True
+B=$(terraform -chdir=infra/vpn output -raw bastion_id)
+IP=$(terraform -chdir=infra/vpn output -raw private_ip)
+S=$(oci bastion session create-port-forwarding --bastion-id "$B" \
+  --target-private-ip "$IP" --target-port 22 \
+  --ssh-public-key-file ~/.ssh/oci_vpn.pub --session-ttl 10800 \
+  --display-name owner --profile personal-oci --auth security_token \
+  --wait-for-state SUCCEEDED --wait-for-state FAILED \
+  --query 'data.resources[0].identifier' --raw-output)
+echo "$S"
 ```
 
-Wait for the session's `lifecycle-state` to be `ACTIVE` and copy its OCID. Open
-the tunnel and leave it running:
+Open the tunnel and leave it running:
 
 ```bash
-ssh -i <key> -N -L 2222:<private_ip>:22 \
-  <session-ocid>@host.bastion.us-sanjose-1.oci.oraclecloud.com
+ssh -i ~/.ssh/oci_vpn -o ServerAliveInterval=30 -N -L 2222:$IP:22 \
+  "$S@host.bastion.us-sanjose-1.oci.oraclecloud.com"
 ```
 
 In another shell:
 
 ```bash
-ssh -i <key> -p 2222 opc@localhost
+ssh -i ~/.ssh/oci_vpn -p 2222 opc@localhost
 ```
+
+After a rebuild the VM has a new host key; run
+`ssh-keygen -R "[localhost]:2222"` once before connecting.
+
+### When your public IP has changed
+
+Session creation, or the tunnel, fails when your IP is no longer the one in
+`bastion_client_cidr`. Sessions and tunnels already open keep working. Update
+the allowlist; this changes only the Bastion, in place, and never the VM:
+
+```bash
+curl -s https://checkip.amazonaws.com      # your current IP
+# edit infra/vpn/terraform.tfvars: bastion_client_cidr = "<ip>/32"
+export AWS_PROFILE=personal OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True
+terraform -chdir=infra/vpn plan -var-file=terraform.tfvars -out=vpn.tfplan
+terraform -chdir=infra/vpn apply vpn.tfplan
+```
+
+The plan must say `oci_bastion_bastion.vpn will be updated in-place` and
+`1 to change, 0 to destroy`. Anything touching `oci_core_instance.vpn` means
+stop.
+
+### When the Bastion and the VPN both fail
+
+Use the serial console: Oracle console → Compute → Instances → the VM →
+Console connection → Create local connection, with `~/.ssh/oci_vpn.pub`. It
+does not go through the Bastion or its IP allowlist. Logging in on it needs a
+password for `opc`, which the VM does not have by default; set one over SSH
+while you still have access (`sudo passwd opc`) if you want this path to be
+ready.
 
 ## Reach the VM over the VPN
 
@@ -125,7 +165,7 @@ From a device connected to the VPN, SSH goes to the server's tunnel address and
 the Bastion is not needed:
 
 ```bash
-ssh opc@10.66.66.1
+ssh -i ~/.ssh/oci_vpn opc@10.66.66.1
 ```
 
 Client DNS must be a public resolver (the default 1.1.1.1 and 1.0.0.1), not
