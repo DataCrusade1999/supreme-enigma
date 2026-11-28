@@ -66,12 +66,15 @@ const LAST_HOST = 254;
 const ONLINE_WINDOW_S = 180;
 const CERT_WARNING_S = 30 * 86400;
 
-// WireGuard public key: base64 of exactly 32 bytes. The regex has no multiline
-// flag, so `$` only matches at the end of input and a trailing newline fails.
+// WireGuard public key: canonical base64 of exactly 32 bytes. The regex has no
+// multiline flag, so `$` only matches at the end of input and a trailing
+// newline fails. `atob` ignores non-zero padding bits, so the round trip is
+// what refuses a non-canonical key; the VM agent refuses those too.
 export function isPublicKey(s: string): boolean {
   if (!/^[A-Za-z0-9+/]{43}=$/.test(s)) return false;
   try {
-    return atob(s).length === 32;
+    const raw = atob(s);
+    return raw.length === 32 && btoa(raw) === s;
   } catch {
     return false;
   }

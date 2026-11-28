@@ -151,6 +151,14 @@ describe("isPublicKey", () => {
     expect(isPublicKey(btoa("A".repeat(33)))).toBe(false);
     expect(isPublicKey(btoa("A".repeat(32)))).toBe(true);
   });
+
+  it("isPublicKey refuses a non-canonical key the VM agent would reject", () => {
+    // 44 characters, ends "=", decodes to 32 bytes, but its last character
+    // carries non-zero padding bits, so it isn't what base64 of those bytes is.
+    const nonCanonical = "A".repeat(42) + "B=";
+    expect(atob(nonCanonical).length).toBe(32);
+    expect(isPublicKey(nonCanonical)).toBe(false);
+  });
 });
 
 describe("peerInputSchema", () => {
