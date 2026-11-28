@@ -41,7 +41,8 @@ def test_accepts_int_version_and_missing_peers():
         peer(1, publicKey=key(1) + "\nPostUp = id"),
         peer(1, publicKey=key(1) + "\n"),
         peer(1, publicKey="A" * 43),
-        peer(1, publicKey="A" * 43 + "B"),  # 44 chars, non-canonical trailing bits
+        peer(1, publicKey="A" * 43 + "B"),  # 44 chars but no "=" padding: fails the regex
+        peer(1, publicKey="A" * 42 + "B="),  # passes regex, decodes to 32 bytes; non-zero padding bits fail only the round-trip
         peer(1, address="10.66.66.2/32, 0.0.0.0/0"),
         peer(1, address="10.66.66.1"),
         peer(1, address="10.66.66.255"),
