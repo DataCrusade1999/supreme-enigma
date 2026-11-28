@@ -198,6 +198,18 @@ jobs:
           pytest -v || EXIT_CODE=$?
           echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
 
+      - name: Install VPN agent test dependencies
+        working-directory: infra/vpn/agent
+        run: pip install --require-hashes -r requirements-dev.txt
+
+      - name: Run VPN agent tests
+        id: vpn_agent_pytest
+        working-directory: infra/vpn/agent
+        run: |
+          EXIT_CODE=0
+          pytest -v || EXIT_CODE=$?
+          echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+
       # The release job's changelog scripts. Cheap, and they are the only thing
       # standing between a bad merge base and issue #168 coming back.
       - name: Run CI script tests (Python)
@@ -262,6 +274,7 @@ jobs:
           steps.vitest.outputs.exit_code != '0' ||
           steps.node_scripts.outputs.exit_code != '0' ||
           steps.pytest.outputs.exit_code != '0' ||
+          steps.vpn_agent_pytest.outputs.exit_code != '0' ||
           steps.py_scripts.outputs.exit_code != '0' ||
           steps.playwright.outputs.exit_code != '0'
         run: exit 1

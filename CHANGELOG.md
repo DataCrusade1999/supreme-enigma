@@ -9,6 +9,24 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Added
 
+- Owner-only VPN dashboard at `/tools/vpn`: add, remove and re-issue WireGuard
+  peers, with keys made in the browser and shown once as a QR code or `.conf`
+  (#605). The API refuses a non-canonical public key (#620) and the server's own
+  public key (#622), as the VM agent does.
+- WireGuard VPN server on an Oracle Cloud Always Free VM, kept in sync with the
+  dashboard's table by `vpn-agent`. The Oracle stack in `infra/vpn/` is applied
+  locally only. Includes the CA and certificate signing scripts and the runbook
+  `docs/runbooks/vpn.md` (#611).
+
+### Changed
+
+- CI runs the `vpn-agent` tests in the `test` job, and the Terraform workflow
+  ignores `infra/vpn/**` (#611).
+
+## [1.15.0] - 2026-11-28
+
+### Added
+
 - A DynamoDB table per environment for the VPN dashboard's peers and the VM's
   status report (#596).
 - IAM Roles Anywhere trust anchor, profile and role for the VPN VM, with
