@@ -121,6 +121,15 @@ describe("removePeer and reissuePeer", () => {
     const d = withPeers([peer(2, { publicKey: KEY_A }), peer(3, { publicKey: KEY_B })]);
     expect(codeOf(() => reissuePeer(d, "id-2", KEY_B))).toBe("bad_request");
   });
+
+  it("addPeer and reissuePeer refuse the server's own public key", () => {
+    const d = withPeers([peer(2, { publicKey: KEY_A })]);
+    const input = { id: "x", name: "n", publicKey: KEY_B, now: 1 };
+    expect(codeOf(() => addPeer(d, input, KEY_B))).toBe("bad_request");
+    expect(codeOf(() => reissuePeer(d, "id-2", KEY_B, KEY_B))).toBe("bad_request");
+    // No server report yet: nothing to compare against.
+    expect(addPeer(d, input, null).peers).toHaveLength(2);
+  });
 });
 
 describe("updateSettings", () => {

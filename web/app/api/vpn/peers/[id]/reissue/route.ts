@@ -10,7 +10,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   return withStore(async (store) => {
     const { publicKey } = await parseBody(request, reissueSchema);
-    const desired = await mutateDesired(store, (d) => reissuePeer(d, id, publicKey));
+    const desired = await mutateDesired(store, (d, server) =>
+      reissuePeer(d, id, publicKey, server?.publicKey),
+    );
     const peer = desired.peers.find((p) => p.id === id);
     if (!peer) throw new VpnError("conflict");
     return NextResponse.json({ desired, peer });
