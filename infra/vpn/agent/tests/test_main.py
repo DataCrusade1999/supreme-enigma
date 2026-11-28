@@ -244,3 +244,30 @@ def test_parse_not_after():
 def test_parse_not_after_rejects_garbage():
     with pytest.raises(ValueError):
         parse_not_after("nothing here")
+
+
+def test_run_forever_survives_a_raising_tick(monkeypatch):
+    a = agent(FakeTable(), FakeRun())
+    polls, reports = [], []
+
+    def poll():
+        polls.append(1)
+        if len(polls) == 1:
+            raise KeyError("bad item " + PRIV)
+
+    monkeypatch.setattr(a, "tick_poll", poll)
+    monkeypatch.setattr(a, "tick_report", lambda: reports.append(1))
+    clock = iter(range(0, 1000, 31))  # each iteration is past the 30s poll deadline
+    a.run_forever(sleep=lambda s: None, monotonic=lambda: next(clock), max_iterations=3)
+    assert len(polls) == 3
+    assert len(reports) >= 1
+
+
+def test_run_forever_logs_type_only(monkeypatch, caplog):
+    a = agent(FakeTable(), FakeRun())
+    monkeypatch.setattr(a, "tick_poll", lambda: (_ for _ in ()).throw(ValueError(PRIV)))
+    monkeypatch.setattr(a, "tick_report", lambda: None)
+    with caplog.at_level(logging.DEBUG):
+        a.run_forever(sleep=lambda s: None, monotonic=lambda: 0, max_iterations=1)
+    assert "ValueError" in caplog.text
+    assert PRIV not in caplog.text

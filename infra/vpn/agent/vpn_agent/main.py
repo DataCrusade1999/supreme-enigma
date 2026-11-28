@@ -120,17 +120,26 @@ class Agent:
             return
         self._write(server_key, current)
 
-    def run_forever(self) -> None:
-        next_poll = next_report = time.monotonic()
-        while True:
-            now = time.monotonic()
+    def _guarded(self, tick: Callable[[], None]) -> None:
+        """Run one tick; nothing it raises may end the loop."""
+        try:
+            tick()
+        except Exception as exc:
+            log.error("%s failed: %s", tick.__name__, _describe(exc))
+
+    def run_forever(self, sleep=time.sleep, monotonic=time.monotonic, max_iterations: int | None = None) -> None:
+        next_poll = next_report = monotonic()
+        iterations = 0
+        while max_iterations is None or iterations < max_iterations:
+            iterations += 1
+            now = monotonic()
             if now >= next_poll:
-                self.tick_poll()
+                self._guarded(self.tick_poll)
                 next_poll = now + POLL_SECONDS
             if now >= next_report:
-                self.tick_report()
+                self._guarded(self.tick_report)
                 next_report = now + REPORT_SECONDS
-            time.sleep(1)
+            sleep(1)
 
 
 def parse_not_after(text: str) -> int:
