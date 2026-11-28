@@ -1,0 +1,265 @@
+# Runbook — VPN VM (Oracle Cloud)
+
+## When to use this
+
+Building, bootstrapping, reaching, updating, rebuilding or revoking the
+WireGuard VM in `infra/vpn/`. The design is in
+`docs/superpowers/specs/2026-11-28-oci-wireguard-vpn-design.md`.
+
+The VM authenticates to AWS with IAM Roles Anywhere. Its client certificate is
+signed by an offline CA: `infra/prod/account/vpn-ca.pem` is the public
+certificate and the CA key is in the owner's password manager. The Roles
+Anywhere profile accepts only the subject `CN=vpn-vm`.
+
+## Prerequisites
+
+- Shared prerequisites in [README.md](README.md#shared-prerequisites).
+- OpenSSL, `ssh`, `scp` and the OCI CLI.
+- The CA key from the password manager, written to a temporary file only while
+  signing, then deleted.
+
+## Sign in
+
+```bash
+aws sso login --profile personal
+oci session authenticate --profile-name personal-oci --region us-sanjose-1
+```
+
+On Windows set `OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True` first. Every
+`oci` command below takes `--profile personal-oci --auth security_token`.
+
+Read the Terraform outputs from the repo root:
+
+```bash
+terraform -chdir=infra/vpn output -raw public_ip
+terraform -chdir=infra/vpn output -raw private_ip
+terraform -chdir=infra/vpn output -raw instance_id
+terraform -chdir=infra/vpn output -raw bastion_id
+```
+
+## First plan: check the image
+
+`source_id` is in `ignore_changes`, so the image picked at the first apply is
+the one the VM keeps. Take the `source_id` from the first `terraform plan` and
+look it up:
+
+```bash
+oci compute image get --image-id <source_id> \
+  --query 'data."display-name"' \
+  --profile personal-oci --auth security_token --region us-sanjose-1
+```
+
+It must be a standard `Oracle-Linux-9.x-aarch64-...` platform image. If it is
+anything else, stop and fix the `oci_core_images` filter before applying.
+
+## First check after any build
+
+SSH in ([Reach the VM through the Bastion](#reach-the-vm-through-the-bastion)),
+then:
+
+```bash
+cloud-init status --wait --long
+```
+
+It must say `status: done`. If it does not, read the failure:
+
+```bash
+sudo less /var/log/cloud-init-output.log
+```
+
+A fix to `cloud-init.yaml.tftpl` reaches a VM only through a
+[deliberate rebuild](#deliberate-rebuild), because the instance ignores
+`metadata` changes. Agent code changes go through
+[`deploy-agent.sh`](#update-the-agent).
+
+Then check the host:
+
+```bash
+firewall-cmd --get-zone-of-interface=wg0     # wg
+firewall-cmd --zone=wg --query-forward       # no
+sudo firewall-cmd --zone=public --list-all   # no ssh service listed
+sudo ausearch -m avc -ts boot                # no denials
+systemctl status wg-quick@wg0
+sudo wg show wg0
+```
+
+Never run `wg show wg0 private-key` or `wg show wg0 dump`: both print the
+server's private key.
+
+## Reach the VM through the Bastion
+
+The VM has no public SSH. Open a port-forwarding session (valid 3 hours):
+
+```bash
+oci bastion session create-port-forwarding --bastion-id <bastion_id> \
+  --target-private-ip <private_ip> --target-port 22 \
+  --ssh-public-key-file <key.pub> --session-ttl 10800 \
+  --profile personal-oci --auth security_token --region us-sanjose-1
+```
+
+Wait for the session's `lifecycle-state` to be `ACTIVE` and copy its OCID. Open
+the tunnel and leave it running:
+
+```bash
+ssh -i <key> -N -L 2222:<private_ip>:22 \
+  <session-ocid>@host.bastion.us-sanjose-1.oci.oraclecloud.com
+```
+
+In another shell:
+
+```bash
+ssh -i <key> -p 2222 opc@localhost
+```
+
+## Reach the VM over the VPN
+
+From a device connected to the VPN, SSH goes to the server's tunnel address and
+the Bastion is not needed:
+
+```bash
+ssh opc@10.66.66.1
+```
+
+## First certificate
+
+The bootstrap script leaves `/var/lib/vpn-agent/csr.pem`. That directory is mode
+0700 and owned by `vpn-agent`, so it is read with `sudo`.
+
+1. Copy the CSR off the VM, through the tunnel:
+
+   ```bash
+   ssh -p 2222 opc@localhost 'sudo cat /var/lib/vpn-agent/csr.pem' > vm.csr
+   ```
+
+2. Put the CA key from the password manager in `ca.key`, sign, and delete the
+   key:
+
+   ```bash
+   bash infra/vpn/scripts/sign-vm-cert.sh ca.key infra/prod/account/vpn-ca.pem vm.csr vm-cert.pem
+   rm ca.key
+   ```
+
+   The script refuses any CSR whose subject is not exactly `CN=vpn-vm`. The
+   certificate is valid for 365 days.
+
+3. Copy the certificate onto the VM, owned by `vpn-agent` with mode 0644, and
+   start the agent. `vpn-agent.service` has
+   `ConditionPathExists=/var/lib/vpn-agent/cert.pem`, so it does not start by
+   itself when the file appears:
+
+   ```bash
+   scp -P 2222 vm-cert.pem opc@localhost:cert.pem
+   ssh -p 2222 opc@localhost 'sudo install -o vpn-agent -g vpn-agent -m 0644 cert.pem /var/lib/vpn-agent/cert.pem && rm cert.pem && sudo restorecon /var/lib/vpn-agent/cert.pem && sudo systemctl start vpn-agent'
+   ```
+
+4. Read the agent's log:
+
+   ```bash
+   ssh -p 2222 opc@localhost 'sudo journalctl -u vpn-agent -n 20'
+   ```
+
+   A written report means the credentials work. A `credential_process` error
+   means the certificate or the trust anchor is wrong.
+
+## Check the agent's report
+
+Without the dashboard:
+
+```bash
+aws dynamodb get-item --table-name bgm-looper-vpn --key '{"pk":{"S":"server"}}' \
+  --profile personal-ro --region us-east-1
+```
+
+Production's `/tools/vpn` page exists only after the Phase 2 promotion
+`dev → stage → main`; until then production has the table and no page. Once the
+page is live it shows the server online with endpoint `<public_ip>:51820`.
+
+## Rotate the certificate (yearly)
+
+Do this before the certificate's `notAfter`:
+
+```bash
+ssh -p 2222 opc@localhost 'sudo openssl x509 -in /var/lib/vpn-agent/cert.pem -noout -enddate'
+```
+
+Make a new CSR from the existing key, on the VM:
+
+```bash
+ssh -p 2222 opc@localhost 'sudo -u vpn-agent openssl req -new -key /var/lib/vpn-agent/key.pem -subj /CN=vpn-vm -out /var/lib/vpn-agent/csr.pem'
+```
+
+Then do steps 1 to 3 of [First certificate](#first-certificate) (the `install`
+overwrites `cert.pem`), and in step 3 replace `start` with `restart`. Read the
+log as in step 4.
+
+## Update the agent
+
+From the repo root. `deploy-agent.sh` copies `infra/vpn/agent/vpn_agent/*.py` and
+`requirements.txt` to `/opt/vpn-agent/`, reinstalls the venv with
+`--require-hashes`, runs `restorecon`, and restarts `vpn-agent`. `SSH_OPTS`
+passes extra options to `ssh` and `scp`.
+
+Over the VPN:
+
+```bash
+bash infra/vpn/scripts/deploy-agent.sh opc@10.66.66.1
+```
+
+Through the Bastion tunnel:
+
+```bash
+SSH_OPTS="-p 2222" bash infra/vpn/scripts/deploy-agent.sh opc@localhost
+```
+
+## Deliberate rebuild
+
+Needed to apply a `cloud-init.yaml.tftpl` change, or after a reclamation. The
+new VM has a new WireGuard server key and a new Roles Anywhere key, so every
+device must be re-issued and the certificate re-signed.
+
+1. In `infra/vpn/instance.tf`, temporarily delete the `prevent_destroy = true`
+   line. Do not commit it.
+2. Replace the instance:
+
+   ```bash
+   terraform -chdir=infra/vpn apply -replace=oci_core_instance.vpn
+   ```
+
+3. Restore the `prevent_destroy = true` line and check that `git diff` shows no
+   change to `instance.tf`.
+4. Run [First check after any build](#first-check-after-any-build), then
+   [First certificate](#first-certificate).
+5. Re-issue every device's configuration from the dashboard. The old
+   configurations name the old server key.
+
+## Revoke
+
+To cut the VM off from AWS, set `enabled = false` on
+`aws_rolesanywhere_trust_anchor.vpn` in `infra/prod/account/vpn.tf` and ship it
+through `dev → stage → main`. For an immediate cut, disable the trust anchor in
+the Roles Anywhere console in account `223376380711` (us-east-1) and make the
+same edit in code, or the next apply turns it back on. Sign nothing new with the
+CA until the cause is understood.
+
+To stop the VPN itself, stop the instance:
+
+```bash
+oci compute instance action --instance-id <instance_id> --action STOP \
+  --profile personal-oci --auth security_token --region us-sanjose-1
+```
+
+## Oracle reclamation email
+
+Oracle reclaims Always Free compute instances it judges idle, and emails a
+warning first. The email gives a deadline. Before it, check the instance's CPU,
+network and memory metrics in the OCI console, and check that the VPN carries
+traffic (`sudo wg show wg0` lists a recent handshake for a device).
+
+If the instance is reclaimed anyway, rebuild it with
+[Deliberate rebuild](#deliberate-rebuild). If Terraform reports the instance
+missing, skip step 1 and run a plain `terraform apply`.
+
+## Escalation
+
+See [README.md](README.md#escalation). A VM that cannot be reached at all is
+rebuilt, not repaired.

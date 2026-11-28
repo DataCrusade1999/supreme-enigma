@@ -15,6 +15,7 @@ sequence), `.claude/rules/infra.md` (Terraform per-file detail),
 | [account-suspension-recovery.md](account-suspension-recovery.md) | An AWS account is back after a suspension. |
 | [link-owner-google.md](link-owner-google.md) | Once, after access control ships: make Google sign in as the owner user. |
 | [nonprod-email-testing.md](nonprod-email-testing.md) | Testing an Access email on dev or stage before it reaches production. |
+| [vpn.md](vpn.md) | Building, reaching, updating, rebuilding or revoking the Oracle Cloud WireGuard VM. |
 
 ## Shared prerequisites
 
