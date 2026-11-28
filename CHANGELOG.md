@@ -7,6 +7,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-11-28
+
 ### Added
 
 - Owner-only VPN dashboard at `/tools/vpn`: add, remove and re-issue WireGuard
