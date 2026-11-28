@@ -48,7 +48,7 @@ done
 sudo /opt/vpn-agent/venv/bin/pip install --no-cache-dir --require-hashes -r /opt/vpn-agent/requirements.txt
 sudo restorecon -R /opt/vpn-agent
 sudo systemctl restart vpn-agent
-if [ ! -e /var/lib/vpn-agent/cert.pem ]; then
+if ! sudo test -e /var/lib/vpn-agent/cert.pem; then
   echo 'vpn-agent is waiting for its certificate (no cert.pem yet); see First certificate in the runbook.'
 else
   systemctl is-active vpn-agent

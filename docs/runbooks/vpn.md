@@ -128,6 +128,9 @@ the Bastion is not needed:
 ssh opc@10.66.66.1
 ```
 
+Client DNS must be a public resolver (the default 1.1.1.1 and 1.0.0.1), not
+OCI's VCN resolver 169.254.169.254: the `wg-out` policy rejects 169.254.0.0/16.
+
 ## First certificate
 
 The bootstrap script leaves `/var/lib/vpn-agent/csr.pem`. That directory is mode
