@@ -29,3 +29,6 @@ trivy-summary.md
 
 # The VPN CA key is made offline by infra/vpn/scripts/make-ca.sh; never commit it.
 infra/vpn/ca/
+
+# Local plan file from infra/vpn (the stack is never planned in CI).
+infra/vpn/vpn.tfplan

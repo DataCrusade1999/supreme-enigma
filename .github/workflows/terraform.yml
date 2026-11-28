@@ -9,10 +9,10 @@ name: Terraform
 on:
   pull_request:
     branches: [dev, stage, main]
-    paths: ["infra/**", ".github/workflows/terraform.yml", ".github/scripts/tf-summary.mjs", ".github/scripts/tf-apply.sh", ".github/scripts/tf-stacks.sh", ".github/scripts/tf-as.sh"]
+    paths: ["infra/**", "!infra/vpn/**", ".github/workflows/terraform.yml", ".github/scripts/tf-summary.mjs", ".github/scripts/tf-apply.sh", ".github/scripts/tf-stacks.sh", ".github/scripts/tf-as.sh"]
   push:
     branches: [dev, stage, main]
-    paths: ["infra/**", ".github/workflows/terraform.yml", ".github/scripts/tf-summary.mjs", ".github/scripts/tf-apply.sh", ".github/scripts/tf-stacks.sh", ".github/scripts/tf-as.sh"]
+    paths: ["infra/**", "!infra/vpn/**", ".github/workflows/terraform.yml", ".github/scripts/tf-summary.mjs", ".github/scripts/tf-apply.sh", ".github/scripts/tf-stacks.sh", ".github/scripts/tf-as.sh"]
   schedule:
     - cron: "30 3 * * 1"
   workflow_dispatch:
@@ -68,6 +68,10 @@ jobs:
         with:
           tflint_version: v0.64.0
       - name: Lint
+        env:
+          # tflint --init downloads its plugins through the GitHub API; without a
+          # token it shares the runner IP's 60-requests-per-hour limit (#609).
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$TF_PLUGIN_CACHE_DIR"
           terraform fmt -check -recursive infra/

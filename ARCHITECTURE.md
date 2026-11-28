@@ -115,6 +115,36 @@ or removed, in the site's look, from `access@ashutosh-pandey.com` through
 SESv2 `SendEmail`, about $0.10 per 1,000 messages, production only. Mail to
 `access@` is received by Zoho (#403).
 
+## VPN
+
+A personal WireGuard VPN with a US exit (epic #591). The dashboard at
+`/tools/vpn` writes the desired peer list to a DynamoDB table; the VM polls
+the table, applies changes and writes status back. No port is open to the internet
+besides WireGuard's UDP 51820. Design:
+`docs/superpowers/specs/2026-11-28-oci-wireguard-vpn-design.md`; operations:
+`docs/runbooks/vpn.md`.
+
+```
+ browser (/tools/vpn)                     Vercel (Next.js)                AWS 223376380711
+ - generates peer keypair --pubkey-->  /api/vpn/*  --(Vercel OIDC role)--> DynamoDB bgm-looper-vpn
+ - shows QR / .conf once                                                     ^   |
+                                                                             |   | poll 30 s
+                                       Oracle us-sanjose-1, compartment vpn  |   v
+                                       A1 VM: wg0 + vpn-agent --(Roles Anywhere cert)--+
+ phone / laptop == WireGuard UDP 51820 ==> A1 VM == NAT ==> internet (San Jose)
+```
+
+- Each environment has its own `bgm-looper-vpn` table (`infra/modules/app`).
+  Only production has a VM and a Roles Anywhere trust anchor, so dev and stage
+  dashboards show that the server hasn't reported.
+- The VM authenticates with an IAM Roles Anywhere client certificate signed by
+  a CA the owner keeps offline (`infra/prod/account/vpn-ca.pem` is the public
+  half).
+- `infra/vpn/` holds the Oracle stack (VM, VCN, Bastion), the cloud-init
+  template, `vpn-agent` (Python, tests in the CI `test` job) and the signing
+  and deploy scripts. It has no Oracle credential in CI and is planned and
+  applied only locally; `terraform.yml` ignores `infra/vpn/**`.
+
 ## CI/CD
 
 `.github/workflows/deploy.yml`: `changes` job on push (whether `lambda/`
@@ -183,7 +213,15 @@ backend or provider block names a profile, and each provider's
 | BGM Extractor — ECR (**estimated**, image not built yet) | 3–5GB × 3 branches, keep-1 | $0.90–$1.50 | ₹86–₹143 |
 | BGM Extractor — Lambda | ~1,110 free runs/mo headroom before any charge | ~$0 | ~₹0 |
 | Misc (S3, CloudWatch, etc.) | real, negligible | ~$0.01 | ~₹1 |
+| VPN — Oracle A1, 1 OCPU / 6 GB (**expected**, Always Free) | Always Free tier | $0 | ₹0 |
+| VPN — 50 GB boot volume (**expected**) | inside the 200 GB Always Free block storage | $0 | ₹0 |
+| VPN — VCN, internet gateway, security list, ephemeral IP, Bastion (**expected**) | no charge | $0 | ₹0 |
+| VPN — DynamoDB `bgm-looper-vpn` (**expected**) | provisioned 2 RCU / 2 WCU per environment, 6/6 across three accounts, inside the 25/25 always-free allowance (per payer account, shared across the organization) | $0 | ₹0 |
+| VPN — IAM Roles Anywhere (**expected**) | no charge | $0 | ₹0 |
 | **Total** | | **$1.09–$1.69** | **₹104–₹161** |
+
+The VPN rows are expected costs taken from the design spec, not measured:
+the VM does not exist yet, so none has been billed. They add $0 to the total.
 
 Still under the 200 INR/month target, with the range's width driven
 entirely by the Demucs image size, which won't be known precisely until

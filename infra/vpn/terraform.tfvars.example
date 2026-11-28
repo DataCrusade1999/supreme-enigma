@@ -1,0 +1,11 @@
+# OCID of the vpn compartment: in aws-org, `terraform -chdir=oci output -raw vpn_compartment_id`
+compartment_id = "ocid1.compartment.oc1..replace-me"
+
+# Availability domain name: `oci iam availability-domain list --profile personal-oci --query 'data[].name'`
+availability_domain = "XXXX:US-SANJOSE-1-AD-1"
+
+# A new SSH public key made for this VM
+ssh_public_key = "ssh-ed25519 AAAA... replace-me"
+
+# The owner's current public IP as a /32; update it when the IP changes
+bastion_client_cidr = "203.0.113.10/32"
