@@ -4,7 +4,7 @@ import subprocess
 from decimal import Decimal
 
 import pytest
-from botocore.exceptions import EndpointConnectionError
+from botocore.exceptions import ClientError, EndpointConnectionError
 
 from vpn_agent.main import Agent, parse_not_after
 
@@ -271,3 +271,42 @@ def test_run_forever_logs_type_only(monkeypatch, caplog):
         a.run_forever(sleep=lambda s: None, monotonic=lambda: 0, max_iterations=1)
     assert "ValueError" in caplog.text
     assert PRIV not in caplog.text
+
+
+def test_startup_logs_endpoint_and_cert_expiry(caplog):
+    a = agent(FakeTable(), FakeRun())
+    with caplog.at_level(logging.INFO):
+        a.run_forever(sleep=lambda s: None, monotonic=lambda: 0, max_iterations=0)
+    assert "1.2.3.4:51820" in caplog.text
+    assert "1800000000" in caplog.text
+
+
+def test_successful_report_and_apply_are_logged(caplog):
+    table = FakeTable(desired(5, (A, "10.66.66.2")))
+    run = FakeRun()
+    with caplog.at_level(logging.INFO):
+        agent(table, run).tick_poll()
+    assert "apply ran 1 wg commands" in caplog.text
+    assert "report written: applied version 5, 1 peers" in caplog.text
+    assert PRIV not in caplog.text
+
+
+def test_client_error_logs_code_but_not_message(caplog):
+    err = ClientError({"Error": {"Code": "AccessDeniedException", "Message": PRIV}}, "PutItem")
+    a = agent(FakeTable(desired(0), put_error=err), FakeRun())
+    with caplog.at_level(logging.DEBUG):
+        a.tick_report()
+    assert "ClientError(AccessDeniedException)" in caplog.text
+    assert PRIV not in caplog.text
+
+
+def test_peer_with_the_servers_own_key_is_refused(caplog):
+    table = FakeTable(desired(5, (A, "10.66.66.2")))
+    run = FakeRun(dump_text=f"{PRIV}\t{A}\t51820\toff\n")  # the server's public key is A
+    a = agent(table, run)
+    with caplog.at_level(logging.DEBUG):
+        a.tick_poll()
+    assert run.sets() == []
+    item = table.puts[-1]
+    assert item["error"] == "invalid desired: a peer has the server's own public key"
+    assert item["appliedVersion"] == 0

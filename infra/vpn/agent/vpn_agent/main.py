@@ -10,6 +10,8 @@ import urllib.request
 from datetime import datetime
 from typing import Callable
 
+from botocore.exceptions import ClientError
+
 from .peers import InvalidDesired, validate_desired
 from .report import server_item
 from .wg import parse_dump, plan_changes
@@ -26,7 +28,10 @@ def _describe(exc: Exception) -> str:
     """A log-safe description: never stdout/stderr, which can hold the dump."""
     if isinstance(exc, subprocess.CalledProcessError):
         return f"{' '.join(str(a) for a in exc.cmd[:3])} exited {exc.returncode}"
-    return type(exc).__name__
+    name = type(exc).__name__
+    if isinstance(exc, ClientError):
+        return f"{name}({exc.response.get('Error', {}).get('Code', '?')})"
+    return name
 
 
 class Agent:
@@ -66,6 +71,7 @@ class Agent:
         except Exception as exc:
             log.error("put_item failed: %s", _describe(exc))
             return
+        log.info("report written: applied version %d, %d peers", self.applied_version, len(current))
         self._written = (self.applied_version, self.error)
         self._write_pending = False
 
@@ -82,8 +88,11 @@ class Agent:
             return
 
         ran = False
+        commands = 0
         try:
             version, peers = validate_desired(item)
+            if any(p.public_key == server_key for p in peers):
+                raise InvalidDesired("a peer has the server's own public key")
         except InvalidDesired as exc:
             self.error = f"invalid desired: {exc}"
             log.warning(self.error)
@@ -92,6 +101,7 @@ class Agent:
             failed = False
             for argv in plan_changes({k: v[0] for k, v in current.items()}, peers):
                 ran = True
+                commands += 1
                 try:
                     self.run(argv)
                 except Exception as exc:
@@ -102,6 +112,7 @@ class Agent:
             if not failed:
                 self.applied_version = version
             if ran:
+                log.info("apply ran %d wg commands", commands)
                 try:
                     server_key, current = self._dump()
                 except Exception as exc:
@@ -128,6 +139,7 @@ class Agent:
             log.error("%s failed: %s", tick.__name__, _describe(exc))
 
     def run_forever(self, sleep=time.sleep, monotonic=time.monotonic, max_iterations: int | None = None) -> None:
+        log.info("vpn-agent starting: endpoint %s, certNotAfter %d", self.endpoint, self.cert_not_after)
         next_poll = next_report = monotonic()
         iterations = 0
         while max_iterations is None or iterations < max_iterations:
