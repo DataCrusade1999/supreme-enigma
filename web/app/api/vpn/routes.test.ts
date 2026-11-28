@@ -70,6 +70,27 @@ describe("/api/vpn", () => {
     expect(await res.json()).toEqual({ error: "bad_request" });
   });
 
+  it("add and reissue refuse the server's own public key and write nothing", async () => {
+    const { server } = await getVpnStore()!.read();
+    const serverKey = server!.publicKey;
+    const add = await POST(req("/api/vpn/peers", json({ name: "phone", publicKey: serverKey })));
+    expect(add.status).toBe(400);
+    expect((await getVpnStore()!.read()).desired.version).toBe(0);
+
+    const added = await (
+      await POST(req("/api/vpn/peers", json({ name: "phone", publicKey: key(1) })))
+    ).json();
+    const id = added.peer.id;
+    const res = await REISSUE(
+      req(`/api/vpn/peers/${id}/reissue`, json({ publicKey: serverKey })),
+      ctx(id),
+    );
+    expect(res.status).toBe(400);
+    const after = (await getVpnStore()!.read()).desired;
+    expect(after.version).toBe(1);
+    expect(after.peers[0].publicKey).toBe(key(1));
+  });
+
   it("reissue keeps the address and swaps the key", async () => {
     const added = await (
       await POST(req("/api/vpn/peers", json({ name: "phone", publicKey: key(1) })))

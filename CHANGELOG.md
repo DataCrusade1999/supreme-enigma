@@ -11,8 +11,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 - Owner-only VPN dashboard at `/tools/vpn`: add, remove and re-issue WireGuard
   peers, with keys made in the browser and shown once as a QR code or `.conf`
-  (#605). The API refuses a non-canonical public key, as the VM agent does
-  (#620).
+  (#605). The API refuses a non-canonical public key (#620) and the server's own
+  public key (#622), as the VM agent does.
 - WireGuard VPN server on an Oracle Cloud Always Free VM, kept in sync with the
   dashboard's table by `vpn-agent`. The Oracle stack in `infra/vpn/` is applied
   locally only. Includes the CA and certificate signing scripts and the runbook

@@ -131,10 +131,20 @@ export function nextAddress(peers: Peer[]): string | null {
   return null;
 }
 
+// The VM agent refuses a `desired` item holding its own public key, and then
+// applies no peer change at all, so the API refuses it first.
+function refuseServerKey(publicKey: string, serverKey: string | null | undefined): void {
+  if (serverKey && publicKey === serverKey) {
+    throw new VpnError("bad_request", "that is the server's public key");
+  }
+}
+
 export function addPeer(
   d: Desired,
   p: { id: string; name: string; publicKey: string; now: number },
+  serverKey?: string | null,
 ): Desired {
+  refuseServerKey(p.publicKey, serverKey);
   if (d.peers.some((x) => x.publicKey === p.publicKey)) {
     throw new VpnError("bad_request", "public key already in use");
   }
@@ -156,8 +166,14 @@ export function removePeer(d: Desired, id: string): Desired {
   return { ...d, version: d.version + 1, peers: d.peers.filter((p) => p.id !== id) };
 }
 
-export function reissuePeer(d: Desired, id: string, publicKey: string): Desired {
+export function reissuePeer(
+  d: Desired,
+  id: string,
+  publicKey: string,
+  serverKey?: string | null,
+): Desired {
   if (!d.peers.some((p) => p.id === id)) throw new VpnError("not_found");
+  refuseServerKey(publicKey, serverKey);
   if (d.peers.some((p) => p.id !== id && p.publicKey === publicKey)) {
     throw new VpnError("bad_request", "public key already in use");
   }

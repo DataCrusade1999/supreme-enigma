@@ -88,14 +88,15 @@ export function getVpnStore(env: NodeJS.ProcessEnv = process.env): VpnStore | nu
 }
 
 /** Reads, applies `change`, and writes under the version it read. One retry on a
- * lost race; a second loss throws `conflict`. Errors from `change` pass through. */
+ * lost race; a second loss throws `conflict`. Errors from `change` pass through.
+ * `change` also gets the `server` report from the same read. */
 export async function mutateDesired(
   store: VpnStore,
-  change: (d: Desired) => Desired,
+  change: (d: Desired, server: ServerReport | null) => Desired,
 ): Promise<Desired> {
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { desired } = await store.read();
-    const next = change(desired);
+    const { desired, server } = await store.read();
+    const next = change(desired, server);
     if (await store.writeDesired(next, desired.version)) return next;
   }
   throw new VpnError("conflict");
