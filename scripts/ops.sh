@@ -593,9 +593,9 @@ cmd_ses() {
 
 cmd_login() {
   case "${1:-all}" in
-    aws) aws sso login --profile personal ;;
+    aws) aws sso login --sso-session personal-org ;;
     oci) oci_login ;;
-    all) aws sso login --profile personal && oci_login ;;
+    all) aws sso login --sso-session personal-org && oci_login ;;
     *) die 2 "login takes aws, oci or all" ;;
   esac
 }
