@@ -1,0 +1,39 @@
+# Pi-hole DNS for VPN clients. Quadlet source: podman generates pihole.service from this file.
+[Unit]
+Description=Pi-hole DNS for VPN clients
+After=wg-quick@wg0.service firewalld.service
+BindsTo=wg-quick@wg0.service
+OnFailure=dns-fallback.service
+StartLimitIntervalSec=600
+StartLimitBurst=3
+
+[Container]
+Image=docker.io/pihole/pihole:latest
+ContainerName=pihole
+Network=host
+AutoUpdate=registry
+Notify=healthy
+HealthCmd=dig +short +norecurse +retry=0 @10.66.66.1 pi.hole
+HealthInterval=10s
+HealthOnFailure=kill
+HealthStartPeriod=60s
+Volume=/var/lib/pihole/etc:/etc/pihole:Z
+Secret=pihole_webpassword,type=env,target=FTLCONF_webserver_api_password
+Environment=TZ=UTC
+Environment=FTLCONF_dns_upstreams=1.1.1.1;1.0.0.1
+Environment=FTLCONF_dns_listeningMode=BIND
+Environment=FTLCONF_dns_interface=wg0
+Environment=FTLCONF_webserver_port=10.66.66.1:80,127.0.0.1:80
+Environment=FTLCONF_ntp_ipv4_active=false
+Environment=FTLCONF_ntp_ipv6_active=false
+Environment=FTLCONF_ntp_sync_active=false
+Environment=FTLCONF_dhcp_active=false
+Environment=FTLCONF_database_maxDBdays=1
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

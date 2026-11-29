@@ -81,6 +81,15 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    ignore:
+      # A new Python version (3.12 -> 3.15 came as semver-minor, #614) is a
+      # runtime upgrade, not a digest refresh: the pip locks are compiled for
+      # 3.12, CI's pytest runs 3.12, and no PR job builds the image, so a green
+      # PR run doesn't cover it. Move Python by hand, with the image, CI's
+      # python-version, the lock headers and .claude/rules/lambda.md together
+      # (#629). Digest updates of the 3.12 tag still come through.
+      - dependency-name: lambda/python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: /

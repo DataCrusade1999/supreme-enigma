@@ -17,6 +17,11 @@ sequence), `.claude/rules/infra.md` (Terraform per-file detail),
 | [nonprod-email-testing.md](nonprod-email-testing.md) | Testing an Access email on dev or stage before it reaches production. |
 | [vpn.md](vpn.md) | Building, reaching, updating, rebuilding or revoking the Oracle Cloud WireGuard VM. |
 
+`scripts/ops.sh` (Git Bash; `ops.sh help` for the commands) wraps the everyday
+parts of `vpn.md` and `nonprod-email-testing.md`: SSH to the VM, its health
+check, agent logs and deploys, and adding or removing a dev or stage SES test
+recipient. With no arguments on a terminal it shows a menu.
+
 ## Shared prerequisites
 
 Every runbook assumes:

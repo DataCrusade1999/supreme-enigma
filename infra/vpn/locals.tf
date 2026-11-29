@@ -16,8 +16,15 @@ locals {
     f => replace(file("${local.agent_dir}/${f}"), "\r\n", "\n")
   }
 
+  # setup.sh installs these on first boot. test.sh is not embedded.
+  pihole_files = {
+    for f in ["pihole-ctl.sh", "setup.sh", "pihole.container", "dns-fallback.service"] :
+    f => replace(file("${path.module}/pihole/${f}"), "\r\n", "\n")
+  }
+
   user_data = templatefile("${path.module}/cloud-init.yaml.tftpl", {
     agent_files           = local.agent_files
+    pihole_files          = local.pihole_files
     trust_anchor_arn      = data.terraform_remote_state.prod_account.outputs.vpn_trust_anchor_arn
     profile_arn           = data.terraform_remote_state.prod_account.outputs.vpn_profile_arn
     role_arn              = data.terraform_remote_state.prod_account.outputs.vpn_role_arn
