@@ -1,0 +1,339 @@
+#!/usr/bin/env bash
+# Test for pihole-ctl.sh and setup.sh. Runs both against stubs of systemctl,
+# firewall-cmd, dig, podman, dnf, openssl, restorecon and install, so it touches
+# nothing outside a temp directory. The stub dir goes first on PATH because Git
+# Bash ships real install and openssl.
+set -uo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+dir="$(mktemp -d)"
+trap 'rm -rf "$dir"' EXIT
+
+fail() { echo "FAIL: $1" >&2; exit 1; }
+
+RULE_UDP='rule family="ipv4" destination address="10.66.66.1" forward-port port="53" protocol="udp" to-port="53" to-addr="1.1.1.1"'
+RULE_TCP='rule family="ipv4" destination address="10.66.66.1" forward-port port="53" protocol="tcp" to-port="53" to-addr="1.1.1.1"'
+ACCEPT_DNS='rule family="ipv4" source address="10.66.66.0/24" service name="dns" accept'
+ACCEPT_HTTP='rule family="ipv4" source address="10.66.66.0/24" service name="http" accept'
+
+bin="$dir/bin"
+mkdir -p "$bin"
+
+# systemctl: state is one file per unit under $STATE/{active,enabled,masked}.
+# Starting pihole or dns-fallback stops the other, as Conflicts= does, and
+# dns-fallback runs pihole-ctl on start and stop, as its ExecStart and ExecStop do.
+cat >"$bin/systemctl" <<'EOF'
+#!/usr/bin/env bash
+S="$STATE"
+now=0
+args=()
+for a in "$@"; do
+  case "$a" in
+    --now) now=1 ;;
+    --quiet | --no-pager) ;;
+    *) args+=("$a") ;;
+  esac
+done
+cmd="${args[0]:-}"
+u="${args[1]:-}"
+u="${u%.service}"
+
+stop_unit() {
+  if [ -e "$S/active/$1" ]; then
+    rm -f "$S/active/$1"
+    if [ "$1" = dns-fallback ]; then bash "$CTL" fallback-down >/dev/null; fi
+  fi
+  return 0
+}
+
+start_unit() {
+  local n="$1"
+  if [ -e "$S/masked/$n" ]; then echo "Unit $n.service is masked." >&2; return 1; fi
+  if [ -e "$S/active/$n" ]; then return 0; fi
+  if [ "$n" = pihole ]; then
+    stop_unit dns-fallback
+    if [ -e "$S/pihole-broken" ]; then return 1; fi
+  elif [ "$n" = dns-fallback ]; then
+    stop_unit pihole
+  fi
+  touch "$S/active/$n"
+  if [ "$n" = dns-fallback ]; then bash "$CTL" fallback-up >/dev/null; fi
+  return 0
+}
+
+case "$cmd" in
+  daemon-reload | reset-failed) exit 0 ;;
+  mask) touch "$S/masked/$u" ;;
+  unmask) rm -f "$S/masked/$u" ;;
+  enable)
+    touch "$S/enabled/$u"
+    if [ "$now" = 1 ]; then start_unit "$u" || exit 1; fi
+    ;;
+  disable)
+    rm -f "$S/enabled/$u"
+    if [ "$now" = 1 ]; then stop_unit "$u"; fi
+    ;;
+  start) start_unit "$u" || exit 1 ;;
+  stop) stop_unit "$u" ;;
+  restart) stop_unit "$u"; start_unit "$u" || exit 1 ;;
+  is-active)
+    if [ -e "$S/active/$u" ]; then echo active; exit 0; fi
+    echo inactive; exit 3
+    ;;
+  is-enabled)
+    if [ -e "$S/masked/$u" ]; then echo masked; exit 1; fi
+    if [ -e "$S/enabled/$u" ]; then echo enabled; exit 0; fi
+    echo disabled; exit 1
+    ;;
+  *) echo "systemctl stub: unsupported $cmd" >&2; exit 2 ;;
+esac
+EOF
+
+# firewall-cmd: runtime and permanent rule sets as files. --reload makes the
+# runtime set equal to the permanent one. Adding appends even a duplicate, so a
+# missing "only if absent" check shows up as a second copy.
+cat >"$bin/firewall-cmd" <<'EOF'
+#!/usr/bin/env bash
+S="$STATE"
+zone=""; perm=0; action=""; rule=""
+for a in "$@"; do
+  case "$a" in
+    --zone=*) zone="${a#--zone=}" ;;
+    --permanent) perm=1 ;;
+    --reload) action=reload ;;
+    --add-rich-rule=*) action=add; rule="${a#*=}" ;;
+    --remove-rich-rule=*) action=remove; rule="${a#*=}" ;;
+    --query-rich-rule=*) action=query; rule="${a#*=}" ;;
+    *) echo "firewall-cmd stub: unexpected $a" >&2; exit 2 ;;
+  esac
+done
+touch "$S/fw-runtime" "$S/fw-perm"
+if [ "$action" = reload ]; then
+  # A failed reload is modelled at its worst: the runtime rules are gone.
+  if [ -e "$S/reload-fails" ]; then : >"$S/fw-runtime"; echo "reload failed" >&2; exit 1; fi
+  cp "$S/fw-perm" "$S/fw-runtime"; echo success; exit 0
+fi
+[ "$zone" = wg ] || { echo "firewall-cmd stub: zone must be wg" >&2; exit 2; }
+f="$S/fw-runtime"
+if [ "$perm" = 1 ]; then f="$S/fw-perm"; fi
+case "$action" in
+  add) printf '%s\n' "$rule" >>"$f"; echo success ;;
+  remove) grep -vFx -- "$rule" "$f" >"$f.tmp"; mv "$f.tmp" "$f"; echo success ;;
+  query) if grep -Fxq -- "$rule" "$f"; then echo yes; else echo no; exit 1; fi ;;
+  *) exit 2 ;;
+esac
+EOF
+
+cat >"$bin/dig" <<'EOF'
+#!/usr/bin/env bash
+server=""; domain=""
+for a in "$@"; do
+  case "$a" in
+    @*) server="${a#@}" ;;
+    +*) ;;
+    *) domain="$a" ;;
+  esac
+done
+f="$STATE/dig/${server}_${domain}"
+if [ -f "$f" ]; then cat "$f"; exit 0; fi
+echo ";; connection timed out; no servers could be reached"
+exit 9
+EOF
+
+cat >"$bin/podman" <<'EOF'
+#!/usr/bin/env bash
+case "$1 $2" in
+  "pull "*)
+    if [ -e "$STATE/pull-fails" ]; then echo "pull failed" >&2; exit 125; fi
+    exit 0 ;;
+  "secret exists") [ -e "$STATE/secrets/$3" ]; exit $? ;;
+  "secret create")
+    [ -f "$4" ] || { echo "podman stub: secret file $4 missing" >&2; exit 1; }
+    touch "$STATE/secrets/$3"; echo "stubsecretid"; exit 0 ;;
+  "image inspect") echo "2026-11-20 00:00:00 +0000 UTC"; exit 0 ;;
+  *) echo "podman stub: unsupported $*" >&2; exit 2 ;;
+esac
+EOF
+
+cat >"$bin/dnf" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >>"$STATE/dnf-calls"
+exit 0
+EOF
+
+cat >"$bin/openssl" <<'EOF'
+#!/usr/bin/env bash
+echo "stubpassword"
+EOF
+
+cat >"$bin/restorecon" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+
+# install: handles -d, -D and -m only, which is all setup.sh uses.
+cat >"$bin/install" <<'EOF'
+#!/usr/bin/env bash
+mode=""; mkdirs=0; pos=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -m) mode="$2"; shift ;;
+    -d) mkdirs=1 ;;
+    -D) ;;
+    *) pos+=("$1") ;;
+  esac
+  shift
+done
+if [ "$mkdirs" = 1 ]; then mkdir -p "${pos[@]}"; exit 0; fi
+mkdir -p "$(dirname "${pos[1]}")"
+cp "${pos[0]}" "${pos[1]}"
+if [ -n "$mode" ]; then chmod "$mode" "${pos[1]}"; fi
+exit 0
+EOF
+chmod +x "$bin"/*
+export PATH="$bin:$PATH"
+
+n=0
+new_state() {
+  n=$((n + 1))
+  STATE="$dir/state$n"
+  export STATE
+  mkdir -p "$STATE"/{active,enabled,masked,secrets,dig,root}
+  export PIHOLE_ROOT="$STATE/root"
+  export CTL="$here/pihole-ctl.sh"
+  echo "93.184.216.34" >"$STATE/dig/10.66.66.1_example.com"
+  echo "0.0.0.0" >"$STATE/dig/10.66.66.1_ad.doubleclick.net"
+  echo "93.184.216.34" >"$STATE/dig/1.1.1.1_example.com"
+  cp -r "$here" "$STATE/src"
+}
+
+ctl() { bash "$here/pihole-ctl.sh" "$@"; }
+run_setup() { bash "$STATE/src/setup.sh" "$STATE/src"; }
+active() { [ -e "$STATE/active/$1" ]; }
+enabled() { [ -e "$STATE/enabled/$1" ]; }
+masked() { [ -e "$STATE/masked/$1" ]; }
+has_runtime() { grep -Fxq -- "$1" "$STATE/fw-runtime"; }
+mode_is() { local out; out="$(ctl status)"; grep -qx "mode: $1" <<<"$out"; }
+
+test_off_then_check() {
+  new_state
+  ctl off >/dev/null || fail "off exits 0"
+  mode_is fallback || fail "mode is fallback after off"
+  has_runtime "$RULE_UDP" || fail "udp forward rule present after off"
+  has_runtime "$RULE_TCP" || fail "tcp forward rule present after off"
+  [ ! -s "$STATE/fw-perm" ] || fail "off writes no permanent rule"
+  out="$(ctl check)"; rc=$?
+  [ "$rc" = 0 ] || fail "check exits 0 after off (got $rc: $out)"
+  grep -q "^WARN Pi-hole is off" <<<"$out" || fail "check prints the Pi-hole is off WARN"
+}
+
+test_reload_drops_rules() {
+  new_state
+  ctl off >/dev/null || fail "off exits 0"
+  firewall-cmd --reload >/dev/null
+  out="$(ctl check)"; rc=$?
+  [ "$rc" = 1 ] || fail "check exits 1 after a reload (got $rc)"
+  grep -q "^FAIL .*forward rules missing" <<<"$out" || fail "check reports forward rules missing"
+  ctl off >/dev/null || fail "off exits 0 after a reload"
+  has_runtime "$RULE_UDP" || fail "udp forward rule restored by off"
+  has_runtime "$RULE_TCP" || fail "tcp forward rule restored by off"
+}
+
+test_on_failure_reverts() {
+  new_state
+  ctl off >/dev/null || fail "off exits 0"
+  touch "$STATE/pihole-broken"
+  ctl on >/dev/null; rc=$?
+  [ "$rc" = 1 ] || fail "on exits 1 when Pi-hole is broken (got $rc)"
+  mode_is fallback || fail "mode is fallback after a failed on"
+  enabled dns-fallback || fail "dns-fallback is enabled after a failed on"
+  has_runtime "$RULE_UDP" || fail "udp forward rule present after a failed on"
+  has_runtime "$RULE_TCP" || fail "tcp forward rule present after a failed on"
+  if active pihole; then fail "pihole is inactive after a failed on"; fi
+}
+
+test_on_no_answer_reverts() {
+  new_state
+  rm "$STATE/dig/10.66.66.1_example.com"
+  ctl on >/dev/null; rc=$?
+  [ "$rc" = 1 ] || fail "on exits 1 when Pi-hole starts but does not answer (got $rc)"
+  mode_is fallback || fail "mode is fallback after on with no answer"
+  has_runtime "$RULE_UDP" || fail "udp forward rule present after on with no answer"
+  if active pihole; then fail "pihole is stopped after on with no answer"; fi
+}
+
+test_on_success() {
+  new_state
+  ctl off >/dev/null || fail "off exits 0"
+  ctl on >/dev/null || fail "on exits 0"
+  mode_is pihole || fail "mode is pihole after on"
+  if enabled dns-fallback; then fail "dns-fallback is disabled after on"; fi
+  if masked pihole; then fail "pihole is unmasked after on"; fi
+  if has_runtime "$RULE_UDP"; then fail "forward rules are gone after on"; fi
+}
+
+test_neither_fails() {
+  new_state
+  out="$(ctl check)"; rc=$?
+  [ "$rc" = 1 ] || fail "check exits 1 with both units inactive (got $rc)"
+  grep -q "^FAIL .*no DNS" <<<"$out" || fail "check reports no DNS"
+}
+
+test_setup_pull_fails() {
+  new_state
+  touch "$STATE/pull-fails"
+  err="$(run_setup 2>&1 >/dev/null)"; rc=$?
+  [ "$rc" = 1 ] || fail "setup exits 1 when the pull fails (got $rc)"
+  grep -q "WARNING: Pi-hole image pull failed; DNS is forwarded to 1.1.1.1" <<<"$err" || fail "setup prints the pull warning"
+  active dns-fallback || fail "dns-fallback is active after a failed pull"
+  enabled dns-fallback || fail "dns-fallback is enabled after a failed pull"
+}
+
+test_setup_keeps_off() {
+  new_state
+  ctl off >/dev/null || fail "off exits 0"
+  run_setup >/dev/null 2>&1; rc=$?
+  [ "$rc" = 0 ] || fail "setup exits 0 when left off (got $rc)"
+  masked pihole || fail "pihole is still masked after setup"
+  active dns-fallback || fail "dns-fallback is still active after setup"
+}
+
+test_setup_restores_rules_after_reload() {
+  new_state
+  touch "$STATE/pull-fails"
+  systemctl enable --now dns-fallback.service
+  has_runtime "$RULE_UDP" || fail "precondition: rules present before setup"
+  run_setup >/dev/null 2>&1
+  has_runtime "$RULE_UDP" || fail "udp forward rule present after setup"
+  has_runtime "$RULE_TCP" || fail "tcp forward rule present after setup"
+}
+
+test_setup_reload_fails() {
+  new_state
+  touch "$STATE/reload-fails"
+  err="$(run_setup 2>&1 >/dev/null)"; rc=$?
+  [ "$rc" = 1 ] || fail "setup exits 1 when the firewalld reload fails (got $rc)"
+  grep -q "WARNING: firewalld reload failed; DNS is forwarded to 1.1.1.1" <<<"$err" || fail "setup prints the reload warning"
+  active dns-fallback || fail "dns-fallback is active after a failed reload"
+  enabled dns-fallback || fail "dns-fallback is enabled after a failed reload"
+  has_runtime "$RULE_UDP" || fail "udp forward rule present after a failed reload"
+  has_runtime "$RULE_TCP" || fail "tcp forward rule present after a failed reload"
+}
+
+test_setup_idempotent() {
+  new_state
+  run_setup >/dev/null 2>&1 || fail "first setup exits 0"
+  run_setup >/dev/null 2>&1 || fail "second setup exits 0"
+  [ "$(grep -Fxc -- "$ACCEPT_DNS" "$STATE/fw-perm")" = 1 ] || fail "exactly one dns accept rule"
+  [ "$(grep -Fxc -- "$ACCEPT_HTTP" "$STATE/fw-perm")" = 1 ] || fail "exactly one http accept rule"
+  mode_is pihole || fail "mode is pihole after setup"
+}
+
+for t in test_off_then_check test_reload_drops_rules test_on_failure_reverts \
+  test_on_no_answer_reverts test_on_success test_neither_fails test_setup_pull_fails test_setup_keeps_off \
+  test_setup_restores_rules_after_reload test_setup_reload_fails test_setup_idempotent; do
+  "$t"
+  echo "ok $t"
+done
+
+echo ok

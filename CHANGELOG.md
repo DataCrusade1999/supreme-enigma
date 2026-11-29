@@ -13,6 +13,11 @@ git tags / GitHub Releases cut automatically by the `release` job in
   VPN VM (over the VPN, or through the Bastion), checks the VPN's health, shows
   the agent's logs, deploys the agent, and adds or removes dev and stage SES
   test recipients (#637).
+- Pi-hole on the VPN VM, answering at `10.66.66.1`, so devices on the VPN get
+  ad and tracker blocking. `ops.sh pihole status|on|off|install` switches it;
+  while it is off, firewalld forwards VPN DNS to 1.1.1.1. The dashboard's
+  default DNS is now `10.66.66.1`; existing settings keep their stored DNS
+  (#639).
 
 ### Changed
 

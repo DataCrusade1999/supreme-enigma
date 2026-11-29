@@ -79,6 +79,11 @@ VPN VM (Oracle Cloud)
   logs [N]                Last N lines of the vpn-agent journal (default 50)
   tunnel [--port P]       Bastion port forward localhost:P -> VM:22 (default 2222)
   deploy-agent            Run infra/vpn/scripts/deploy-agent.sh against the VM
+  pihole status           Pi-hole mode (pihole or fallback), image date and checks
+  pihole off              Send VPN DNS straight to 1.1.1.1 (no ad blocking); also the
+                          remedy when the forward rules are lost after a firewalld reload
+  pihole on               Switch VPN DNS back to Pi-hole
+  pihole install          Copy infra/vpn/pihole/ to the VM and run its setup
 
 SES sandbox test recipients (AWS dev and stage accounts only)
   ses add EMAIL           Verify EMAIL (sends a link; re-sends if one ops.sh added is unverified)
@@ -454,6 +459,30 @@ health_oci() {
     jqr -r '.data."lifecycle-state" // "unknown"') || bstate=unknown
   if [ "$bstate" = ACTIVE ]; then ok "Bastion ACTIVE"; else bad "Bastion state: $bstate"; fi
   check_allowlist
+  check_public_dns "$(out public_ip)"
+}
+
+# The VM's public address must not answer DNS or serve the Pi-hole admin page.
+check_public_dns() { # check_public_dns IP
+  local ip=$1 p o=''
+  for p in 53 80; do
+    if tcp_open "$ip" "$p"; then bad "public TCP $p is open"; else ok "public TCP $p closed"; fi
+  done
+  # An answer is a DNS response. dig +short prints ";; connection timed out" on stdout when nothing answers.
+  if command -v dig >/dev/null; then
+    if o=$(dig +short +time=2 +tries=1 "@$ip" example.com 2>/dev/null | tr -d '\r'); then
+      printf '%s\n' "$o" | grep -v '^;;' | grep -q . && o=answer || o=''
+    else
+      o=''
+    fi
+  elif command -v nslookup >/dev/null; then
+    o=$(nslookup -timeout=2 -retry=1 example.com "$ip" 2>/dev/null | tr -d '\r' |
+      awk '/^Name:/ { n = 1; next } n && NF { f = 1 } END { if (f) print "answer" }') || o=''
+  else
+    info "skipped the off-VM UDP 53 probe (no dig or nslookup); the on-VM checks cover it"
+    return 0
+  fi
+  if [ "$o" = answer ]; then bad "public UDP 53 answers: open resolver"; else ok "public UDP 53 does not answer"; fi
 }
 
 # Runs on the VM. Prints "OK|WARN|FAIL message" lines. Never prints keys:
@@ -473,8 +502,8 @@ for u in wg-quick@wg0 vpn-agent firewalld; do
   if [ "$st" = active ]; then say OK "$u: active"; else say FAIL "$u: ${st:-unknown}"; fi
 done
 if sudo ss -Hulna 'sport = :51820' 2>/dev/null | grep -q .; then say OK "UDP 51820 listening"; else say FAIL "nothing listening on UDP 51820"; fi
-extra=$(sudo ss -Htuln 2>/dev/null | awk '{print $1 "/" $5}' | grep -vE '/(127\.0\.0\.1|\[::1\]):' | grep -vE '^(tcp/.*:22|udp/.*:51820)$' | sed -E 's#^(tcp|udp)/.*:([0-9]+)$#\2/\1#' | sort -u | paste -sd' ' -)
-if [ -z "$extra" ]; then say OK "listening on non-loopback addresses: only 22/tcp and 51820/udp"; else say WARN "unexpected listening ports: $extra"; fi
+extra=$(sudo ss -Htuln 2>/dev/null | awk '{print $1 "/" $5}' | grep -vE '/(127\.0\.0\.1|\[::1\]):' | grep -vE '^(tcp/.*:22|udp/.*:51820)$' | grep -vE '^(udp|tcp)/10\.66\.66\.1:53$|^tcp/10\.66\.66\.1:80$' | sed -E 's#^(tcp|udp)/.*:([0-9]+)$#\2/\1#' | sort -u | paste -sd' ' -)
+if [ -z "$extra" ]; then say OK "listening on non-loopback addresses: only 22/tcp, 51820/udp, and 53, 80 on 10.66.66.1"; else say WARN "unexpected listening ports: $extra"; fi
 if [ "$(sysctl -n net.ipv4.ip_forward 2>/dev/null)" = 1 ]; then say OK "IPv4 forwarding on"; else say FAIL "net.ipv4.ip_forward is off"; fi
 z=$(sudo firewall-cmd --get-zone-of-interface=wg0 2>/dev/null)
 if [ "$z" = wg ]; then say OK "wg0 is in firewall zone wg"; else say FAIL "wg0 firewall zone: ${z:-none}"; fi
@@ -482,7 +511,7 @@ if sudo firewall-cmd --zone=wg --query-forward >/dev/null 2>&1; then say FAIL "z
 if sudo sshd -T 2>/dev/null | grep -q '^kexalgorithms mlkem768x25519-sha256'; then say OK "sshd prefers post-quantum key exchange (ML-KEM)"; else say WARN "sshd does not prefer ML-KEM key exchange (40-pq-kex.conf missing?)"; fi
 svc=$(sudo firewall-cmd --zone=public --list-services 2>/dev/null)
 case " $svc " in
-  *" ssh "* | *" cockpit "*) say FAIL "public zone exposes: $svc" ;;
+  *" ssh "* | *" cockpit "* | *" dns "* | *" http "*) say FAIL "public zone exposes: $svc" ;;
   *) say OK "public zone services: ${svc:-none}" ;;
 esac
 rr=$(sudo firewall-cmd --policy=wg-out --list-rich-rules 2>/dev/null)
@@ -513,17 +542,14 @@ if command -v needs-restarting >/dev/null 2>&1; then
   if sudo needs-restarting -r >/dev/null 2>&1; then say OK "no reboot pending"; else say WARN "a reboot is pending for installed updates"; fi
 fi
 say OK "$(uptime -p)"
+if [ -x /usr/local/sbin/pihole-ctl ]; then sudo /usr/local/sbin/pihole-ctl check || true; else say WARN "Pi-hole not installed (ops.sh pihole install)"; fi
 } </dev/null
 REMOTE
 }
 
-health_vm() {
-  local outp lvl msg
-  if ! outp=$( (prepare_ssh && remote_checks | ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn 'bash -s') 2>&1 | tr -d '\r'); then
-    bad "could not run the on-VM checks over SSH:"
-    printf '%s\n' "$outp" | sed 's/^/      /'
-    return 0
-  fi
+# Reads "OK|WARN|FAIL message" lines on stdin; any other non-empty line is info.
+render_checks() {
+  local line lvl msg
   while IFS= read -r line; do
     lvl=${line%% *}
     msg=${line#* }
@@ -533,7 +559,65 @@ health_vm() {
       FAIL) bad "$msg" ;;
       *) [ -n "$line" ] && info "$line" ;;
     esac
-  done <<<"$outp"
+  done
+}
+
+health_vm() {
+  local outp
+  if ! outp=$( (prepare_ssh && remote_checks | ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn 'bash -s') 2>&1 | tr -d '\r'); then
+    bad "could not run the on-VM checks over SSH:"
+    printf '%s\n' "$outp" | sed 's/^/      /'
+    return 0
+  fi
+  render_checks <<<"$outp"
+}
+
+# Pi-hole on the VM: status, on, off, install. on and off change the VM's DNS,
+# so they confirm first; every argument and confirm check precedes prepare_ssh.
+cmd_pihole() {
+  local sub=${1:-} outp stage rc f
+  case "$sub" in
+    status)
+      prepare_ssh
+      if ! outp=$(ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn 'sudo /usr/local/sbin/pihole-ctl status' 2>&1 | tr -d '\r'); then
+        bad "could not read Pi-hole status over SSH:"
+        printf '%s\n' "$outp" | sed 's/^/      /'
+        return 1
+      fi
+      FAILS=0 WARNS=0
+      render_checks <<<"$outp"
+      [ "$FAILS" -eq 0 ]
+      ;;
+    off | on)
+      if [ "$sub" = off ]; then
+        confirm "Turn Pi-hole off and send VPN DNS straight to 1.1.1.1 (no ad blocking)?" || { info "cancelled"; return 0; }
+      else
+        confirm "Turn Pi-hole on and stop the 1.1.1.1 DNS fallback?" || { info "cancelled"; return 0; }
+      fi
+      prepare_ssh
+      rc=0
+      ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn "sudo /usr/local/sbin/pihole-ctl $sub" || rc=$?
+      return "$rc"
+      ;;
+    install)
+      for f in pihole-ctl.sh setup.sh pihole.container dns-fallback.service; do
+        [ -f "$VPN_DIR/pihole/$f" ] || die 1 "missing $VPN_DIR/pihole/$f"
+      done
+      prepare_ssh
+      stage=$(ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn "d=\$HOME/pihole-stage.$$; mkdir -m 700 \"\$d\" && echo \"\$d\"" | tr -d '\r') ||
+        die 1 "could not create a staging directory on the VM"
+      rc=0
+      scp -F "$SSH_CFG" -o BatchMode=yes "$VPN_DIR/pihole/pihole-ctl.sh" "$VPN_DIR/pihole/setup.sh" \
+        "$VPN_DIR/pihole/pihole.container" "$VPN_DIR/pihole/dns-fallback.service" "looper-vpn:$stage/" || rc=$?
+      if [ "$rc" -ne 0 ]; then
+        ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn "rm -rf \"$stage\"" || true
+        die 1 "could not copy the Pi-hole files to the VM"
+      fi
+      ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn "sudo bash $stage/setup.sh $stage; rc=\$?; rm -rf $stage; exit \$rc" || rc=$?
+      return "$rc"
+      ;;
+    *) die 2 "pihole takes status, on, off or install" ;;
+  esac
 }
 
 cmd_health() {
@@ -744,24 +828,28 @@ ${A}╰────────────────────────�
    ${A} 4${N}  vpn-agent logs
    ${A} 5${N}  Bastion tunnel on localhost:2222
    ${A} 6${N}  Deploy the vpn-agent
+   ${A} 7${N}  Pi-hole status
+   ${A} 8${N}  Pi-hole off ${D}(DNS straight to 1.1.1.1)${N}
+   ${A} 9${N}  Pi-hole on
+   ${A}10${N}  Install Pi-hole ${D}(copy and run setup)${N}
 
   ${C_B}SES test emails${N} ${D}(AWS dev and stage)${N}
-   ${A} 7${N}  Whitelist an email
-   ${A} 8${N}  Check an email's status
-   ${A} 9${N}  List identities
-   ${A}10${N}  Remove an email
-   ${A}11${N}  Clear an email's suppression
+   ${A}11${N}  Whitelist an email
+   ${A}12${N}  Check an email's status
+   ${A}13${N}  List identities
+   ${A}14${N}  Remove an email
+   ${A}15${N}  Clear an email's suppression
 
   ${C_B}Setup${N}
-   ${A}12${N}  Doctor ${D}(tools, sessions, allowlist)${N}
-   ${A}13${N}  Sign in ${D}(AWS + Oracle)${N}
+   ${A}16${N}  Doctor ${D}(tools, sessions, allowlist)${N}
+   ${A}17${N}  Sign in ${D}(AWS + Oracle)${N}
    ${A} q${N}  Quit
 
 EOF
     read -r -p "${A}❯${N} " c || return 0
     ENV_ARG=both DEEP=0
     case "$c" in
-      7 | 8 | 10 | 11)
+      11 | 12 | 14 | 15)
         read -r -p "  AWS environment ${D}[both/dev/stage]${N} (both): " a
         ENV_ARG=${a:-both}
         ;;
@@ -773,13 +861,17 @@ EOF
       4) run cmd_logs ;;
       5) run cmd_tunnel ;;
       6) run cmd_deploy_agent ;;
-      7) run cmd_ses add ;;
-      8) run cmd_ses status ;;
-      9) run cmd_ses list ;;
-      10) run cmd_ses remove ;;
-      11) run cmd_ses unsuppress ;;
-      12) run cmd_doctor ;;
-      13) run cmd_login all ;;
+      7) run cmd_pihole status ;;
+      8) run cmd_pihole off ;;
+      9) run cmd_pihole on ;;
+      10) run cmd_pihole install ;;
+      11) run cmd_ses add ;;
+      12) run cmd_ses status ;;
+      13) run cmd_ses list ;;
+      14) run cmd_ses remove ;;
+      15) run cmd_ses unsuppress ;;
+      16) run cmd_doctor ;;
+      17) run cmd_login all ;;
       q | Q | "") return 0 ;;
       *) echo "unknown choice: $c" ;;
     esac
@@ -829,6 +921,7 @@ main() {
     logs) cmd_logs "${pos[1]:-}" ;;
     tunnel) cmd_tunnel ;;
     deploy-agent) cmd_deploy_agent ;;
+    pihole) cmd_pihole "${pos[1]:-}" ;;
     ses) cmd_ses "${pos[1]:-}" "${pos[2]:-}" ;;
     doctor) cmd_doctor ;;
     login) cmd_login "${pos[1]:-}" ;;

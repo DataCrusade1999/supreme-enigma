@@ -22,6 +22,13 @@ describe("clientConfig", () => {
     );
   });
 
+  it("uses the tunnel DNS for split tunnels", () => {
+    const split: Settings = { dns: ["10.66.66.1"], tunnel: "split", cidrs: ["10.0.0.0/8"] };
+    const text = clientConfig({ privateKey: "PRIV", peer, settings: split, server });
+    expect(text).toContain("DNS = 10.66.66.1\n");
+    expect(text).toContain("AllowedIPs = 10.0.0.0/8, 10.66.66.1/32\n");
+  });
+
   it("confFilename slugs and caps at 32", () => {
     expect(confFilename("Ashu's Pixel 9")).toBe("ashu-s-pixel-9.conf");
     expect(confFilename("***")).toBe("wg-peer.conf");

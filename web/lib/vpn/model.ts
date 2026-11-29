@@ -55,7 +55,7 @@ export const DEFAULT_DESIRED: Desired = {
   pk: "desired",
   version: 0,
   settingsVersion: 1,
-  settings: { dns: ["1.1.1.1", "1.0.0.1"], tunnel: "full", cidrs: [] },
+  settings: { dns: ["10.66.66.1"], tunnel: "full", cidrs: [] },
   peers: [],
 };
 
