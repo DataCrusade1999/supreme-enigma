@@ -10,6 +10,13 @@ write_files:
     owner: root:root
     permissions: '0644'
 %{ endfor ~}
+%{ for path, content in pihole_files ~}
+  - path: /opt/pihole-setup/${path}
+    encoding: gz+b64
+    content: ${base64gzip(content)}
+    owner: root:root
+    permissions: '0644'
+%{ endfor ~}
 
   - path: /etc/wireguard/wg0.conf
     owner: root:root
@@ -203,6 +210,9 @@ write_files:
       systemctl daemon-reload
       systemctl enable --now wg-quick@wg0 dnf-automatic.timer needs-restart.timer
       systemctl enable vpn-agent
+
+      # 10. Pi-hole DNS on the tunnel address. A failure here must not fail the bootstrap.
+      bash /opt/pihole-setup/setup.sh /opt/pihole-setup || echo 'Pi-hole setup failed; DNS is forwarded to 1.1.1.1 (ops.sh pihole install)' >&2
 
 runcmd:
   - [/usr/local/sbin/vpn-bootstrap.sh]
