@@ -51,6 +51,10 @@ ENV=dev
 
 ## 1. Verify the test address
 
+`scripts/ops.sh ses add "$ADDR" --env dev` (or `stage`, or the default `both`)
+does this step and tags the identity, so that `ops.sh ses remove` can delete it
+later. The CLI commands:
+
 ```bash
 aws sesv2 create-email-identity --email-identity "$ADDR" \
   --profile "$PROFILE" --region us-east-1

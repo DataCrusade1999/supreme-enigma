@@ -7,5 +7,6 @@ availability_domain = "XXXX:US-SANJOSE-1-AD-1"
 # A new SSH public key made for this VM
 ssh_public_key = "ssh-ed25519 AAAA... replace-me"
 
-# The owner's current public IP as a /32; update it when the IP changes
+# The owner's public IP as a /32 when the Bastion is created. Terraform ignores
+# later changes; scripts/ops.sh updates the allowlist when the IP changes.
 bastion_client_cidr = "203.0.113.10/32"

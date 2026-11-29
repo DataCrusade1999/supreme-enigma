@@ -21,9 +21,18 @@ beforeEach(() => {
 });
 
 describe("DynamoDB VPN store", () => {
-  it("reads both items with consistent reads", async () => {
+  it("reads both items with eventually consistent reads by default", async () => {
     ddb.on(GetCommand).resolves({});
     await getVpnStore(env)!.read();
+    const inputs = ddb.commandCalls(GetCommand).map((c) => c.args[0].input);
+    expect(inputs).toContainEqual({ TableName: "bgm-looper-vpn", Key: { pk: "desired" }, ConsistentRead: false });
+    expect(inputs).toContainEqual({ TableName: "bgm-looper-vpn", Key: { pk: "server" }, ConsistentRead: false });
+    expect(inputs).toHaveLength(2);
+  });
+
+  it("reads both items with consistent reads when asked", async () => {
+    ddb.on(GetCommand).resolves({});
+    await getVpnStore(env)!.read({ consistent: true });
     const inputs = ddb.commandCalls(GetCommand).map((c) => c.args[0].input);
     expect(inputs).toContainEqual({ TableName: "bgm-looper-vpn", Key: { pk: "desired" }, ConsistentRead: true });
     expect(inputs).toContainEqual({ TableName: "bgm-looper-vpn", Key: { pk: "server" }, ConsistentRead: true });
@@ -80,6 +89,14 @@ describe("DynamoDB VPN store", () => {
 });
 
 describe("mutateDesired", () => {
+  it("reads with consistent reads before writing", async () => {
+    ddb.on(GetCommand).resolves({ Item: desired(2) });
+    ddb.on(PutCommand).resolves({});
+    await mutateDesired(getVpnStore(env)!, (d) => ({ ...d, version: d.version + 1 }));
+    const gets = ddb.commandCalls(GetCommand).map((c) => c.args[0].input.ConsistentRead);
+    expect(gets).toEqual([true, true]);
+  });
+
   it("retries once on a version conflict, then reports conflict", async () => {
     ddb.on(GetCommand).resolves({ Item: desired(2) });
     ddb.on(PutCommand).rejectsOnce(conditionFailed()).resolvesOnce({});
@@ -159,15 +176,15 @@ describe("memory VPN store", () => {
     await store.writeDesired(next, 0);
     next.settings.dns.push("9.9.9.9");
     const first = (await store.read()).desired;
-    expect(first.settings.dns).toEqual(["1.1.1.1", "1.0.0.1"]);
+    expect(first.settings.dns).toEqual(["10.66.66.1"]);
     first.settings.dns.push("8.8.8.8");
-    expect((await store.read()).desired.settings.dns).toEqual(["1.1.1.1", "1.0.0.1"]);
+    expect((await store.read()).desired.settings.dns).toEqual(["10.66.66.1"]);
   });
 
   it("never mutates DEFAULT_DESIRED and resets to a clean state", async () => {
     const d = (await store.read()).desired;
     d.settings.dns.push("8.8.8.8");
-    expect(DEFAULT_DESIRED.settings.dns).toEqual(["1.1.1.1", "1.0.0.1"]);
+    expect(DEFAULT_DESIRED.settings.dns).toEqual(["10.66.66.1"]);
     await store.writeDesired(desired(5), 0);
     resetMemoryVpnStore();
     expect((await store.read()).desired.version).toBe(0);

@@ -7,6 +7,46 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/ops.sh`, an owner script with a menu and subcommands. It SSHes to the
+  VPN VM (over the VPN, or through the Bastion), checks the VPN's health, shows
+  the agent's logs, deploys the agent, and adds or removes dev and stage SES
+  test recipients (#637).
+- Pi-hole on the VPN VM, answering at `10.66.66.1`, so devices on the VPN get
+  ad and tracker blocking. `ops.sh pihole status|on|off|install` switches it;
+  while it is off, firewalld forwards VPN DNS to 1.1.1.1. The dashboard's
+  default DNS is now `10.66.66.1`; existing settings keep their stored DNS
+  (#639).
+
+### Changed
+
+- Terraform no longer manages the VPN Bastion's IP allowlist after creating it;
+  `ops.sh` sets it to the owner's current IP before a Bastion session (#637).
+- The VPN VM's SSH server prefers post-quantum key exchange (ML-KEM), which the
+  Oracle Linux crypto policy leaves out (#637).
+- The VPN VM masks the image's unused `rpcbind`, so it listens only on SSH and
+  WireGuard, and the VCN's unattached default security list no longer allows
+  SSH from anywhere (#637).
+- The VPN dashboard's polls read the table with eventual consistency, half the
+  read capacity of a strong read; changes still read strongly before writing.
+  The dashboard ignores a poll that returns an older version than the one on
+  screen (#625).
+
+- Dependencies: `@testing-library/jest-dom` 8 and the rest of November's npm
+  minor and patch bumps, `boto3` 1.44.11 and `moto` 5.2.6 in the Lambda,
+  `hashicorp/aws` 6.74.0 and `vercel/vercel` 5.27.1 in every Terraform stack,
+  and the Chromatic, Scorecard and CodeQL upload actions (#627).
+- Dependabot no longer proposes new Python versions for the Lambda base image;
+  it still refreshes the pinned 3.12 digest (#629).
+- Dependencies: the refreshed Lambda Python 3.12 base image, `boto3` 1.44.12,
+  `@aws-sdk/*` 3.1178.0 and `aws-actions/configure-aws-credentials` 6.3.1
+  (#635).
+- The Terraform workflow passes its secrets only to the steps that run
+  Terraform, not to every step. The PR plan comment is posted by a separate job
+  that runs none of the PR's code, so the plan job no longer holds a token that
+  can write to PRs (#400).
+
 ## [1.16.0] - 2026-11-28
 
 ### Added
