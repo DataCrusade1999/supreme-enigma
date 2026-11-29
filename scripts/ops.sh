@@ -472,6 +472,8 @@ for u in wg-quick@wg0 vpn-agent firewalld; do
   if [ "$st" = active ]; then say OK "$u: active"; else say FAIL "$u: ${st:-unknown}"; fi
 done
 if sudo ss -Hulna 'sport = :51820' 2>/dev/null | grep -q .; then say OK "UDP 51820 listening"; else say FAIL "nothing listening on UDP 51820"; fi
+extra=$(sudo ss -Htuln 2>/dev/null | awk '{print $1 "/" $5}' | grep -vE '/(127\.0\.0\.1|\[::1\]):' | grep -vE '^(tcp/.*:22|udp/.*:51820)$' | sed -E 's#^(tcp|udp)/.*:([0-9]+)$#\2/\1#' | sort -u | paste -sd' ' -)
+if [ -z "$extra" ]; then say OK "listening on non-loopback addresses: only 22/tcp and 51820/udp"; else say WARN "unexpected listening ports: $extra"; fi
 if [ "$(sysctl -n net.ipv4.ip_forward 2>/dev/null)" = 1 ]; then say OK "IPv4 forwarding on"; else say FAIL "net.ipv4.ip_forward is off"; fi
 z=$(sudo firewall-cmd --get-zone-of-interface=wg0 2>/dev/null)
 if [ "$z" = wg ]; then say OK "wg0 is in firewall zone wg"; else say FAIL "wg0 firewall zone: ${z:-none}"; fi

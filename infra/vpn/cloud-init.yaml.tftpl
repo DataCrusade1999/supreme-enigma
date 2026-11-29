@@ -197,7 +197,9 @@ write_files:
       firewall-cmd --permanent --policy=wg-out --add-rich-rule='rule family=ipv4 destination address=10.0.0.0/16 reject'
       firewall-cmd --reload
 
-      # 9. Services. vpn-agent starts once cert.pem exists.
+      # 9. Services. vpn-agent starts once cert.pem exists. The image's rpcbind
+      #    (for NFS, unused here) listens on every address; mask it.
+      systemctl mask --now rpcbind.socket rpcbind.service
       systemctl daemon-reload
       systemctl enable --now wg-quick@wg0 dnf-automatic.timer needs-restart.timer
       systemctl enable vpn-agent

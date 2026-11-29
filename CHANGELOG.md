@@ -20,6 +20,9 @@ git tags / GitHub Releases cut automatically by the `release` job in
   `ops.sh` sets it to the owner's current IP before a Bastion session (#637).
 - The VPN VM's SSH server prefers post-quantum key exchange (ML-KEM), which the
   Oracle Linux crypto policy leaves out (#637).
+- The VPN VM masks the image's unused `rpcbind`, so it listens only on SSH and
+  WireGuard, and the VCN's unattached default security list no longer allows
+  SSH from anywhere (#637).
 
 - Dependencies: `@testing-library/jest-dom` 8 and the rest of November's npm
   minor and patch bumps, `boto3` 1.44.11 and `moto` 5.2.6 in the Lambda,
