@@ -89,7 +89,7 @@ SES sandbox test recipients (AWS dev and stage accounts only)
 
 Setup
   doctor                  Tools, AWS and OCI sessions, SSH key, Bastion allowlist
-  login [aws|oci|all]     aws sso login --sso-session personal-org / oci session authenticate
+  login [aws|oci|all]     Sign in where the session has expired (--force: sign in anyway)
 
 Options
   --env dev|stage|both    AWS environment for ses (default both)
@@ -97,7 +97,8 @@ Options
   --refresh               Re-read the Terraform outputs instead of the cache
   -y, --yes               Confirm changes without prompting
   -n, --no-input          Never prompt, even on a terminal
-  --force                 ses add/remove: allow identities ops.sh did not add
+  --force                 ses add/remove: allow identities ops.sh did not add;
+                          login: sign in even when the session is valid
 
 Environment: VPN_SSH_KEY (default ~/.ssh/oci_vpn), OCI_PROFILE (default personal-oci)
 EOF
@@ -655,19 +656,35 @@ cmd_ses() {
 
 # ---------------------------------------------------------------- setup
 
+# Each sign-in opens a browser only when its session is not valid; --force
+# signs in anyway.
 cmd_login() {
   case "${1:-all}" in
-    aws) aws sso login --sso-session personal-org ;;
+    aws) aws_login ;;
     oci) oci_login ;;
-    all) aws sso login --sso-session personal-org && oci_login ;;
+    all) aws_login && oci_login ;;
     *) die 2 "login takes aws, oci or all" ;;
   esac
 }
 
+aws_login() {
+  if [ "$FORCE" = 0 ] && aws_valid prod ro; then
+    ok "AWS: already signed in (SSO session personal-org)"
+    return 0
+  fi
+  aws sso login --sso-session personal-org
+}
+
+# The security token lasts an hour but can be refreshed for up to a day, so an
+# expired session often comes back with a refresh and no browser.
 oci_login() {
-  if OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True oci session refresh \
+  if [ "$FORCE" = 0 ] && oci_valid; then
+    ok "Oracle: already signed in ($OCI_PROFILE)"
+    return 0
+  fi
+  if [ "$FORCE" = 0 ] && OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True oci session refresh \
     --profile "$OCI_PROFILE" --region "$OCI_REGION" </dev/null >/dev/null 2>&1; then
-    ok "OCI session refreshed"
+    ok "Oracle: session refreshed ($OCI_PROFILE)"
   else
     OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True oci session authenticate \
       --profile-name "$OCI_PROFILE" --region "$OCI_REGION"
