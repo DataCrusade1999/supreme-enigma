@@ -81,7 +81,7 @@ VPN VM (Oracle Cloud)
   deploy-agent            Run infra/vpn/scripts/deploy-agent.sh against the VM
 
 SES sandbox test recipients (AWS dev and stage accounts only)
-  ses add EMAIL           Verify EMAIL (sends a link; re-sends if still unverified)
+  ses add EMAIL           Verify EMAIL (sends a link; re-sends if one ops.sh added is unverified)
   ses status EMAIL        Verification and suppression status
   ses list                Every identity in the account
   ses remove EMAIL        Delete an identity that ops.sh added (--force for others)
@@ -97,7 +97,7 @@ Options
   --refresh               Re-read the Terraform outputs instead of the cache
   -y, --yes               Confirm changes without prompting
   -n, --no-input          Never prompt, even on a terminal
-  --force                 ses remove: allow identities ops.sh did not add
+  --force                 ses add/remove: allow identities ops.sh did not add
 
 Environment: VPN_SSH_KEY (default ~/.ssh/oci_vpn), OCI_PROFILE (default personal-oci)
 EOF
@@ -553,6 +553,12 @@ cmd_health() {
 
 ses_get() { awsx "$1" ro sesv2 get-email-identity --email-identity "$2" 2>/dev/null; }
 
+# True when the identity (get-email-identity JSON) carries ops.sh's tag.
+ses_ours() {
+  [ "$(printf '%s' "$1" | jqr -r --arg k "$SES_TAG_KEY" --arg v "$SES_TAG_VALUE" \
+    '[.Tags[]? | select(.Key == $k and .Value == $v)] | length')" != 0 ]
+}
+
 ses_suppressed() { awsx "$1" ro sesv2 get-suppressed-destination --email-address "$2" >/dev/null 2>&1; }
 
 cmd_ses() {
@@ -577,8 +583,13 @@ cmd_ses() {
             ok "AWS $e: $addr is already verified"
             continue
           fi
-          # An unverified identity can receive nothing, so re-creating it is
-          # harmless and is the only way to get a fresh link.
+          # Re-creating is the only way to get a fresh link. Only for identities
+          # ops.sh made: Terraform owns the owner's address, and replacing it
+          # outside Terraform drifts its state.
+          if ! ses_ours "$st" && [ "$FORCE" = 0 ]; then
+            warn "AWS $e: $addr is $status but was not added by ops.sh; left in place (--force re-creates it)"
+            continue
+          fi
           awsx "$e" rw sesv2 delete-email-identity --email-identity "$addr" >/dev/null
         fi
         awsx "$e" rw sesv2 create-email-identity --email-identity "$addr" \
@@ -616,8 +627,7 @@ cmd_ses() {
       remove)
         need_aws "$e" rw
         if ! st=$(ses_get "$e" "$addr"); then info "AWS $e: $addr is not an identity"; continue; fi
-        if [ "$(printf '%s' "$st" | jqr -r --arg k "$SES_TAG_KEY" --arg v "$SES_TAG_VALUE" \
-          '[.Tags[]? | select(.Key == $k and .Value == $v)] | length')" = 0 ] && [ "$FORCE" = 0 ]; then
+        if ! ses_ours "$st" && [ "$FORCE" = 0 ]; then
           warn "AWS $e: $addr was not added by ops.sh; left in place (--force removes it)"
           continue
         fi
