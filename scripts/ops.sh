@@ -589,8 +589,17 @@ cmd_ses() {
       list)
         need_aws "$e" ro
         section "AWS $e"
+        # Padded to the longest value: tabs misalign names of different lengths.
         awsx "$e" ro sesv2 list-email-identities |
-          jqr -r '.EmailIdentities[] | "  \(.IdentityName)\t\(.IdentityType)\t\(.VerificationStatus)"'
+          jqr -r '.EmailIdentities[] | [.IdentityName, .IdentityType, .VerificationStatus] | @tsv' |
+          awk -F'\t' -v dim="$C_DIM" -v n="$C_N" '
+            { name[NR] = $1; type[NR] = $2; st[NR] = $3
+              if (length($1) > w1) w1 = length($1); if (length($2) > w2) w2 = length($2) }
+            END {
+              if (w1 < 8) w1 = 8; if (w2 < 4) w2 = 4
+              printf "  %s%-*s  %-*s  %s%s\n", dim, w1, "IDENTITY", w2, "TYPE", "STATUS", n
+              for (i = 1; i <= NR; i++) printf "  %-*s  %-*s  %s\n", w1, name[i], w2, type[i], st[i]
+            }'
         ;;
       remove)
         need_aws "$e" rw
