@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Owner operations: reach the Oracle VPN VM, check its health, and manage the
-# SES sandbox test recipients on dev and stage.
+# SES sandbox test recipients in the AWS dev and stage accounts.
 #
 # Run with no arguments on a terminal for a menu. `ops.sh help` lists the
 # commands. Without a terminal (or with --no-input) it never prompts: missing
@@ -80,7 +80,7 @@ VPN VM (Oracle Cloud)
   tunnel [--port P]       Bastion port forward localhost:P -> VM:22 (default 2222)
   deploy-agent            Run infra/vpn/scripts/deploy-agent.sh against the VM
 
-SES sandbox test recipients (dev and stage only)
+SES sandbox test recipients (AWS dev and stage accounts only)
   ses add EMAIL           Verify EMAIL (sends a link; re-sends if still unverified)
   ses status EMAIL        Verification and suppression status
   ses list                Every identity in the account
@@ -92,7 +92,7 @@ Setup
   login [aws|oci|all]     aws sso login --sso-session personal-org / oci session authenticate
 
 Options
-  --env dev|stage|both    SES environment (default both)
+  --env dev|stage|both    AWS environment for ses (default both)
   --via auto|vpn|bastion  SSH route (default auto)
   --refresh               Re-read the Terraform outputs instead of the cache
   -y, --yes               Confirm changes without prompting
@@ -131,7 +131,7 @@ ses_envs() {
     dev) echo dev ;;
     stage) echo stage ;;
     both) echo "dev stage" ;;
-    *) die 2 "--env takes dev, stage or both (production's SES is not managed here)" ;;
+    *) die 2 "--env takes dev, stage or both, the AWS dev and stage accounts (production's SES is not managed here)" ;;
   esac
 }
 
@@ -549,7 +549,7 @@ cmd_ses() {
         if st=$(ses_get "$e" "$addr"); then
           status=$(printf '%s' "$st" | jqr -r '.VerificationStatus')
           if [ "$status" = SUCCESS ]; then
-            ok "$e: $addr is already verified"
+            ok "AWS $e: $addr is already verified"
             continue
           fi
           # An unverified identity can receive nothing, so re-creating it is
@@ -558,47 +558,47 @@ cmd_ses() {
         fi
         awsx "$e" rw sesv2 create-email-identity --email-identity "$addr" \
           --tags "Key=$SES_TAG_KEY,Value=$SES_TAG_VALUE" >/dev/null
-        ok "$e: verification email sent to $addr; click the link within 24 hours"
+        ok "AWS $e: verification email sent to $addr; click the link within 24 hours"
         if ses_suppressed "$e" "$addr"; then
-          warn "$e: $addr is on the suppression list; run: ops.sh ses unsuppress $addr --env $e"
+          warn "AWS $e: $addr is on the suppression list; run: ops.sh ses unsuppress $addr --env $e"
         fi
         ;;
       status)
         need_aws "$e" ro
         if st=$(ses_get "$e" "$addr"); then
           status=$(printf '%s' "$st" | jqr -r '"\(.VerificationStatus), can receive: \(.VerifiedForSendingStatus)"')
-          info "$e: $status"
+          info "AWS $e: $status"
         else
-          info "$e: not an identity"
+          info "AWS $e: not an identity"
         fi
-        if ses_suppressed "$e" "$addr"; then warn "$e: on the suppression list"; fi
+        if ses_suppressed "$e" "$addr"; then warn "AWS $e: on the suppression list"; fi
         ;;
       list)
         need_aws "$e" ro
-        section "$e"
+        section "AWS $e"
         awsx "$e" ro sesv2 list-email-identities |
           jqr -r '.EmailIdentities[] | "  \(.IdentityName)\t\(.IdentityType)\t\(.VerificationStatus)"'
         ;;
       remove)
         need_aws "$e" rw
-        if ! st=$(ses_get "$e" "$addr"); then info "$e: $addr is not an identity"; continue; fi
+        if ! st=$(ses_get "$e" "$addr"); then info "AWS $e: $addr is not an identity"; continue; fi
         if [ "$(printf '%s' "$st" | jqr -r --arg k "$SES_TAG_KEY" --arg v "$SES_TAG_VALUE" \
           '[.Tags[]? | select(.Key == $k and .Value == $v)] | length')" = 0 ] && [ "$FORCE" = 0 ]; then
-          warn "$e: $addr was not added by ops.sh; left in place (--force removes it)"
+          warn "AWS $e: $addr was not added by ops.sh; left in place (--force removes it)"
           continue
         fi
         echo "To check the 'access ended' email, remove the member on https://$e.ashutosh-pandey.com/tools/access-admin first."
         if confirm "Delete SES identity $addr from $e?"; then
           awsx "$e" rw sesv2 delete-email-identity --email-identity "$addr" >/dev/null
-          ok "$e: removed $addr"
+          ok "AWS $e: removed $addr"
         fi
         ;;
       unsuppress)
         need_aws "$e" rw
         if awsx "$e" rw sesv2 delete-suppressed-destination --email-address "$addr" >/dev/null 2>&1; then
-          ok "$e: removed $addr from the suppression list"
+          ok "AWS $e: removed $addr from the suppression list"
         else
-          info "$e: $addr was not on the suppression list"
+          info "AWS $e: $addr was not on the suppression list"
         fi
         ;;
     esac
@@ -684,7 +684,7 @@ ${A}╰────────────────────────�
    ${A} 5${N}  Bastion tunnel on localhost:2222
    ${A} 6${N}  Deploy the vpn-agent
 
-  ${C_B}SES test emails${N} ${D}(dev and stage)${N}
+  ${C_B}SES test emails${N} ${D}(AWS dev and stage)${N}
    ${A} 7${N}  Whitelist an email
    ${A} 8${N}  Check an email's status
    ${A} 9${N}  List identities
@@ -701,7 +701,7 @@ EOF
     ENV_ARG=both DEEP=0
     case "$c" in
       7 | 8 | 10 | 11)
-        read -r -p "  Environment ${D}[both/dev/stage]${N} (both): " a
+        read -r -p "  AWS environment ${D}[both/dev/stage]${N} (both): " a
         ENV_ARG=${a:-both}
         ;;
     esac
@@ -740,7 +740,7 @@ main() {
       --force) FORCE=1 ;;
       --refresh) REFRESH=1 ;;
       --deep) DEEP=1 ;;
-      --env) ENV_ARG=${2:?--env needs dev, stage or both}; shift ;;
+      --env) ENV_ARG=${2:?--env needs dev, stage or both (AWS account)}; shift ;;
       --env=*) ENV_ARG=${1#--env=} ;;
       --via) VIA=${2:?--via needs auto, vpn or bastion}; shift ;;
       --via=*) VIA=${1#--via=} ;;
