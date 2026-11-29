@@ -73,7 +73,7 @@ SES sandbox test recipients (dev and stage only)
 
 Setup
   doctor                  Tools, AWS and OCI sessions, SSH key, Bastion allowlist
-  login [aws|oci|all]     aws sso login / oci session authenticate (default all)
+  login [aws|oci|all]     aws sso login --sso-session personal-org / oci session authenticate
 
 Options
   --env dev|stage|both    SES environment (default both)
