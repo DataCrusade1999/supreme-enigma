@@ -176,15 +176,15 @@ describe("memory VPN store", () => {
     await store.writeDesired(next, 0);
     next.settings.dns.push("9.9.9.9");
     const first = (await store.read()).desired;
-    expect(first.settings.dns).toEqual(["1.1.1.1", "1.0.0.1"]);
+    expect(first.settings.dns).toEqual(["10.66.66.1"]);
     first.settings.dns.push("8.8.8.8");
-    expect((await store.read()).desired.settings.dns).toEqual(["1.1.1.1", "1.0.0.1"]);
+    expect((await store.read()).desired.settings.dns).toEqual(["10.66.66.1"]);
   });
 
   it("never mutates DEFAULT_DESIRED and resets to a clean state", async () => {
     const d = (await store.read()).desired;
     d.settings.dns.push("8.8.8.8");
-    expect(DEFAULT_DESIRED.settings.dns).toEqual(["1.1.1.1", "1.0.0.1"]);
+    expect(DEFAULT_DESIRED.settings.dns).toEqual(["10.66.66.1"]);
     await store.writeDesired(desired(5), 0);
     resetMemoryVpnStore();
     expect((await store.read()).desired.version).toBe(0);
