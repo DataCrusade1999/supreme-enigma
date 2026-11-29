@@ -2,7 +2,10 @@
 # PRs plan, pushes apply, a plan that deletes, replaces or forgets anything stops for a
 # manual `apply-destroys` run, and a weekly plan files drift as an issue. Each branch
 # applies its own stacks; main applies `prod/account`, then `prod/app` (#524).
-# One job per event: GitHub bills each job rounded up to a minute (#320).
+# One job per event: GitHub bills each job rounded up to a minute (#320). The one
+# exception is a PR's `comment` job, which keeps the PR-write token away from every
+# step that runs the PR's code (#400).
+# Secrets go only to the steps that run Terraform, never workflow-wide (#400).
 # Never upload or print a plan's JSON — it holds sensitive values in plain text.
 name: Terraform
 
@@ -33,11 +36,7 @@ env:
   TF_IN_AUTOMATION: "1"
   TF_INPUT: "0"
   TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform-plugin-cache
-  TF_VAR_vercel_api_token: ${{ secrets.TF_VAR_VERCEL_API_TOKEN }}
-  TF_VAR_openrouter_api_key: ${{ secrets.TF_VAR_OPENROUTER_API_KEY }}
-  TF_VAR_google_client_secret: ${{ secrets.TF_VAR_GOOGLE_CLIENT_SECRET }}
   TF_VAR_github_repo: ${{ vars.TF_VAR_GITHUB_REPO }}
-  TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
   TF_VAR_google_client_id: ${{ vars.TF_VAR_GOOGLE_CLIENT_ID }}
 
 jobs:
@@ -47,10 +46,11 @@ jobs:
     if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # No PR-write token here: this job runs the PR's code (tflint plugins, providers,
+    # modules, tf-summary.mjs). `comment` posts what it produces.
     permissions:
       id-token: write
       contents: read
-      pull-requests: write
     concurrency:
       group: terraform-pr-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -81,6 +81,10 @@ jobs:
         id: plan
         env:
           BASE: ${{ github.base_ref }}
+          TF_VAR_vercel_api_token: ${{ secrets.TF_VAR_VERCEL_API_TOKEN }}
+          TF_VAR_openrouter_api_key: ${{ secrets.TF_VAR_OPENROUTER_API_KEY }}
+          TF_VAR_google_client_secret: ${{ secrets.TF_VAR_GOOGLE_CLIENT_SECRET }}
+          TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
         run: |
           mkdir -p plans
           for stack in $(bash .github/scripts/tf-stacks.sh plan); do
@@ -98,18 +102,17 @@ jobs:
             echo "::endgroup::"
           done
       # No Trivy step here: the `test` job in deploy.yml scans infra/*.tf on every PR.
-      # Posted on every run that was not cancelled, so the comment always describes
+      # Built on every run that was not cancelled, so the comment always describes
       # the head commit: a failed lint or plan replaces the previous plan (and any ⚠
       # line in it) with what this run got, marked incomplete.
-      - name: Comment
+      - name: Summarize
         if: ${{ !cancelled() }}
         env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PLAN: ${{ steps.plan.outcome }}
           BASE: ${{ github.base_ref }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
         run: |
           title="Terraform plan — \`${HEAD_SHA::7}\`"
           if [ "$PLAN" != success ]; then
@@ -118,11 +121,42 @@ jobs:
           if [ "$BASE" = dev ]; then
             title="$title — \`prod/account\` applies from \`main\`; its plan here includes everything on \`dev\` not yet on \`main\`"
           fi
-          mkdir -p plans
-          node .github/scripts/tf-summary.mjs comment plans "$title" > comment.md
+          mkdir -p plans comment
+          node .github/scripts/tf-summary.mjs comment plans "$title" > comment/comment.md
           # The owner's address is the ID of the SES identity, the SNS subscription and the
           # Cognito owner user, and Actions masking doesn't reach comment bodies (#563).
-          python3 -c 'import os,sys; p=sys.argv[1]; e=os.environ.get("TF_VAR_alert_email",""); s=open(p).read(); open(p,"w").write(s.replace(e,"<alert_email>") if e else s)' comment.md
+          # Redacted here, before the upload: artifacts of a public repo are downloadable.
+          python3 -c 'import os,sys; p=sys.argv[1]; e=os.environ.get("TF_VAR_alert_email",""); s=open(p).read(); open(p,"w").write(s.replace(e,"<alert_email>") if e else s)' comment/comment.md
+      # Only the rendered comment leaves the job, never plans/ (its JSON holds secrets).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: terraform-plan-comment
+          path: comment/comment.md
+          retention-days: 1
+          overwrite: true
+
+  # Posts the plan comment. It checks out nothing and runs no code from the PR, so the
+  # PR-write token never shares a job with it (#400).
+  comment:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result != 'skipped' && needs.plan.result != 'cancelled' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    concurrency:
+      group: terraform-pr-comment-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: terraform-plan-comment
+      - name: Comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
             --jq '[.[] | select(.body | startswith("<!-- terraform-plan -->"))][0].id // empty')
           if [ -n "$id" ]; then
@@ -165,6 +199,10 @@ jobs:
         env:
           CONFIRM: ${{ inputs.confirm }}
           STACKS: ${{ steps.stacks.outputs.stacks }}
+          TF_VAR_vercel_api_token: ${{ secrets.TF_VAR_VERCEL_API_TOKEN }}
+          TF_VAR_openrouter_api_key: ${{ secrets.TF_VAR_OPENROUTER_API_KEY }}
+          TF_VAR_google_client_secret: ${{ secrets.TF_VAR_GOOGLE_CLIENT_SECRET }}
+          TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
         run: |
           for s in $STACKS; do
             bash .github/scripts/tf-as.sh "$s" apply bash .github/scripts/tf-apply.sh "$s"
@@ -206,6 +244,10 @@ jobs:
         env:
           CONFIRM: ${{ inputs.confirm }}
           STACKS: ${{ steps.stacks.outputs.stacks }}
+          TF_VAR_vercel_api_token: ${{ secrets.TF_VAR_VERCEL_API_TOKEN }}
+          TF_VAR_openrouter_api_key: ${{ secrets.TF_VAR_OPENROUTER_API_KEY }}
+          TF_VAR_google_client_secret: ${{ secrets.TF_VAR_GOOGLE_CLIENT_SECRET }}
+          TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
         run: |
           for s in $STACKS; do
             bash .github/scripts/tf-as.sh "$s" apply bash .github/scripts/tf-apply.sh "$s"
@@ -245,6 +287,11 @@ jobs:
           path: ${{ env.TF_PLUGIN_CACHE_DIR }}
           key: tf-plugins-${{ hashFiles('main/infra/**/.terraform.lock.hcl') }}
       - name: Plan every stack from the branch that applies it
+        env:
+          TF_VAR_vercel_api_token: ${{ secrets.TF_VAR_VERCEL_API_TOKEN }}
+          TF_VAR_openrouter_api_key: ${{ secrets.TF_VAR_OPENROUTER_API_KEY }}
+          TF_VAR_google_client_secret: ${{ secrets.TF_VAR_GOOGLE_CLIENT_SECRET }}
+          TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
         run: |
           mkdir -p "$TF_PLUGIN_CACHE_DIR" plans
           drift=0
@@ -274,6 +321,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
         run: |
           node dev/.github/scripts/tf-summary.mjs comment plans "Drift check — $RUN" > drift.md
           # The owner's address is the ID of the SES identity, the SNS subscription and the

@@ -33,6 +33,10 @@ git tags / GitHub Releases cut automatically by the `release` job in
 - Dependencies: the refreshed Lambda Python 3.12 base image, `boto3` 1.44.12,
   `@aws-sdk/*` 3.1178.0 and `aws-actions/configure-aws-credentials` 6.3.1
   (#635).
+- The Terraform workflow passes its secrets only to the steps that run
+  Terraform, not to every step. The PR plan comment is posted by a separate job
+  that runs none of the PR's code, so the plan job no longer holds a token that
+  can write to PRs (#400).
 
 ## [1.16.0] - 2026-11-28
 
