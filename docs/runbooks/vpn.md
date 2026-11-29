@@ -96,9 +96,16 @@ no other key is on the VM, the only recovery is a
 [deliberate rebuild](#deliberate-rebuild). `ssh-keygen -p -f ~/.ssh/oci_vpn`
 adds a passphrase.
 
-The VM has no public SSH. The Bastion accepts sessions only from
-`bastion_client_cidr` (your public IP `/32`). Sign in to both clouds first
-([Sign in](#sign-in)); run these from the repo root in Git Bash.
+The VM has no public SSH. The Bastion accepts sessions only from the IPs on its
+allowlist. Sign in to both clouds first ([Sign in](#sign-in)); run these from
+the repo root in Git Bash.
+
+`scripts/ops.sh ssh` does all of this section in one command: it sets the
+allowlist to your current IP, reuses or creates the session, and connects
+through it. `ops.sh tunnel` opens the port-2222 tunnel below, and
+`ops.sh health --deep` runs the checks from
+[First check after any build](#first-check-after-any-build). Run it from Git
+Bash, not PowerShell's `bash`, which is WSL. The manual steps follow.
 
 Open a port-forwarding session (valid 3 hours). The command waits until the
 session is ready and prints its OCID:
@@ -130,25 +137,26 @@ ssh -i ~/.ssh/oci_vpn -p 2222 opc@localhost
 ```
 
 After a rebuild the VM has a new host key; run
-`ssh-keygen -R "[localhost]:2222"` once before connecting.
+`ssh-keygen -R "[localhost]:2222"` once before connecting, and
+`ssh-keygen -R looper-vpn` for `ops.sh`, which saves the key under that name.
 
 ### When your public IP has changed
 
-Session creation, or the tunnel, fails when your IP is no longer the one in
-`bastion_client_cidr`. Sessions and tunnels already open keep working. Update
-the allowlist; this changes only the Bastion, in place, and never the VM:
+Session creation, or the tunnel, fails when your IP is not on the allowlist.
+Sessions and tunnels already open keep working. Terraform sets the allowlist
+from `bastion_client_cidr` only when it creates the Bastion and ignores it
+after that (#637), so it is updated with the OCI CLI. `ops.sh ssh` and
+`ops.sh tunnel` do this themselves. By hand:
 
 ```bash
-curl -s https://checkip.amazonaws.com      # your current IP
-# edit infra/vpn/terraform.tfvars: bastion_client_cidr = "<ip>/32"
-export AWS_PROFILE=personal OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True
-terraform -chdir=infra/vpn plan -var-file=terraform.tfvars -out=vpn.tfplan
-terraform -chdir=infra/vpn apply vpn.tfplan
+IP=$(curl -s https://checkip.amazonaws.com)
+oci bastion bastion update --bastion-id "$B" --client-cidr-list "[\"$IP/32\"]" \
+  --force --wait-for-state SUCCEEDED --wait-for-state FAILED \
+  --profile personal-oci --auth security_token
 ```
 
-The plan must say `oci_bastion_bastion.vpn will be updated in-place` and
-`1 to change, 0 to destroy`. Anything touching `oci_core_instance.vpn` means
-stop.
+This replaces the list, so the old IP is gone. A `terraform plan` on
+`infra/vpn` still says `No changes` afterwards.
 
 ### When the Bastion and the VPN both fail
 
@@ -277,7 +285,9 @@ device must be re-issued and the certificate re-signed.
 
 3. Restore the `prevent_destroy = true` line and check that `git diff` shows no
    change to `instance.tf`.
-4. The new VM has a new host key: `ssh-keygen -R "[localhost]:2222"`.
+4. The new VM has a new host key. Remove the old one under each name it was
+   saved as: `ssh-keygen -R "[localhost]:2222"` (the tunnel) and
+   `ssh-keygen -R looper-vpn` (`scripts/ops.sh`).
 5. Run [First check after any build](#first-check-after-any-build), then
    [First certificate](#first-certificate).
 6. Re-issue every device's configuration from the dashboard. The old

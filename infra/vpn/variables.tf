@@ -14,7 +14,7 @@ variable "ssh_public_key" {
 }
 
 variable "bastion_client_cidr" {
-  description = "CIDR allowed to create Bastion sessions (the owner's public IP /32)"
+  description = "Initial Bastion allowlist (the owner's public IP /32); ignored after creation, scripts/ops.sh keeps it current"
   type        = string
 }
 

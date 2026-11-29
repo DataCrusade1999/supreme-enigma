@@ -66,6 +66,13 @@ resource "oci_core_security_list" "vpn" {
   }
 }
 
+# The VCN's default security list comes with SSH open to 0.0.0.0/0. No subnet
+# uses it, but anything attached to it later would inherit that, so it has no rules.
+resource "oci_core_default_security_list" "vpn" {
+  manage_default_resource_id = oci_core_vcn.vpn.default_security_list_id
+  display_name               = "Default Security List for vpn (no rules)"
+}
+
 resource "oci_core_subnet" "vpn" {
   compartment_id    = var.compartment_id
   vcn_id            = oci_core_vcn.vpn.id

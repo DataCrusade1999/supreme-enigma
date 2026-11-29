@@ -7,7 +7,22 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/ops.sh`, an owner script with a menu and subcommands. It SSHes to the
+  VPN VM (over the VPN, or through the Bastion), checks the VPN's health, shows
+  the agent's logs, deploys the agent, and adds or removes dev and stage SES
+  test recipients (#637).
+
 ### Changed
+
+- Terraform no longer manages the VPN Bastion's IP allowlist after creating it;
+  `ops.sh` sets it to the owner's current IP before a Bastion session (#637).
+- The VPN VM's SSH server prefers post-quantum key exchange (ML-KEM), which the
+  Oracle Linux crypto policy leaves out (#637).
+- The VPN VM masks the image's unused `rpcbind`, so it listens only on SSH and
+  WireGuard, and the VCN's unattached default security list no longer allows
+  SSH from anywhere (#637).
 
 - Dependencies: `@testing-library/jest-dom` 8 and the rest of November's npm
   minor and patch bumps, `boto3` 1.44.11 and `moto` 5.2.6 in the Lambda,
