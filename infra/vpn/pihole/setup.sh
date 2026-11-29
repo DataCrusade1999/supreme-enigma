@@ -46,16 +46,21 @@ fi
 systemctl restart dns-fallback.service
 
 # 5. Admin password, generated on the VM and never printed.
+# No trailing newline: the env-type secret below would carry it into the
+# password, and a password typed into the admin page has none. A file written
+# by an older version of this script is stripped in place.
 if [ ! -f "$pw" ]; then
-  (umask 077; mkdir -p "$(dirname "$pw")"; openssl rand -base64 24 >"$pw")
+  (umask 077; mkdir -p "$(dirname "$pw")"; openssl rand -base64 24 | tr -d '\n' >"$pw.tmp" && mv "$pw.tmp" "$pw")
+else
+  (umask 077; tr -d '\n' <"$pw" >"$pw.tmp" && mv "$pw.tmp" "$pw")
 fi
 
 # 6. Podman is not on the VM until here; the secret needs it.
 dnf install -y podman bind-utils || degraded "package install failed"
 systemctl daemon-reload
-if ! podman secret exists pihole_webpassword; then
-  podman secret create pihole_webpassword "$pw" >/dev/null
-fi
+# Replaced on every run, so a fixed password file reaches the secret. Pi-hole
+# reads it at its next start, which step 10 does.
+podman secret create --replace pihole_webpassword "$pw" >/dev/null
 
 # 7.
 systemctl enable --now podman-auto-update.timer
