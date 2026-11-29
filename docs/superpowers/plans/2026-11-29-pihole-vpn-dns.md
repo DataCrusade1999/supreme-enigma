@@ -17,7 +17,7 @@
 - DNS and admin reachable only from `10.66.66.0/24` on zone `wg`. The firewalld `public` zone and the OCI security list are unchanged.
 - No secret in the repo, cloud-init, Terraform state or command output. The admin password is generated on the VM.
 - Files under `infra/vpn/pihole/` are embedded with LF line endings, as `agent_files` are.
-- `base64encode(local.user_data)` stays ≤ 32,000 bytes (measured 29,284 after #639, so 2,716 bytes left).
+- `base64encode(local.user_data)` stays ≤ 32,000 bytes (measured 29,624 after #646, so 2,376 bytes left).
 - Fallback rules are exactly these two, runtime-only, in zone `wg`:
   - `rule family="ipv4" destination address="10.66.66.1" forward-port port="53" protocol="udp" to-port="53" to-addr="1.1.1.1"`
   - the same with `protocol="tcp"`.

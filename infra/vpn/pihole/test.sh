@@ -148,8 +148,11 @@ case "$1 $2" in
     exit 0 ;;
   "secret exists") [ -e "$STATE/secrets/$3" ]; exit $? ;;
   "secret create")
-    [ -f "$4" ] || { echo "podman stub: secret file $4 missing" >&2; exit 1; }
-    touch "$STATE/secrets/$3"; echo "stubsecretid"; exit 0 ;;
+    shift 2; replace=0
+    if [ "$1" = --replace ]; then replace=1; shift; fi
+    [ -f "$2" ] || { echo "podman stub: secret file $2 missing" >&2; exit 1; }
+    if [ -e "$STATE/secrets/$1" ] && [ "$replace" = 0 ]; then echo "podman stub: secret name in use" >&2; exit 125; fi
+    cp "$2" "$STATE/secrets/$1"; echo "stubsecretid"; exit 0 ;;
   "image inspect") echo "2026-11-20 00:00:00 +0000 UTC"; exit 0 ;;
   *) echo "podman stub: unsupported $*" >&2; exit 2 ;;
 esac
@@ -320,6 +323,28 @@ test_setup_reload_fails() {
   has_runtime "$RULE_TCP" || fail "tcp forward rule present after a failed reload"
 }
 
+last_byte_is_newline() { [ "$(tail -c1 "$1" | wc -l)" -eq 1 ]; }
+
+test_setup_password_has_no_newline() {
+  new_state
+  run_setup >/dev/null 2>&1 || fail "setup exits 0"
+  pw="$PIHOLE_ROOT/root/pihole-admin-password"
+  [ -s "$pw" ] || fail "password file written"
+  ! last_byte_is_newline "$pw" || fail "password file has no trailing newline"
+  cmp -s "$pw" "$STATE/secrets/pihole_webpassword" || fail "secret holds exactly the password file"
+}
+
+test_setup_strips_old_newline() {
+  new_state
+  mkdir -p "$PIHOLE_ROOT/root"
+  echo oldpassword >"$PIHOLE_ROOT/root/pihole-admin-password"
+  echo oldpassword >"$STATE/secrets/pihole_webpassword"
+  run_setup >/dev/null 2>&1 || fail "setup exits 0"
+  [ "$(cat "$PIHOLE_ROOT/root/pihole-admin-password")" = oldpassword ] || fail "existing password kept"
+  ! last_byte_is_newline "$PIHOLE_ROOT/root/pihole-admin-password" || fail "trailing newline stripped from the file"
+  ! last_byte_is_newline "$STATE/secrets/pihole_webpassword" || fail "secret replaced without the newline"
+}
+
 test_setup_idempotent() {
   new_state
   run_setup >/dev/null 2>&1 || fail "first setup exits 0"
@@ -331,7 +356,8 @@ test_setup_idempotent() {
 
 for t in test_off_then_check test_reload_drops_rules test_on_failure_reverts \
   test_on_no_answer_reverts test_on_success test_neither_fails test_setup_pull_fails test_setup_keeps_off \
-  test_setup_restores_rules_after_reload test_setup_reload_fails test_setup_idempotent; do
+  test_setup_restores_rules_after_reload test_setup_reload_fails test_setup_password_has_no_newline \
+  test_setup_strips_old_newline test_setup_idempotent; do
   "$t"
   echo "ok $t"
 done
