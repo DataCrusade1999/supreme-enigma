@@ -4,7 +4,9 @@ import { awsCredentials } from "../aws";
 import { DEFAULT_DESIRED, VpnError, type Desired, type ServerReport } from "./model";
 
 export interface VpnStore {
-  read(): Promise<{ desired: Desired; server: ServerReport | null }>;
+  /** Eventually consistent unless `consistent`: dashboard polls don't need a strong
+   * read, and the version condition on `writeDesired` is what guards a write. */
+  read(opts?: { consistent?: boolean }): Promise<{ desired: Desired; server: ServerReport | null }>;
   /** False when the stored version is not `expectedVersion`; throws for any other failure. */
   writeDesired(next: Desired, expectedVersion: number): Promise<boolean>;
 }
@@ -20,11 +22,11 @@ function client(): DynamoDBDocumentClient {
 
 // The web role may only get and put `desired`. `server` belongs to the VM's agent.
 function dynamoStore(table: string): VpnStore {
-  const get = async (pk: "desired" | "server") =>
-    (await client().send(new GetCommand({ TableName: table, Key: { pk }, ConsistentRead: true }))).Item;
+  const get = async (pk: "desired" | "server", consistent: boolean) =>
+    (await client().send(new GetCommand({ TableName: table, Key: { pk }, ConsistentRead: consistent }))).Item;
   return {
-    async read() {
-      const [desired, server] = await Promise.all([get("desired"), get("server")]);
+    async read({ consistent = false } = {}) {
+      const [desired, server] = await Promise.all([get("desired", consistent), get("server", consistent)]);
       return {
         desired: (desired as Desired | undefined) ?? structuredClone(DEFAULT_DESIRED),
         server: (server as ServerReport | undefined) ?? null,
@@ -95,7 +97,7 @@ export async function mutateDesired(
   change: (d: Desired, server: ServerReport | null) => Desired,
 ): Promise<Desired> {
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { desired, server } = await store.read();
+    const { desired, server } = await store.read({ consistent: true });
     const next = change(desired, server);
     if (await store.writeDesired(next, desired.version)) return next;
   }
