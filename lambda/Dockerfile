@@ -1,5 +1,5 @@
 # Pinned by digest (#551); Dependabot's docker ecosystem moves it when AWS updates the 3.12 tag.
-FROM public.ecr.aws/lambda/python:3.12@sha256:ca6bfddec7726813ba7251ac1a14c8aefbcc76b18343267c3b5f339c8db2c758
+FROM public.ecr.aws/lambda/python:3.12@sha256:ad2f55fe2cf91a997bc986410cab85a41b7c7bae65ba881e69173a76d022133e
 
 # The host has answered 200 with a 7 KB body instead of the ~40 MB archive (#126),
 # which curl -f counts as success and tar reports as a format error. Check the xz
