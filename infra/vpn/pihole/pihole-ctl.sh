@@ -21,7 +21,13 @@ RULE_TCP='rule family="ipv4" destination address="10.66.66.1" forward-port port=
 fw() { firewall-cmd --zone="$ZONE" "$@"; }
 rule_present() { fw --query-rich-rule="$1" >/dev/null 2>&1; }
 unit_active() { systemctl is-active --quiet "$1"; }
-ask() { dig +short +time=2 +tries=1 "@$1" "$2"; }
+# Prints the IPv4 answer lines. dig prints timeout text on stdout and exits 9
+# when nothing answers, so a non-zero exit or a non-address line is no answer.
+ask() {
+  local out
+  out="$(dig +short +time=2 +tries=1 "@$1" "$2")" || return 1
+  grep -E '^[0-9]+(\.[0-9]+){3}$' <<<"$out"
+}
 
 fallback_up() {
   local r
@@ -48,6 +54,7 @@ cmd_on() {
     if [ -z "$answer" ]; then ok=0; fi
   fi
   if [ "$ok" = 0 ]; then
+    systemctl stop pihole.service || true
     systemctl enable --now dns-fallback.service
     echo "Pi-hole failed to start or answer; DNS is forwarded to $UPSTREAM"
     exit 1
@@ -58,6 +65,7 @@ cmd_on() {
 cmd_off() {
   systemctl mask pihole.service
   systemctl enable --now dns-fallback.service
+  fallback_up
   if ! rule_present "$RULE_UDP" || ! rule_present "$RULE_TCP"; then
     echo "Pi-hole is masked but the forward rules are missing"
     exit 1

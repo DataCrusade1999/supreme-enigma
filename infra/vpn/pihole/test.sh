@@ -51,8 +51,8 @@ start_unit() {
   if [ -e "$S/masked/$n" ]; then echo "Unit $n.service is masked." >&2; return 1; fi
   if [ -e "$S/active/$n" ]; then return 0; fi
   if [ "$n" = pihole ]; then
-    if [ -e "$S/pihole-broken" ]; then return 1; fi
     stop_unit dns-fallback
+    if [ -e "$S/pihole-broken" ]; then return 1; fi
   elif [ "$n" = dns-fallback ]; then
     stop_unit pihole
   fi
@@ -131,8 +131,9 @@ for a in "$@"; do
   esac
 done
 f="$STATE/dig/${server}_${domain}"
-if [ -f "$f" ]; then cat "$f"; fi
-exit 0
+if [ -f "$f" ]; then cat "$f"; exit 0; fi
+echo ";; connection timed out; no servers could be reached"
+exit 9
 EOF
 
 cat >"$bin/podman" <<'EOF'
@@ -229,15 +230,32 @@ test_reload_drops_rules() {
   out="$(ctl check)"; rc=$?
   [ "$rc" = 1 ] || fail "check exits 1 after a reload (got $rc)"
   grep -q "^FAIL .*forward rules missing" <<<"$out" || fail "check reports forward rules missing"
+  ctl off >/dev/null || fail "off exits 0 after a reload"
+  has_runtime "$RULE_UDP" || fail "udp forward rule restored by off"
+  has_runtime "$RULE_TCP" || fail "tcp forward rule restored by off"
 }
 
 test_on_failure_reverts() {
   new_state
+  ctl off >/dev/null || fail "off exits 0"
   touch "$STATE/pihole-broken"
   ctl on >/dev/null; rc=$?
   [ "$rc" = 1 ] || fail "on exits 1 when Pi-hole is broken (got $rc)"
   mode_is fallback || fail "mode is fallback after a failed on"
   enabled dns-fallback || fail "dns-fallback is enabled after a failed on"
+  has_runtime "$RULE_UDP" || fail "udp forward rule present after a failed on"
+  has_runtime "$RULE_TCP" || fail "tcp forward rule present after a failed on"
+  if active pihole; then fail "pihole is inactive after a failed on"; fi
+}
+
+test_on_no_answer_reverts() {
+  new_state
+  rm "$STATE/dig/10.66.66.1_example.com"
+  ctl on >/dev/null; rc=$?
+  [ "$rc" = 1 ] || fail "on exits 1 when Pi-hole starts but does not answer (got $rc)"
+  mode_is fallback || fail "mode is fallback after on with no answer"
+  has_runtime "$RULE_UDP" || fail "udp forward rule present after on with no answer"
+  if active pihole; then fail "pihole is stopped after on with no answer"; fi
 }
 
 test_on_success() {
@@ -296,7 +314,7 @@ test_setup_idempotent() {
 }
 
 for t in test_off_then_check test_reload_drops_rules test_on_failure_reverts \
-  test_on_success test_neither_fails test_setup_pull_fails test_setup_keeps_off \
+  test_on_no_answer_reverts test_on_success test_neither_fails test_setup_pull_fails test_setup_keeps_off \
   test_setup_restores_rules_after_reload test_setup_idempotent; do
   "$t"
   echo "ok $t"
