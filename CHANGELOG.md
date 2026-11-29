@@ -15,6 +15,9 @@ git tags / GitHub Releases cut automatically by the `release` job in
   and the Chromatic, Scorecard and CodeQL upload actions (#627).
 - Dependabot no longer proposes new Python versions for the Lambda base image;
   it still refreshes the pinned 3.12 digest (#629).
+- Dependencies: the refreshed Lambda Python 3.12 base image, `boto3` 1.44.12,
+  `@aws-sdk/*` 3.1178.0 and `aws-actions/configure-aws-credentials` 6.3.1
+  (#635).
 
 ## [1.16.0] - 2026-11-28
 
