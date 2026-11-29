@@ -7,6 +7,13 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Changed
+
+- Dependencies: `@testing-library/jest-dom` 8 and the rest of November's npm
+  minor and patch bumps, `boto3` 1.44.11 and `moto` 5.2.6 in the Lambda,
+  `hashicorp/aws` 6.74.0 and `vercel/vercel` 5.27.1 in every Terraform stack,
+  and the Chromatic, Scorecard and CodeQL upload actions (#627).
+
 ## [1.16.0] - 2026-11-28
 
 ### Added
