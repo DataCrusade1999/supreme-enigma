@@ -36,7 +36,13 @@
 
 ### Task 1: Pre-flight on the VM (read-only)
 
-Settles two branches in Task 3. Needs `ops.sh login all` first (both sessions were expired when this plan was written).
+**Done 2026-11-29.** Results, which decide the branches below:
+- Oracle Linux 9.8, systemd 252. **Podman is not installed.** `ol9_appstream` offers podman 5.8.5, which supports `Notify=healthy`, so `setup.sh` installs it. Use the `Notify=healthy` + `AutoUpdate=registry` branch.
+- Image healthcheck (`pi-hole/docker-pi-hole` `src/Dockerfile`, release 2026.11.0): `dig -p $(pihole-FTL --config dns.port) +short +norecurse +retry=0 @127.0.0.1 pi.hole`. It targets loopback, so there is no `HealthCmd=` override. BIND mode with `interface=wg0` also binds `lo`, and Task 8 Step 2 confirms it.
+- `dig` is already on the VM. Nothing listens on 53 or 80. The loopback-only listeners are 323/udp (chronyd), 4330 and 44321/tcp (pcp).
+- 4.6 GB of memory available, 19 GB of disk free.
+
+The original steps follow, for a rebuild or a re-check.
 
 - [ ] **Step 1:** Run `bash scripts/ops.sh ssh -- 'podman --version; systemctl --version | head -1; man podman-systemd.unit 2>/dev/null | grep -c "Notify=healthy"; command -v skopeo; sudo ss -Htuln; free -m'`.
 - [ ] **Step 2:** Read the image's healthcheck without pulling it: on the VM, `skopeo inspect --config docker://docker.io/pihole/pihole:latest | jq .config.Healthcheck`. Without skopeo, read `HEALTHCHECK` in the image's Dockerfile on GitHub (`pi-hole/docker-pi-hole`).
@@ -84,8 +90,10 @@ Behaviour:
   3. Note whether `dns-fallback.service` is active. Add the permanent zone `wg` rich rules accepting `service name=dns` and `service name=http` from `10.66.66.0/24`, each only if missing, then run `firewall-cmd --reload`. If the fallback was active before the reload, run `systemctl restart dns-fallback.service`.
   4. `systemctl enable --now dns-fallback.service`.
   5. If `/root/pihole-admin-password` is missing, write `openssl rand -base64 24` to it (umask 077). Create the Podman secret `pihole_webpassword` from it if absent.
-  6. `dnf install -y bind-utils`.
-  7. `systemctl enable --now podman-auto-update.timer` (only in the `Notify=healthy` branch from Task 1).
+  6. `dnf install -y podman bind-utils`. Podman is not on the VM yet (Task 1). On failure, warn and exit 1, as in step 8.
+  7. `systemctl enable --now podman-auto-update.timer`.
+
+  Step 5's `podman secret` needs Podman, so it runs after step 6: write the password file in step 5 and create the secret right after the install.
   8. `podman pull docker.io/pihole/pihole:latest`. On failure, print `WARNING: Pi-hole image pull failed; DNS is forwarded to 1.1.1.1` to stderr and exit 1.
   9. `restorecon -R` on the installed paths.
   10. If `systemctl is-enabled pihole.service` prints `masked`, print "Pi-hole is off (masked); left off" and exit 0. Otherwise `exec "$PIHOLE_ROOT/usr/local/sbin/pihole-ctl" on`.
