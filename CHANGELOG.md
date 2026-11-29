@@ -13,6 +13,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
   minor and patch bumps, `boto3` 1.44.11 and `moto` 5.2.6 in the Lambda,
   `hashicorp/aws` 6.74.0 and `vercel/vercel` 5.27.1 in every Terraform stack,
   and the Chromatic, Scorecard and CodeQL upload actions (#627).
+- Dependabot no longer proposes new Python versions for the Lambda base image;
+  it still refreshes the pinned 3.12 digest (#629).
 
 ## [1.16.0] - 2026-11-28
 
