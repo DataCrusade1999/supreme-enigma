@@ -579,7 +579,7 @@ cmd_pihole() {
   case "$sub" in
     status)
       prepare_ssh
-      if ! outp=$(ssh -F "$SSH_CFG" looper-vpn 'sudo /usr/local/sbin/pihole-ctl status' 2>&1 | tr -d '\r'); then
+      if ! outp=$(ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn 'sudo /usr/local/sbin/pihole-ctl status' 2>&1 | tr -d '\r'); then
         bad "could not read Pi-hole status over SSH:"
         printf '%s\n' "$outp" | sed 's/^/      /'
         return 1
@@ -596,7 +596,7 @@ cmd_pihole() {
       fi
       prepare_ssh
       rc=0
-      ssh -F "$SSH_CFG" looper-vpn "sudo /usr/local/sbin/pihole-ctl $sub" || rc=$?
+      ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn "sudo /usr/local/sbin/pihole-ctl $sub" || rc=$?
       return "$rc"
       ;;
     install)
@@ -604,16 +604,16 @@ cmd_pihole() {
         [ -f "$VPN_DIR/pihole/$f" ] || die 1 "missing $VPN_DIR/pihole/$f"
       done
       prepare_ssh
-      stage=$(ssh -F "$SSH_CFG" looper-vpn "d=\$HOME/pihole-stage.$$; mkdir -m 700 \"\$d\" && echo \"\$d\"" | tr -d '\r') ||
+      stage=$(ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn "d=\$HOME/pihole-stage.$$; mkdir -m 700 \"\$d\" && echo \"\$d\"" | tr -d '\r') ||
         die 1 "could not create a staging directory on the VM"
       rc=0
-      scp -F "$SSH_CFG" "$VPN_DIR/pihole/pihole-ctl.sh" "$VPN_DIR/pihole/setup.sh" \
+      scp -F "$SSH_CFG" -o BatchMode=yes "$VPN_DIR/pihole/pihole-ctl.sh" "$VPN_DIR/pihole/setup.sh" \
         "$VPN_DIR/pihole/pihole.container" "$VPN_DIR/pihole/dns-fallback.service" "looper-vpn:$stage/" || rc=$?
       if [ "$rc" -ne 0 ]; then
-        ssh -F "$SSH_CFG" looper-vpn "rm -rf \"$stage\"" || true
+        ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn "rm -rf \"$stage\"" || true
         die 1 "could not copy the Pi-hole files to the VM"
       fi
-      ssh -F "$SSH_CFG" looper-vpn "sudo bash $stage/setup.sh $stage; rc=\$?; rm -rf $stage; exit \$rc" || rc=$?
+      ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn "sudo bash $stage/setup.sh $stage; rc=\$?; rm -rf $stage; exit \$rc" || rc=$?
       return "$rc"
       ;;
     *) die 2 "pihole takes status, on, off or install" ;;

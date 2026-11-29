@@ -1,4 +1,4 @@
-# Forwards VPN DNS to 1.1.1.1 while Pi-hole is off. Started by OnFailure of pihole.service.
+# Forwards VPN DNS to 1.1.1.1 while Pi-hole is off. Started by `pihole-ctl off`, by setup.sh, or by OnFailure of pihole.service.
 [Unit]
 Description=Forward VPN DNS to 1.1.1.1 while Pi-hole is off
 After=firewalld.service

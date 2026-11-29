@@ -51,6 +51,7 @@ fi
 
 # 6. Podman is not on the VM until here; the secret needs it.
 dnf install -y podman bind-utils || degraded "package install failed"
+systemctl daemon-reload
 if ! podman secret exists pihole_webpassword; then
   podman secret create pihole_webpassword "$pw" >/dev/null
 fi
