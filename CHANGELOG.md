@@ -7,6 +7,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-11-29
+
 ### Added
 
 - `scripts/ops.sh`, an owner script with a menu and subcommands. It SSHes to the
