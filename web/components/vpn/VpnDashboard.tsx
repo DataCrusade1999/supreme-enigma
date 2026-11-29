@@ -48,7 +48,9 @@ export function VpnDashboard() {
       }
       const body = await res.json();
       if (n !== latestLoad.current) return;
-      setDesired(body.desired);
+      // Polls are eventually consistent (#625): the read right after a change can be
+      // older than the `desired` that change returned, so keep the newer one.
+      setDesired((prev) => (prev && body.desired.version < prev.version ? prev : body.desired));
       setServer(body.server ?? null);
       setNow(Math.floor(Date.now() / 1000));
     } catch {

@@ -23,6 +23,10 @@ git tags / GitHub Releases cut automatically by the `release` job in
 - The VPN VM masks the image's unused `rpcbind`, so it listens only on SSH and
   WireGuard, and the VCN's unattached default security list no longer allows
   SSH from anywhere (#637).
+- The VPN dashboard's polls read the table with eventual consistency, half the
+  read capacity of a strong read; changes still read strongly before writing.
+  The dashboard ignores a poll that returns an older version than the one on
+  screen (#625).
 
 - Dependencies: `@testing-library/jest-dom` 8 and the rest of November's npm
   minor and patch bumps, `boto3` 1.44.11 and `moto` 5.2.6 in the Lambda,

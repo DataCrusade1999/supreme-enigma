@@ -21,9 +21,18 @@ beforeEach(() => {
 });
 
 describe("DynamoDB VPN store", () => {
-  it("reads both items with consistent reads", async () => {
+  it("reads both items with eventually consistent reads by default", async () => {
     ddb.on(GetCommand).resolves({});
     await getVpnStore(env)!.read();
+    const inputs = ddb.commandCalls(GetCommand).map((c) => c.args[0].input);
+    expect(inputs).toContainEqual({ TableName: "bgm-looper-vpn", Key: { pk: "desired" }, ConsistentRead: false });
+    expect(inputs).toContainEqual({ TableName: "bgm-looper-vpn", Key: { pk: "server" }, ConsistentRead: false });
+    expect(inputs).toHaveLength(2);
+  });
+
+  it("reads both items with consistent reads when asked", async () => {
+    ddb.on(GetCommand).resolves({});
+    await getVpnStore(env)!.read({ consistent: true });
     const inputs = ddb.commandCalls(GetCommand).map((c) => c.args[0].input);
     expect(inputs).toContainEqual({ TableName: "bgm-looper-vpn", Key: { pk: "desired" }, ConsistentRead: true });
     expect(inputs).toContainEqual({ TableName: "bgm-looper-vpn", Key: { pk: "server" }, ConsistentRead: true });
@@ -80,6 +89,14 @@ describe("DynamoDB VPN store", () => {
 });
 
 describe("mutateDesired", () => {
+  it("reads with consistent reads before writing", async () => {
+    ddb.on(GetCommand).resolves({ Item: desired(2) });
+    ddb.on(PutCommand).resolves({});
+    await mutateDesired(getVpnStore(env)!, (d) => ({ ...d, version: d.version + 1 }));
+    const gets = ddb.commandCalls(GetCommand).map((c) => c.args[0].input.ConsistentRead);
+    expect(gets).toEqual([true, true]);
+  });
+
   it("retries once on a version conflict, then reports conflict", async () => {
     ddb.on(GetCommand).resolves({ Item: desired(2) });
     ddb.on(PutCommand).rejectsOnce(conditionFailed()).resolvesOnce({});

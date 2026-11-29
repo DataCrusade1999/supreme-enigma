@@ -115,4 +115,23 @@ describe("VpnDashboard", () => {
     expect(await screen.findByText("Pixel")).toBeInTheDocument();
     expect(screen.getByText("never")).toBeInTheDocument();
   });
+
+  // Polls read with eventual consistency (#625), so the GET right after a change can
+  // still return the previous version.
+  it("keeps a change on screen when the next poll returns an older version", async () => {
+    const user = userEvent.setup();
+    const peers = [{ id: "p1", name: "Pixel", publicKey: KEY, address: "10.66.66.2", createdAt: 1, settingsVersion: 1 }];
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) =>
+      init?.method === "DELETE"
+        ? json({ desired: desired({ version: 2, peers: [] }) })
+        : json({ desired: desired({ version: 1, peers }), server: server() }),
+    );
+    render(<VpnDashboard />);
+    await user.click(await screen.findByRole("button", { name: "Remove Pixel" }));
+    await user.click(screen.getByRole("button", { name: "Confirm remove Pixel" }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([, i]) => !i?.method)).toHaveLength(2));
+    // Let the stale GET's response settle before checking it was ignored.
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByText("Pixel")).not.toBeInTheDocument();
+  });
 });
