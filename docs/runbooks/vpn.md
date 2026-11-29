@@ -137,7 +137,8 @@ ssh -i ~/.ssh/oci_vpn -p 2222 opc@localhost
 ```
 
 After a rebuild the VM has a new host key; run
-`ssh-keygen -R "[localhost]:2222"` once before connecting.
+`ssh-keygen -R "[localhost]:2222"` once before connecting, and
+`ssh-keygen -R looper-vpn` for `ops.sh`, which saves the key under that name.
 
 ### When your public IP has changed
 
@@ -284,7 +285,9 @@ device must be re-issued and the certificate re-signed.
 
 3. Restore the `prevent_destroy = true` line and check that `git diff` shows no
    change to `instance.tf`.
-4. The new VM has a new host key: `ssh-keygen -R "[localhost]:2222"`.
+4. The new VM has a new host key. Remove the old one under each name it was
+   saved as: `ssh-keygen -R "[localhost]:2222"` (the tunnel) and
+   `ssh-keygen -R looper-vpn` (`scripts/ops.sh`).
 5. Run [First check after any build](#first-check-after-any-build), then
    [First certificate](#first-certificate).
 6. Re-issue every device's configuration from the dashboard. The old

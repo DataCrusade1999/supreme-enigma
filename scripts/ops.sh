@@ -273,7 +273,8 @@ bastion_session() {
 }
 
 # Writes an ssh config with one host, looper-vpn, for either route. The VM's
-# host key is stored under the alias looper-vpn whichever route is used.
+# host key is stored under the alias looper-vpn whichever route is used, so
+# after a rebuild: ssh-keygen -R looper-vpn.
 prepare_ssh() {
   [ -f "$SSH_KEY" ] && [ -f "$SSH_KEY.pub" ] || die 1 "SSH key $SSH_KEY(.pub) not found; set VPN_SSH_KEY"
   local route=$VIA
@@ -286,7 +287,7 @@ prepare_ssh() {
   {
     echo "Host looper-vpn"
     echo "  User opc"
-    echo "  IdentityFile $SSH_KEY"
+    echo "  IdentityFile \"$SSH_KEY\""
     echo "  IdentitiesOnly yes"
     echo "  ServerAliveInterval 30"
     echo "  HostKeyAlias looper-vpn"
@@ -298,7 +299,7 @@ prepare_ssh() {
       bastion_session
       echo "  HostName $VM_IP"
       echo "  ConnectTimeout 20"
-      echo "  ProxyCommand ssh -i $SSH_KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -W %h:%p -p 22 $BASTION_SESSION@$BASTION_HOST"
+      echo "  ProxyCommand ssh -i \"$SSH_KEY\" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -W %h:%p -p 22 $BASTION_SESSION@$BASTION_HOST"
     fi
   } >"$SSH_CFG"
   echo "(route: $route)" >&2
@@ -328,15 +329,27 @@ cmd_tunnel() {
   [ -f "$SSH_KEY" ] || die 1 "SSH key $SSH_KEY not found; set VPN_SSH_KEY"
   bastion_session
   echo "Forwarding localhost:$PORT to the VM's port 22. Ctrl-C closes it. In another shell:"
-  echo "  ssh -i $SSH_KEY -p $PORT opc@localhost"
-  echo "  SSH_OPTS=\"-p $PORT -i $SSH_KEY\" bash infra/vpn/scripts/deploy-agent.sh opc@localhost"
+  echo "  ssh -i \"$SSH_KEY\" -p $PORT opc@localhost"
   ssh -i "$SSH_KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
     -o ServerAliveInterval=30 -N -L "$PORT:$VM_IP:22" "$BASTION_SESSION@$BASTION_HOST"
 }
 
 cmd_deploy_agent() {
   prepare_ssh
-  SSH_OPTS="-F $SSH_CFG" bash "$VPN_DIR/scripts/deploy-agent.sh" looper-vpn
+  # deploy-agent.sh splits SSH_OPTS on whitespace, so the config path it gets
+  # must have none: copy the config to a temporary file when it does.
+  DEPLOY_CFG=$SSH_CFG
+  case "$DEPLOY_CFG" in
+    *[[:space:]]*)
+      DEPLOY_CFG=$(mktemp)
+      trap 'rm -f "$DEPLOY_CFG"' EXIT
+      cp "$SSH_CFG" "$DEPLOY_CFG"
+      ;;
+  esac
+  case "$DEPLOY_CFG" in
+    *[[:space:]]*) die 1 "the temporary directory path has a space; set TMPDIR to one without" ;;
+  esac
+  SSH_OPTS="-F $DEPLOY_CFG" bash "$VPN_DIR/scripts/deploy-agent.sh" looper-vpn
 }
 
 # ---------------------------------------------------------------- health
