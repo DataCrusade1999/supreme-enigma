@@ -1,0 +1,738 @@
+#!/usr/bin/env bash
+# Owner operations: reach the Oracle VPN VM, check its health, and manage the
+# SES sandbox test recipients on dev and stage.
+#
+# Run with no arguments on a terminal for a menu. `ops.sh help` lists the
+# commands. Without a terminal (or with --no-input) it never prompts: missing
+# input exits 2, and changes that need confirming need --yes.
+#
+# Background: docs/runbooks/vpn.md and docs/runbooks/nonprod-email-testing.md.
+set -euo pipefail
+
+# From PowerShell, `bash` is WSL's, which sees none of the Windows CLIs.
+if grep -qi microsoft /proc/version 2>/dev/null; then
+  echo "ops.sh: this is WSL; run it with Git Bash:  & 'C:\\Program Files\\Git\\bin\\bash.exe' scripts/ops.sh ..." >&2
+  exit 2
+fi
+
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+VPN_DIR="$REPO/infra/vpn"
+AWS_REGION="us-east-1"
+OCI_PROFILE="${OCI_PROFILE:-personal-oci}"
+OCI_REGION="us-sanjose-1"
+SSH_KEY="${VPN_SSH_KEY:-$HOME/.ssh/oci_vpn}"
+VPN_TUNNEL_IP="10.66.66.1"
+VPN_TABLE="bgm-looper-vpn"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/looper-ops"
+OUTPUTS_CACHE="$CACHE_DIR/vpn-outputs.json"
+SSH_CFG="$CACHE_DIR/ssh_config"
+SES_TAG_KEY="managed-by"
+SES_TAG_VALUE="looper-ops"
+STALE_SECONDS=180
+CERT_WARN_DAYS=30
+
+INTERACTIVE=0
+if [ -t 0 ] && [ -t 1 ]; then INTERACTIVE=1; fi
+YES=0 FORCE=0 REFRESH=0 DEEP=0 VIA=auto PORT=2222 ENV_ARG=both
+FAILS=0 WARNS=0
+
+if [ -t 1 ]; then
+  C_OK=$'\e[32m' C_WARN=$'\e[33m' C_BAD=$'\e[31m' C_B=$'\e[1m' C_N=$'\e[0m'
+else
+  C_OK='' C_WARN='' C_BAD='' C_B='' C_N=''
+fi
+
+ok()   { printf '%sok%s    %s\n' "$C_OK" "$C_N" "$*"; }
+warn() { printf '%swarn%s  %s\n' "$C_WARN" "$C_N" "$*"; WARNS=$((WARNS + 1)); }
+bad()  { printf '%sFAIL%s  %s\n' "$C_BAD" "$C_N" "$*"; FAILS=$((FAILS + 1)); }
+info() { printf 'info  %s\n' "$*"; }
+die()  { local code=$1; shift; printf 'ops.sh: %s\n' "$*" >&2; exit "$code"; }
+
+# Windows builds of jq, aws and oci end lines with CRLF.
+jqr() { jq "$@" | tr -d '\r'; }
+
+usage() {
+  cat <<'EOF'
+usage: ops.sh [command] [options]
+
+VPN VM (Oracle Cloud)
+  ssh [-- CMD...]         SSH to the VM: over the VPN when connected, else the Bastion
+                          (which first sets the Bastion allowlist to your public IP)
+  health [--deep]         Agent report, certificate, instance state, Bastion allowlist;
+                          --deep adds on-VM checks over SSH. Exits 1 when unhealthy.
+  logs [N]                Last N lines of the vpn-agent journal (default 50)
+  tunnel [--port P]       Bastion port forward localhost:P -> VM:22 (default 2222)
+  deploy-agent            Run infra/vpn/scripts/deploy-agent.sh against the VM
+
+SES sandbox test recipients (dev and stage only)
+  ses add EMAIL           Verify EMAIL (sends a link; re-sends if still unverified)
+  ses status EMAIL        Verification and suppression status
+  ses list                Every identity in the account
+  ses remove EMAIL        Delete an identity that ops.sh added (--force for others)
+  ses unsuppress EMAIL    Take EMAIL off the account's suppression list
+
+Setup
+  doctor                  Tools, AWS and OCI sessions, SSH key, Bastion allowlist
+  login [aws|oci|all]     aws sso login / oci session authenticate (default all)
+
+Options
+  --env dev|stage|both    SES environment (default both)
+  --via auto|vpn|bastion  SSH route (default auto)
+  --refresh               Re-read the Terraform outputs instead of the cache
+  -y, --yes               Confirm changes without prompting
+  -n, --no-input          Never prompt, even on a terminal
+  --force                 ses remove: allow identities ops.sh did not add
+
+Environment: VPN_SSH_KEY (default ~/.ssh/oci_vpn), OCI_PROFILE (default personal-oci)
+EOF
+}
+
+# ---------------------------------------------------------------- input
+
+need_arg() { # need_arg VALUE LABEL -> prints VALUE, prompting on a terminal if empty
+  if [ -n "$1" ]; then printf '%s' "$1"; return 0; fi
+  [ "$INTERACTIVE" = 1 ] || die 2 "missing $2 (see: ops.sh help)"
+  local v
+  read -r -p "$2: " v
+  [ -n "$v" ] || die 2 "missing $2"
+  printf '%s' "$v"
+}
+
+confirm() {
+  [ "$YES" = 1 ] && return 0
+  [ "$INTERACTIVE" = 1 ] || die 2 "$1: pass --yes to confirm without a terminal"
+  local a
+  read -r -p "$1 [y/N] " a
+  [[ "$a" =~ ^[yY] ]]
+}
+
+check_email() {
+  [[ "$1" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || die 2 "not an email address: $1"
+}
+
+ses_envs() {
+  case "$ENV_ARG" in
+    dev) echo dev ;;
+    stage) echo stage ;;
+    both) echo "dev stage" ;;
+    *) die 2 "--env takes dev, stage or both (production's SES is not managed here)" ;;
+  esac
+}
+
+# ---------------------------------------------------------------- AWS
+
+# Every aws call goes through awsx, so none can fall back to the session's
+# AWS_PROFILE (production) or the profile's ap-south-1 default region.
+profile_for() { # profile_for ENV ro|rw -> sets PROFILE
+  case "$1" in
+    prod) PROFILE=personal ;;
+    dev) PROFILE=personal-dev ;;
+    stage) PROFILE=personal-stage ;;
+    *) die 2 "unknown environment: $1" ;;
+  esac
+  if [ "$2" = ro ]; then PROFILE="$PROFILE-ro"; fi
+}
+
+awsx() { # awsx ENV ro|rw ARGS...
+  profile_for "$1" "$2"
+  shift 2
+  aws --profile "$PROFILE" --region "$AWS_REGION" --output json "$@"
+}
+
+aws_valid() { awsx "$1" "$2" sts get-caller-identity >/dev/null 2>&1; }
+
+need_aws() {
+  aws_valid "$1" "$2" || die 3 "AWS session for profile $PROFILE is not valid. Run: ops.sh login aws"
+}
+
+# ---------------------------------------------------------------- OCI
+
+ocix() {
+  OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True \
+    oci --profile "$OCI_PROFILE" --auth security_token --region "$OCI_REGION" "$@" </dev/null
+}
+
+# stdin is /dev/null so an expired session fails instead of prompting.
+oci_valid() {
+  OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True \
+    oci session validate --profile "$OCI_PROFILE" --region "$OCI_REGION" </dev/null >/dev/null 2>&1
+}
+
+need_oci() { oci_valid || die 3 "OCI session for $OCI_PROFILE has expired. Run: ops.sh login oci"; }
+
+native_path() { cygpath -w "$1" 2>/dev/null || printf '%s' "$1"; }
+
+# ---------------------------------------------------------------- Terraform outputs
+
+# The outputs (instance and Bastion OCIDs, private IP) change only on a
+# rebuild, so they are cached outside the repo. --refresh re-reads them.
+load_outputs() {
+  [ -n "${OUT_JSON:-}" ] && return 0
+  if [ "$REFRESH" = 0 ] && [ -s "$OUTPUTS_CACHE" ]; then
+    OUT_JSON=$(cat "$OUTPUTS_CACHE")
+    return 0
+  fi
+  command -v terraform >/dev/null || { echo "terraform is not installed" >&2; return 1; }
+  if [ ! -d "$VPN_DIR/.terraform" ]; then
+    echo "Initialising infra/vpn (first run only)..." >&2
+    (cd "$VPN_DIR" && AWS_PROFILE=personal terraform init -input=false -no-color >&2) || return 1
+  fi
+  OUT_JSON=$(cd "$VPN_DIR" && AWS_PROFILE=personal terraform output -json -no-color | tr -d '\r') || {
+    echo "terraform output failed; is the AWS session valid? (ops.sh login aws)" >&2
+    return 1
+  }
+  printf '%s' "$OUT_JSON" | jq -e '.bastion_id.value' >/dev/null 2>&1 || {
+    echo "terraform output has no bastion_id; has infra/vpn been applied?" >&2
+    OUT_JSON=''
+    return 1
+  }
+  mkdir -p "$CACHE_DIR"
+  printf '%s\n' "$OUT_JSON" >"$OUTPUTS_CACHE"
+}
+
+out() { printf '%s' "$OUT_JSON" | jqr -er --arg k "$1" '.[$k].value'; }
+
+# ---------------------------------------------------------------- SSH
+
+tcp_open() { # tcp_open HOST PORT, 3 s limit
+  command -v timeout >/dev/null || return 1
+  timeout 3 bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null
+}
+
+# Reuse an ACTIVE port-forwarding session to the VM made with this key and
+# with more than 15 minutes left; otherwise create one (valid 3 hours).
+bastion_session() {
+  need_oci
+  load_outputs || die 3 "cannot read the infra/vpn Terraform outputs"
+  local bastion pub now id key
+  bastion=$(out bastion_id)
+  VM_IP=$(out private_ip)
+  ensure_allowlist "$bastion"
+  pub=$(awk '{print $2}' "$SSH_KEY.pub")
+  now=$(date +%s)
+  BASTION_SESSION=''
+  for id in $(ocix bastion session list --bastion-id "$bastion" --session-lifecycle-state ACTIVE --all 2>/dev/null |
+    jqr -r --arg ip "$VM_IP" --argjson now "$now" '
+      (.data // [])[]
+      | select(."target-resource-details"."target-resource-private-ip-address" == $ip
+               and ."target-resource-details"."target-resource-port" == 22)
+      | select(((."time-created" | sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601)
+                + ."session-ttl-in-seconds" - $now) > 900)
+      | .id' 2>/dev/null); do
+    key=$(ocix bastion session get --session-id "$id" 2>/dev/null |
+      jqr -r '.data."key-details"."public-key-content" // ""' | awk '{print $2}')
+    if [ "$key" = "$pub" ]; then BASTION_SESSION=$id; break; fi
+  done
+  if [ -z "$BASTION_SESSION" ]; then
+    echo "Creating a Bastion session (about a minute)..." >&2
+    BASTION_SESSION=$(ocix bastion session create-port-forwarding --bastion-id "$bastion" \
+      --target-private-ip "$VM_IP" --target-port 22 \
+      --ssh-public-key-file "$(native_path "$SSH_KEY.pub")" --session-ttl 10800 \
+      --display-name owner --wait-for-state SUCCEEDED --wait-for-state FAILED \
+      --query 'data.resources[0].identifier' --raw-output 2>/dev/null | tr -d '\r') || true
+    local state=''
+    if [ -n "$BASTION_SESSION" ]; then
+      state=$(ocix bastion session get --session-id "$BASTION_SESSION" 2>/dev/null |
+        jqr -r '.data."lifecycle-state" // ""') || true
+    fi
+    if [ "$state" != ACTIVE ]; then
+      die 1 "Bastion session failed (state: ${state:-none})"
+    fi
+  fi
+  BASTION_HOST="host.bastion.$OCI_REGION.oci.oraclecloud.com"
+  if [ -z "${state:-}" ]; then return 0; fi
+  # A new session is ACTIVE before the Bastion accepts its key: the first
+  # connection in its first half minute or so gets "Permission denied (publickey)".
+  local i
+  for i in 1 2 3 4 5 6 7 8 9; do
+    if ! timeout 20 ssh -i "$SSH_KEY" -o IdentitiesOnly=yes -o BatchMode=yes \
+      -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 \
+      -W "$VM_IP:22" "$BASTION_SESSION@$BASTION_HOST" </dev/null 2>&1 | grep -q 'Permission denied'; then
+      return 0
+    fi
+    echo "Waiting for the Bastion to accept the new session's key ($i)..." >&2
+    sleep 10
+  done
+  die 1 "the Bastion still refuses the new session's key"
+}
+
+# Writes an ssh config with one host, looper-vpn, for either route. The VM's
+# host key is stored under the alias looper-vpn whichever route is used.
+prepare_ssh() {
+  [ -f "$SSH_KEY" ] && [ -f "$SSH_KEY.pub" ] || die 1 "SSH key $SSH_KEY(.pub) not found; set VPN_SSH_KEY"
+  local route=$VIA
+  case "$route" in
+    auto) if tcp_open "$VPN_TUNNEL_IP" 22; then route=vpn; else route=bastion; fi ;;
+    vpn | bastion) ;;
+    *) die 2 "--via takes auto, vpn or bastion" ;;
+  esac
+  mkdir -p "$CACHE_DIR"
+  {
+    echo "Host looper-vpn"
+    echo "  User opc"
+    echo "  IdentityFile $SSH_KEY"
+    echo "  IdentitiesOnly yes"
+    echo "  ServerAliveInterval 30"
+    echo "  HostKeyAlias looper-vpn"
+    echo "  StrictHostKeyChecking accept-new"
+    if [ "$route" = vpn ]; then
+      echo "  HostName $VPN_TUNNEL_IP"
+      echo "  ConnectTimeout 5"
+    else
+      bastion_session
+      echo "  HostName $VM_IP"
+      echo "  ConnectTimeout 20"
+      echo "  ProxyCommand ssh -i $SSH_KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -W %h:%p -p 22 $BASTION_SESSION@$BASTION_HOST"
+    fi
+  } >"$SSH_CFG"
+  echo "(route: $route)" >&2
+}
+
+guard_remote() {
+  case "$*" in
+    *wg*private-key* | *wg*dump*) die 2 "refusing: that prints the WireGuard server's private key" ;;
+  esac
+}
+
+cmd_ssh() {
+  guard_remote "$@"
+  prepare_ssh
+  ssh -F "$SSH_CFG" looper-vpn "$@"
+}
+
+cmd_logs() {
+  local n=${1:-50}
+  [[ "$n" =~ ^[0-9]+$ ]] || die 2 "logs takes a line count"
+  prepare_ssh
+  ssh -F "$SSH_CFG" looper-vpn "sudo journalctl -u vpn-agent -n $n --no-pager"
+}
+
+cmd_tunnel() {
+  [[ "$PORT" =~ ^[0-9]+$ ]] || die 2 "--port takes a number"
+  [ -f "$SSH_KEY" ] || die 1 "SSH key $SSH_KEY not found; set VPN_SSH_KEY"
+  bastion_session
+  echo "Forwarding localhost:$PORT to the VM's port 22. Ctrl-C closes it. In another shell:"
+  echo "  ssh -i $SSH_KEY -p $PORT opc@localhost"
+  echo "  SSH_OPTS=\"-p $PORT -i $SSH_KEY\" bash infra/vpn/scripts/deploy-agent.sh opc@localhost"
+  ssh -i "$SSH_KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+    -o ServerAliveInterval=30 -N -L "$PORT:$VM_IP:22" "$BASTION_SESSION@$BASTION_HOST"
+}
+
+cmd_deploy_agent() {
+  prepare_ssh
+  SSH_OPTS="-F $SSH_CFG" bash "$VPN_DIR/scripts/deploy-agent.sh" looper-vpn
+}
+
+# ---------------------------------------------------------------- health
+
+my_ip() { curl -fsS --max-time 5 https://checkip.amazonaws.com 2>/dev/null | tr -d '\r\n '; }
+
+bastion_allowlist() {
+  ocix bastion bastion get --bastion-id "$1" 2>/dev/null | jqr -r '.data."client-cidr-block-allow-list"[]?'
+}
+
+check_allowlist() { # needs a valid OCI session and the outputs
+  local myip allow
+  myip=$(my_ip) || myip=''
+  if [ -z "$myip" ]; then warn "could not look up your public IP"; return 0; fi
+  allow=$(bastion_allowlist "$(out bastion_id)") || allow=''
+  if printf '%s\n' "$allow" | grep -qxF "$myip/32"; then
+    ok "your public IP is on the Bastion allowlist"
+  else
+    info "your public IP is not on the Bastion allowlist yet; the next Bastion connection sets it"
+  fi
+}
+
+# Terraform ignores the allowlist after creation (infra/vpn/bastion.tf), so it
+# is kept here: replaced with this machine's public IP /32 when that is not on
+# it. Sessions and tunnels already open keep working.
+ensure_allowlist() {
+  local bastion=$1 myip allow
+  myip=$(my_ip) || myip=''
+  [ -n "$myip" ] || die 1 "could not look up your public IP (https://checkip.amazonaws.com)"
+  allow=$(bastion_allowlist "$bastion") || allow=''
+  if printf '%s\n' "$allow" | grep -qxF "$myip/32"; then return 0; fi
+  echo "Setting the Bastion allowlist to $myip/32 (about a minute)..." >&2
+  MSYS_NO_PATHCONV=1 ocix bastion bastion update --bastion-id "$bastion" \
+    --client-cidr-list "[\"$myip/32\"]" --force \
+    --wait-for-state SUCCEEDED --wait-for-state FAILED >/dev/null 2>&1 || true
+  allow=$(bastion_allowlist "$bastion") || allow=''
+  printf '%s\n' "$allow" | grep -qxF "$myip/32" || die 1 "could not update the Bastion allowlist to $myip/32"
+}
+
+fmt_date() { date -u -d "@$1" '+%Y-%m-%d' 2>/dev/null || date -u -r "$1" '+%Y-%m-%d'; }
+
+health_report() {
+  if ! aws_valid prod ro; then bad "AWS session (personal-ro) not valid: ops.sh login aws"; return 0; fi
+  local srv des now last cert applied endpoint npeers recent err desired
+  srv=$(awsx prod ro dynamodb get-item --table-name "$VPN_TABLE" --key '{"pk":{"S":"server"}}')
+  des=$(awsx prod ro dynamodb get-item --table-name "$VPN_TABLE" --key '{"pk":{"S":"desired"}}')
+  if [ -z "$(printf '%s' "$srv" | jqr -r '.Item.pk.S // empty')" ]; then
+    bad "the agent has never reported (no server item in $VPN_TABLE)"
+    return 0
+  fi
+  now=$(date +%s)
+  # error goes last: an empty tab-separated field would shift the others.
+  IFS=$'\t' read -r last cert applied endpoint npeers recent err < <(printf '%s' "$srv" |
+    jqr -r --argjson now "$now" --argjson win "$STALE_SECONDS" '.Item | [
+      (.lastSeen.N // "0"), (.certNotAfter.N // "0"), (.appliedVersion.N // "0"),
+      (.endpoint.S // "?"), ((.peers.M // {}) | length),
+      ([(.peers.M // {})[] | (.M.latestHandshake.N // "0") | tonumber | select(. > $now - $win)] | length),
+      (.error.S // "-") ] | @tsv')
+  desired=$(printf '%s' "$des" | jqr -r '.Item.version.N // "0"')
+
+  local age=$((now - last))
+  if [ "$age" -le "$STALE_SECONDS" ]; then
+    ok "agent reported ${age}s ago (endpoint $endpoint)"
+  else
+    bad "agent last reported $((age / 60)) min ago; it reports every 60s (ops.sh logs, or ops.sh health --deep)"
+  fi
+  if [ "$err" = "-" ]; then ok "agent reports no error"; else bad "agent error: $err"; fi
+  if [ "$applied" -ge "$desired" ]; then
+    ok "peer config applied (version $applied)"
+  else
+    bad "agent applied version $applied, dashboard wants $desired"
+  fi
+  local days=$(((cert - now) / 86400))
+  if [ "$cert" -le "$now" ]; then
+    bad "agent certificate expired $(fmt_date "$cert"): rotate it (docs/runbooks/vpn.md)"
+  elif [ "$days" -lt "$CERT_WARN_DAYS" ]; then
+    warn "agent certificate expires in $days days ($(fmt_date "$cert")): rotate it (docs/runbooks/vpn.md)"
+  else
+    ok "agent certificate valid $days more days (until $(fmt_date "$cert"))"
+  fi
+  ok "$npeers peers, $recent with a handshake in the last $((STALE_SECONDS / 60)) min"
+}
+
+health_oci() {
+  if ! oci_valid; then info "skipping instance and Bastion checks: OCI session expired (ops.sh login oci)"; return 0; fi
+  if ! load_outputs; then bad "cannot read the infra/vpn Terraform outputs"; return 0; fi
+  local state bstate
+  state=$(ocix compute instance get --instance-id "$(out instance_id)" 2>/dev/null |
+    jqr -r '.data."lifecycle-state" // "unknown"') || state=unknown
+  if [ "$state" = RUNNING ]; then ok "instance RUNNING"; else bad "instance state: $state"; fi
+  bstate=$(ocix bastion bastion get --bastion-id "$(out bastion_id)" 2>/dev/null |
+    jqr -r '.data."lifecycle-state" // "unknown"') || bstate=unknown
+  if [ "$bstate" = ACTIVE ]; then ok "Bastion ACTIVE"; else bad "Bastion state: $bstate"; fi
+  check_allowlist
+}
+
+# Runs on the VM. Prints "OK|WARN|FAIL message" lines. Never prints keys:
+# `wg show wg0 latest-handshakes` lists public keys only, and they are counted, not shown.
+remote_checks() {
+  # The script arrives on stdin (bash -s). bash parses the whole { } group
+  # before running it, and the group's stdin is /dev/null, so no command in it
+  # (ausearch reads stdin when it is not a terminal) can eat the script.
+  cat <<'REMOTE'
+set -u
+say() { printf '%s %s\n' "$1" "$2"; }
+{
+s=$(sudo cloud-init status 2>/dev/null | sed -n 's/^status: //p')
+if [ "$s" = done ]; then say OK "cloud-init: done"; else say FAIL "cloud-init: ${s:-unknown}"; fi
+for u in wg-quick@wg0 vpn-agent firewalld; do
+  st=$(systemctl is-active "$u" 2>/dev/null)
+  if [ "$st" = active ]; then say OK "$u: active"; else say FAIL "$u: ${st:-unknown}"; fi
+done
+if sudo ss -Hulna 'sport = :51820' 2>/dev/null | grep -q .; then say OK "UDP 51820 listening"; else say FAIL "nothing listening on UDP 51820"; fi
+if [ "$(sysctl -n net.ipv4.ip_forward 2>/dev/null)" = 1 ]; then say OK "IPv4 forwarding on"; else say FAIL "net.ipv4.ip_forward is off"; fi
+z=$(sudo firewall-cmd --get-zone-of-interface=wg0 2>/dev/null)
+if [ "$z" = wg ]; then say OK "wg0 is in firewall zone wg"; else say FAIL "wg0 firewall zone: ${z:-none}"; fi
+if sudo firewall-cmd --zone=wg --query-forward >/dev/null 2>&1; then say FAIL "zone wg allows intra-zone forwarding"; else say OK "zone wg: no intra-zone forwarding"; fi
+svc=$(sudo firewall-cmd --zone=public --list-services 2>/dev/null)
+case " $svc " in
+  *" ssh "* | *" cockpit "*) say FAIL "public zone exposes: $svc" ;;
+  *) say OK "public zone services: ${svc:-none}" ;;
+esac
+rr=$(sudo firewall-cmd --policy=wg-out --list-rich-rules 2>/dev/null)
+for c in 169.254.0.0/16 10.0.0.0/16; do
+  if printf '%s\n' "$rr" | grep -F "$c" | grep -q reject; then say OK "wg-out rejects $c"; else say FAIL "wg-out has no reject rule for $c"; fi
+done
+n=$(sudo ausearch -m avc -ts boot 2>/dev/null | grep -c '^type=AVC' || true)
+if [ "${n:-0}" = 0 ]; then say OK "no SELinux denials since boot"; else say WARN "$n SELinux denials since boot (sudo ausearch -m avc -ts boot)"; fi
+c=/var/lib/vpn-agent/cert.pem
+if sudo test -e "$c"; then
+  end=$(sudo openssl x509 -in "$c" -noout -enddate | cut -d= -f2)
+  if sudo openssl x509 -in "$c" -noout -checkend 2592000 >/dev/null; then say OK "certificate on disk valid until $end"; else say WARN "certificate on disk expires within 30 days: $end"; fi
+else
+  say FAIL "no agent certificate at $c"
+fi
+hs=$(sudo wg show wg0 latest-handshakes 2>/dev/null)
+now=$(date +%s)
+total=$(printf '%s\n' "$hs" | grep -c . || true)
+active=$(printf '%s\n' "$hs" | awk -v n="$now" '$2 > 0 && n - $2 < 180' | wc -l)
+say OK "wg0 peers: $total, active in the last 3 min: $active"
+e=$(sudo journalctl -u vpn-agent --since "1 hour ago" -p err -q --no-pager 2>/dev/null | wc -l)
+if [ "$e" -eq 0 ]; then say OK "no agent errors in the last hour"; else say WARN "$e agent error lines in the last hour (ops.sh logs)"; fi
+d=$(df -P / | awk 'NR == 2 { sub("%", "", $5); print $5 }')
+if [ "$d" -lt 85 ]; then say OK "root disk ${d}% used"; else say WARN "root disk ${d}% used"; fi
+m=$(free -m | awk '/^Mem:/ { printf "%d", $7 * 100 / $2 }')
+if [ "$m" -ge 10 ]; then say OK "memory available: ${m}%"; else say WARN "memory available: ${m}%"; fi
+if command -v needs-restarting >/dev/null 2>&1; then
+  if sudo needs-restarting -r >/dev/null 2>&1; then say OK "no reboot pending"; else say WARN "a reboot is pending for installed updates"; fi
+fi
+say OK "$(uptime -p)"
+} </dev/null
+REMOTE
+}
+
+health_vm() {
+  local outp lvl msg
+  if ! outp=$( (prepare_ssh && remote_checks | ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn 'bash -s') 2>&1 | tr -d '\r'); then
+    bad "could not run the on-VM checks over SSH:"
+    printf '%s\n' "$outp" | sed 's/^/      /'
+    return 0
+  fi
+  while IFS= read -r line; do
+    lvl=${line%% *}
+    msg=${line#* }
+    case "$lvl" in
+      OK) ok "vm: $msg" ;;
+      WARN) warn "vm: $msg" ;;
+      FAIL) bad "vm: $msg" ;;
+      *) [ -n "$line" ] && info "$line" ;;
+    esac
+  done <<<"$outp"
+}
+
+cmd_health() {
+  FAILS=0 WARNS=0
+  echo "${C_B}VPN health${C_N}"
+  health_report
+  health_oci
+  if [ "$DEEP" = 1 ]; then health_vm; fi
+  echo "${C_B}$FAILS failed, $WARNS warnings${C_N}"
+  [ "$FAILS" -eq 0 ]
+}
+
+# ---------------------------------------------------------------- SES
+
+ses_get() { awsx "$1" ro sesv2 get-email-identity --email-identity "$2" 2>/dev/null; }
+
+ses_suppressed() { awsx "$1" ro sesv2 get-suppressed-destination --email-address "$2" >/dev/null 2>&1; }
+
+cmd_ses() {
+  local action addr e st status envs
+  envs=$(ses_envs)
+  action=$(need_arg "${1:-}" "ses action (add, status, list, remove, unsuppress)")
+  case "$action" in add | status | remove | unsuppress) ;;
+    list) ;;
+    *) die 2 "unknown ses action: $action" ;;
+  esac
+  if [ "$action" != list ]; then
+    addr=$(need_arg "${2:-}" "email address")
+    check_email "$addr"
+  fi
+  for e in $envs; do
+    case "$action" in
+      add)
+        need_aws "$e" rw
+        if st=$(ses_get "$e" "$addr"); then
+          status=$(printf '%s' "$st" | jqr -r '.VerificationStatus')
+          if [ "$status" = SUCCESS ]; then
+            ok "$e: $addr is already verified"
+            continue
+          fi
+          # An unverified identity can receive nothing, so re-creating it is
+          # harmless and is the only way to get a fresh link.
+          awsx "$e" rw sesv2 delete-email-identity --email-identity "$addr" >/dev/null
+        fi
+        awsx "$e" rw sesv2 create-email-identity --email-identity "$addr" \
+          --tags "Key=$SES_TAG_KEY,Value=$SES_TAG_VALUE" >/dev/null
+        ok "$e: verification email sent to $addr; click the link within 24 hours"
+        if ses_suppressed "$e" "$addr"; then
+          warn "$e: $addr is on the suppression list; run: ops.sh ses unsuppress $addr --env $e"
+        fi
+        ;;
+      status)
+        need_aws "$e" ro
+        if st=$(ses_get "$e" "$addr"); then
+          status=$(printf '%s' "$st" | jqr -r '"\(.VerificationStatus), can receive: \(.VerifiedForSendingStatus)"')
+          info "$e: $status"
+        else
+          info "$e: not an identity"
+        fi
+        if ses_suppressed "$e" "$addr"; then warn "$e: on the suppression list"; fi
+        ;;
+      list)
+        need_aws "$e" ro
+        echo "${C_B}$e${C_N}"
+        awsx "$e" ro sesv2 list-email-identities |
+          jqr -r '.EmailIdentities[] | "  \(.IdentityName)\t\(.IdentityType)\t\(.VerificationStatus)"'
+        ;;
+      remove)
+        need_aws "$e" rw
+        if ! st=$(ses_get "$e" "$addr"); then info "$e: $addr is not an identity"; continue; fi
+        if [ "$(printf '%s' "$st" | jqr -r --arg k "$SES_TAG_KEY" --arg v "$SES_TAG_VALUE" \
+          '[.Tags[]? | select(.Key == $k and .Value == $v)] | length')" = 0 ] && [ "$FORCE" = 0 ]; then
+          warn "$e: $addr was not added by ops.sh; left in place (--force removes it)"
+          continue
+        fi
+        echo "To check the 'access ended' email, remove the member on https://$e.ashutosh-pandey.com/tools/access-admin first."
+        if confirm "Delete SES identity $addr from $e?"; then
+          awsx "$e" rw sesv2 delete-email-identity --email-identity "$addr" >/dev/null
+          ok "$e: removed $addr"
+        fi
+        ;;
+      unsuppress)
+        need_aws "$e" rw
+        if awsx "$e" rw sesv2 delete-suppressed-destination --email-address "$addr" >/dev/null 2>&1; then
+          ok "$e: removed $addr from the suppression list"
+        else
+          info "$e: $addr was not on the suppression list"
+        fi
+        ;;
+    esac
+  done
+  if [ "$action" = add ]; then
+    echo "Then sign in with Google as $addr at https://<env>.ashutosh-pandey.com/tools and approve it at /tools/access-admin."
+    echo "Details: docs/runbooks/nonprod-email-testing.md"
+  fi
+}
+
+# ---------------------------------------------------------------- setup
+
+cmd_login() {
+  case "${1:-all}" in
+    aws) aws sso login --profile personal ;;
+    oci) oci_login ;;
+    all) aws sso login --profile personal && oci_login ;;
+    *) die 2 "login takes aws, oci or all" ;;
+  esac
+}
+
+oci_login() {
+  if OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True oci session refresh \
+    --profile "$OCI_PROFILE" --region "$OCI_REGION" </dev/null >/dev/null 2>&1; then
+    ok "OCI session refreshed"
+  else
+    OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True oci session authenticate \
+      --profile-name "$OCI_PROFILE" --region "$OCI_REGION"
+  fi
+}
+
+cmd_doctor() {
+  FAILS=0 WARNS=0
+  local t p want acct
+  for t in aws oci terraform jq ssh curl; do
+    if command -v "$t" >/dev/null; then ok "$t installed"; else bad "$t not installed"; fi
+  done
+  if [ -f "$SSH_KEY" ] && [ -f "$SSH_KEY.pub" ]; then ok "SSH key $SSH_KEY"; else bad "SSH key $SSH_KEY(.pub) missing"; fi
+  for p in prod:223376380711 dev:624586968135 stage:792682047320; do
+    want=${p#*:}
+    profile_for "${p%%:*}" ro
+    acct=$(awsx "${p%%:*}" ro sts get-caller-identity 2>/dev/null | jqr -r '.Account') || acct=''
+    if [ "$acct" = "$want" ]; then
+      ok "AWS $PROFILE -> $acct"
+    elif [ -z "$acct" ]; then
+      bad "AWS $PROFILE session not valid (ops.sh login aws)"
+    else
+      bad "AWS $PROFILE is account $acct, expected $want"
+    fi
+  done
+  if oci_valid; then
+    ok "OCI session $OCI_PROFILE"
+    if load_outputs; then ok "Terraform outputs ($OUTPUTS_CACHE)"; check_allowlist; else bad "cannot read the infra/vpn Terraform outputs"; fi
+  else
+    bad "OCI session $OCI_PROFILE expired (ops.sh login oci)"
+  fi
+  if tcp_open "$VPN_TUNNEL_IP" 22; then info "connected to the VPN: ssh goes direct"; else info "not on the VPN: ssh goes through the Bastion"; fi
+  echo "${C_B}$FAILS failed, $WARNS warnings${C_N}"
+  [ "$FAILS" -eq 0 ]
+}
+
+# ---------------------------------------------------------------- menu
+
+menu() {
+  local c a
+  while true; do
+    cat <<EOF
+
+${C_B}looper ops${C_N}
+  1) SSH into the VPN VM          7) Whitelist a test email (SES)
+  2) Health check                 8) Test email status
+  3) Health check, deep (SSH)     9) List SES identities
+  4) vpn-agent logs              10) Remove a test email
+  5) Bastion tunnel :2222        11) Clear an email's suppression
+  6) Deploy the vpn-agent        12) Doctor
+                                 13) Sign in (AWS + OCI)
+  q) Quit
+EOF
+    read -r -p "> " c || return 0
+    ENV_ARG=both DEEP=0
+    case "$c" in
+      7 | 8 | 10 | 11)
+        read -r -p "Environment [both/dev/stage] (both): " a
+        ENV_ARG=${a:-both}
+        ;;
+    esac
+    case "$c" in
+      1) run cmd_ssh ;;
+      2) run cmd_health ;;
+      3) DEEP=1; run cmd_health ;;
+      4) run cmd_logs ;;
+      5) run cmd_tunnel ;;
+      6) run cmd_deploy_agent ;;
+      7) run cmd_ses add ;;
+      8) run cmd_ses status ;;
+      9) run cmd_ses list ;;
+      10) run cmd_ses remove ;;
+      11) run cmd_ses unsuppress ;;
+      12) run cmd_doctor ;;
+      13) run cmd_login all ;;
+      q | Q | "") return 0 ;;
+      *) echo "unknown choice: $c" ;;
+    esac
+  done
+}
+
+# A subshell, so a failing command (die) returns to the menu.
+run() { ("$@") || echo "(exit $?)"; }
+
+# ---------------------------------------------------------------- main
+
+main() {
+  local pos=() rest=() have_rest=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --) shift; rest=("$@"); have_rest=1; break ;;
+      -y | --yes) YES=1 ;;
+      -n | --no-input) INTERACTIVE=0 ;;
+      --force) FORCE=1 ;;
+      --refresh) REFRESH=1 ;;
+      --deep) DEEP=1 ;;
+      --env) ENV_ARG=${2:?--env needs dev, stage or both}; shift ;;
+      --env=*) ENV_ARG=${1#--env=} ;;
+      --via) VIA=${2:?--via needs auto, vpn or bastion}; shift ;;
+      --via=*) VIA=${1#--via=} ;;
+      --port) PORT=${2:?--port needs a number}; shift ;;
+      --port=*) PORT=${1#--port=} ;;
+      -h | --help) pos=(help); break ;;
+      -*) die 2 "unknown option: $1 (see: ops.sh help)" ;;
+      *) pos+=("$1") ;;
+    esac
+    shift
+  done
+
+  if [ ${#pos[@]} -eq 0 ]; then
+    if [ "$have_rest" = 1 ]; then pos=(ssh)
+    elif [ "$INTERACTIVE" = 1 ]; then menu; return 0
+    else usage >&2; exit 2
+    fi
+  fi
+
+  local cmd=${pos[0]}
+  case "$cmd" in
+    help) usage ;;
+    ssh) cmd_ssh ${rest[@]+"${rest[@]}"} ;;
+    health) cmd_health ;;
+    logs) cmd_logs "${pos[1]:-}" ;;
+    tunnel) cmd_tunnel ;;
+    deploy-agent) cmd_deploy_agent ;;
+    ses) cmd_ses "${pos[1]:-}" "${pos[2]:-}" ;;
+    doctor) cmd_doctor ;;
+    login) cmd_login "${pos[1]:-}" ;;
+    *) die 2 "unknown command: $cmd (see: ops.sh help)" ;;
+  esac
+}
+
+main "$@"
