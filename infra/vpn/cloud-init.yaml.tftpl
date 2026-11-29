@@ -35,6 +35,14 @@ write_files:
     content: |
       net.ipv4.ip_forward = 1
 
+  # Post-quantum key exchange first. The crypto policy leaves ML-KEM and sntrup
+  # out; this file sorts before 50-redhat.conf, and sshd keeps the first value.
+  - path: /etc/ssh/sshd_config.d/40-pq-kex.conf
+    owner: root:root
+    permissions: '0600'
+    content: |
+      KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group-exchange-sha256,diffie-hellman-group14-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512
+
   # Written before dnf-automatic is installed; rpm keeps an existing config
   # file, so this is the whole config, not an override.
   - path: /etc/dnf/automatic.conf

@@ -18,6 +18,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 - Terraform no longer manages the VPN Bastion's IP allowlist after creating it;
   `ops.sh` sets it to the owner's current IP before a Bastion session (#637).
+- The VPN VM's SSH server prefers post-quantum key exchange (ML-KEM), which the
+  Oracle Linux crypto policy leaves out (#637).
 
 - Dependencies: `@testing-library/jest-dom` 8 and the rest of November's npm
   minor and patch bumps, `boto3` 1.44.11 and `moto` 5.2.6 in the Lambda,

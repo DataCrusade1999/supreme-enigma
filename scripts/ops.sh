@@ -272,6 +272,14 @@ bastion_session() {
   die 1 "the Bastion still refuses the new session's key"
 }
 
+# Oracle's Bastion offers no post-quantum key exchange and we can't change it,
+# so OpenSSH 10.1+ warns on that hop every time. The VM itself uses ML-KEM
+# (40-pq-kex.conf in infra/vpn/cloud-init.yaml.tftpl), so its hop still warns
+# if that ever regresses. Older clients don't know the option; leave it out.
+bastion_quiet() {
+  if ssh -G -o WarnWeakCrypto=no localhost >/dev/null 2>&1; then printf '%s' '-o WarnWeakCrypto=no'; fi
+}
+
 # Writes an ssh config with one host, looper-vpn, for either route. The VM's
 # host key is stored under the alias looper-vpn whichever route is used, so
 # after a rebuild: ssh-keygen -R looper-vpn.
@@ -299,7 +307,7 @@ prepare_ssh() {
       bastion_session
       echo "  HostName $VM_IP"
       echo "  ConnectTimeout 20"
-      echo "  ProxyCommand ssh -i \"$SSH_KEY\" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -W %h:%p -p 22 $BASTION_SESSION@$BASTION_HOST"
+      echo "  ProxyCommand ssh -i \"$SSH_KEY\" $(bastion_quiet) -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -W %h:%p -p 22 $BASTION_SESSION@$BASTION_HOST"
     fi
   } >"$SSH_CFG"
   echo "(route: $route)" >&2
@@ -330,7 +338,8 @@ cmd_tunnel() {
   bastion_session
   echo "Forwarding localhost:$PORT to the VM's port 22. Ctrl-C closes it. In another shell:"
   echo "  ssh -i \"$SSH_KEY\" -p $PORT opc@localhost"
-  ssh -i "$SSH_KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+  # shellcheck disable=SC2046 # bastion_quiet prints zero or two words
+  ssh -i "$SSH_KEY" $(bastion_quiet) -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
     -o ServerAliveInterval=30 -N -L "$PORT:$VM_IP:22" "$BASTION_SESSION@$BASTION_HOST"
 }
 
@@ -467,6 +476,7 @@ if [ "$(sysctl -n net.ipv4.ip_forward 2>/dev/null)" = 1 ]; then say OK "IPv4 for
 z=$(sudo firewall-cmd --get-zone-of-interface=wg0 2>/dev/null)
 if [ "$z" = wg ]; then say OK "wg0 is in firewall zone wg"; else say FAIL "wg0 firewall zone: ${z:-none}"; fi
 if sudo firewall-cmd --zone=wg --query-forward >/dev/null 2>&1; then say FAIL "zone wg allows intra-zone forwarding"; else say OK "zone wg: no intra-zone forwarding"; fi
+if sudo sshd -T 2>/dev/null | grep -q '^kexalgorithms mlkem768x25519-sha256'; then say OK "sshd prefers post-quantum key exchange (ML-KEM)"; else say WARN "sshd does not prefer ML-KEM key exchange (40-pq-kex.conf missing?)"; fi
 svc=$(sudo firewall-cmd --zone=public --list-services 2>/dev/null)
 case " $svc " in
   *" ssh "* | *" cockpit "*) say FAIL "public zone exposes: $svc" ;;
