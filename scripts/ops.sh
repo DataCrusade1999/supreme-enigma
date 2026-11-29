@@ -542,7 +542,7 @@ if command -v needs-restarting >/dev/null 2>&1; then
   if sudo needs-restarting -r >/dev/null 2>&1; then say OK "no reboot pending"; else say WARN "a reboot is pending for installed updates"; fi
 fi
 say OK "$(uptime -p)"
-if [ -x /usr/local/sbin/pihole-ctl ]; then sudo /usr/local/sbin/pihole-ctl check; else say WARN "Pi-hole not installed (ops.sh pihole install)"; fi
+if [ -x /usr/local/sbin/pihole-ctl ]; then sudo /usr/local/sbin/pihole-ctl check || true; else say WARN "Pi-hole not installed (ops.sh pihole install)"; fi
 } </dev/null
 REMOTE
 }
@@ -600,13 +600,13 @@ cmd_pihole() {
       return "$rc"
       ;;
     install)
+      for f in pihole-ctl.sh setup.sh pihole.container dns-fallback.service; do
+        [ -f "$VPN_DIR/pihole/$f" ] || die 1 "missing $VPN_DIR/pihole/$f"
+      done
       prepare_ssh
       stage=$(ssh -F "$SSH_CFG" looper-vpn "d=\$HOME/pihole-stage.$$; mkdir -m 700 \"\$d\" && echo \"\$d\"" | tr -d '\r') ||
         die 1 "could not create a staging directory on the VM"
       rc=0
-      for f in pihole-ctl.sh setup.sh pihole.container dns-fallback.service; do
-        [ -f "$VPN_DIR/pihole/$f" ] || die 1 "missing $VPN_DIR/pihole/$f"
-      done
       scp -F "$SSH_CFG" "$VPN_DIR/pihole/pihole-ctl.sh" "$VPN_DIR/pihole/setup.sh" \
         "$VPN_DIR/pihole/pihole.container" "$VPN_DIR/pihole/dns-fallback.service" "looper-vpn:$stage/" || rc=$?
       if [ "$rc" -ne 0 ]; then
