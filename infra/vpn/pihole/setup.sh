@@ -28,21 +28,22 @@ install -d -m 0755 "$data/etc"
 # 2.
 systemctl daemon-reload
 
-# 3. Permanent accept rules, then a reload. The reload drops the runtime forward
-# rules, so a running fallback is restarted to put them back.
-was_active=0
-if systemctl is-active --quiet dns-fallback.service; then was_active=1; fi
+# 3. DNS works from here on, whatever happens to Pi-hole or the firewall below.
+systemctl enable --now dns-fallback.service
+
+# 4. Permanent accept rules, then a reload. The reload drops the runtime forward
+# rules, so the fallback is restarted to put them back, even when the reload fails.
 for svc in dns http; do
   rule="rule family=\"ipv4\" source address=\"10.66.66.0/24\" service name=\"$svc\" accept"
   if ! firewall-cmd --permanent --zone=wg --query-rich-rule="$rule" >/dev/null 2>&1; then
-    firewall-cmd --permanent --zone=wg --add-rich-rule="$rule" >/dev/null
+    firewall-cmd --permanent --zone=wg --add-rich-rule="$rule" >/dev/null || degraded "firewalld rule add failed"
   fi
 done
-firewall-cmd --reload >/dev/null
-if [ "$was_active" = 1 ]; then systemctl restart dns-fallback.service; fi
-
-# 4. DNS works from here on, whatever happens to Pi-hole.
-systemctl enable --now dns-fallback.service
+if ! firewall-cmd --reload >/dev/null; then
+  systemctl restart dns-fallback.service || true
+  degraded "firewalld reload failed"
+fi
+systemctl restart dns-fallback.service
 
 # 5. Admin password, generated on the VM and never printed.
 if [ ! -f "$pw" ]; then

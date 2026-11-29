@@ -113,8 +113,8 @@ The setup script runs after bootstrap step 9, so `wg0` is up. In order, it:
 
 1. Installs `bind-utils`, for the `dig` the checks use.
 2. Writes the admin password if it is missing.
-3. Adds the `wg` zone rules and reloads firewalld.
-4. Enables and starts `dns-fallback.service`, so DNS works before Pi-hole exists.
+3. Enables and starts `dns-fallback.service`, so DNS works before Pi-hole exists and before anything below can fail.
+4. Adds the `wg` zone rules and reloads firewalld, then restarts the fallback to put back the runtime rules the reload dropped. It does the restart even when the reload fails.
 5. Pulls the image and starts Pi-hole, which stops the fallback through `Conflicts=`, unless Pi-hole is masked. A masked Pi-hole means an `off` survives a reinstall.
 
 A failed pull or start is not fatal. The script prints a loud warning and leaves the fallback running, so a Docker Hub rate limit or a bad release never stops cloud-init or leaves devices without DNS. `ops.sh pihole install` exits 1 in that case. (Builder call.)

@@ -108,7 +108,11 @@ for a in "$@"; do
   esac
 done
 touch "$S/fw-runtime" "$S/fw-perm"
-if [ "$action" = reload ]; then cp "$S/fw-perm" "$S/fw-runtime"; echo success; exit 0; fi
+if [ "$action" = reload ]; then
+  # A failed reload is modelled at its worst: the runtime rules are gone.
+  if [ -e "$S/reload-fails" ]; then : >"$S/fw-runtime"; echo "reload failed" >&2; exit 1; fi
+  cp "$S/fw-perm" "$S/fw-runtime"; echo success; exit 0
+fi
 [ "$zone" = wg ] || { echo "firewall-cmd stub: zone must be wg" >&2; exit 2; }
 f="$S/fw-runtime"
 if [ "$perm" = 1 ]; then f="$S/fw-perm"; fi
@@ -304,6 +308,18 @@ test_setup_restores_rules_after_reload() {
   has_runtime "$RULE_TCP" || fail "tcp forward rule present after setup"
 }
 
+test_setup_reload_fails() {
+  new_state
+  touch "$STATE/reload-fails"
+  err="$(run_setup 2>&1 >/dev/null)"; rc=$?
+  [ "$rc" = 1 ] || fail "setup exits 1 when the firewalld reload fails (got $rc)"
+  grep -q "WARNING: firewalld reload failed; DNS is forwarded to 1.1.1.1" <<<"$err" || fail "setup prints the reload warning"
+  active dns-fallback || fail "dns-fallback is active after a failed reload"
+  enabled dns-fallback || fail "dns-fallback is enabled after a failed reload"
+  has_runtime "$RULE_UDP" || fail "udp forward rule present after a failed reload"
+  has_runtime "$RULE_TCP" || fail "tcp forward rule present after a failed reload"
+}
+
 test_setup_idempotent() {
   new_state
   run_setup >/dev/null 2>&1 || fail "first setup exits 0"
@@ -315,7 +331,7 @@ test_setup_idempotent() {
 
 for t in test_off_then_check test_reload_drops_rules test_on_failure_reverts \
   test_on_no_answer_reverts test_on_success test_neither_fails test_setup_pull_fails test_setup_keeps_off \
-  test_setup_restores_rules_after_reload test_setup_idempotent; do
+  test_setup_restores_rules_after_reload test_setup_reload_fails test_setup_idempotent; do
   "$t"
   echo "ok $t"
 done
