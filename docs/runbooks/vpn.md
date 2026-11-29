@@ -219,8 +219,8 @@ working tree to the running VM and runs the setup there. It is idempotent: run
 it once to install, and again after editing those files. A rebuilt VM gets the
 same files from cloud-init, which runs the setup as bootstrap step 10. If the
 setup fails there, the forward stays running and cloud-init does not fail.
-cloud-init's `user_data` is now about 29,250 of its 32,000-byte limit (base64), so
-about 2.7 KB is left for any future additions to cloud-init or its embedded
+cloud-init's `user_data` is 29,284 of its 32,000-byte limit (base64, measured 2026-11-29), so
+2,716 bytes are left for any future additions to cloud-init or its embedded
 files.
 
 The admin page is `http://10.66.66.1/admin`, over the VPN only. The password is
