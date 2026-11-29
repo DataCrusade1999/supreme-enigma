@@ -36,17 +36,33 @@ if [ -t 0 ] && [ -t 1 ]; then INTERACTIVE=1; fi
 YES=0 FORCE=0 REFRESH=0 DEEP=0 VIA=auto PORT=2222 ENV_ARG=both
 FAILS=0 WARNS=0
 
+# Colour and symbols on a terminal; plain words when piped, so output stays greppable.
 if [ -t 1 ]; then
-  C_OK=$'\e[32m' C_WARN=$'\e[33m' C_BAD=$'\e[31m' C_B=$'\e[1m' C_N=$'\e[0m'
+  C_OK=$'\e[32m' C_WARN=$'\e[33m' C_BAD=$'\e[31m' C_ACC=$'\e[36m' C_DIM=$'\e[2m' C_B=$'\e[1m' C_N=$'\e[0m'
+  S_OK='✔' S_WARN='▲' S_BAD='✘' S_INFO='•'
 else
-  C_OK='' C_WARN='' C_BAD='' C_B='' C_N=''
+  C_OK='' C_WARN='' C_BAD='' C_ACC='' C_DIM='' C_B='' C_N=''
+  S_OK='ok  ' S_WARN='warn' S_BAD='FAIL' S_INFO='info'
 fi
 
-ok()   { printf '%sok%s    %s\n' "$C_OK" "$C_N" "$*"; }
-warn() { printf '%swarn%s  %s\n' "$C_WARN" "$C_N" "$*"; WARNS=$((WARNS + 1)); }
-bad()  { printf '%sFAIL%s  %s\n' "$C_BAD" "$C_N" "$*"; FAILS=$((FAILS + 1)); }
-info() { printf 'info  %s\n' "$*"; }
-die()  { local code=$1; shift; printf 'ops.sh: %s\n' "$*" >&2; exit "$code"; }
+ok()   { printf '  %s%s%s  %s\n' "$C_OK" "$S_OK" "$C_N" "$*"; }
+warn() { printf '  %s%s%s  %s\n' "$C_WARN" "$S_WARN" "$C_N" "$*"; WARNS=$((WARNS + 1)); }
+bad()  { printf '  %s%s%s  %s%s%s\n' "$C_BAD" "$S_BAD" "$C_N" "$C_BAD" "$*" "$C_N"; FAILS=$((FAILS + 1)); }
+info() { printf '  %s%s  %s%s\n' "$C_DIM" "$S_INFO" "$*" "$C_N"; }
+die()  { local code=$1; shift; printf '%s%s ops.sh:%s %s\n' "$C_BAD" "$S_BAD" "$C_N" "$*" >&2; exit "$code"; }
+
+section() { printf '\n%s%s── %s%s\n' "$C_ACC" "$C_B" "$*" "$C_N"; }
+
+summary() {
+  echo
+  if [ "$FAILS" -gt 0 ]; then
+    printf '%s%s %s failed, %s warnings%s\n' "$C_BAD$C_B" "$S_BAD" "$FAILS" "$WARNS" "$C_N"
+  elif [ "$WARNS" -gt 0 ]; then
+    printf '%s%s all checks passed, %s warnings%s\n' "$C_WARN$C_B" "$S_WARN" "$WARNS" "$C_N"
+  else
+    printf '%s%s all checks passed%s\n' "$C_OK$C_B" "$S_OK" "$C_N"
+  fi
+}
 
 # Windows builds of jq, aws and oci end lines with CRLF.
 jqr() { jq "$@" | tr -d '\r'; }
@@ -486,9 +502,9 @@ health_vm() {
     lvl=${line%% *}
     msg=${line#* }
     case "$lvl" in
-      OK) ok "vm: $msg" ;;
-      WARN) warn "vm: $msg" ;;
-      FAIL) bad "vm: $msg" ;;
+      OK) ok "$msg" ;;
+      WARN) warn "$msg" ;;
+      FAIL) bad "$msg" ;;
       *) [ -n "$line" ] && info "$line" ;;
     esac
   done <<<"$outp"
@@ -496,11 +512,15 @@ health_vm() {
 
 cmd_health() {
   FAILS=0 WARNS=0
-  echo "${C_B}VPN health${C_N}"
+  section "Agent report"
   health_report
+  section "Oracle Cloud"
   health_oci
-  if [ "$DEEP" = 1 ]; then health_vm; fi
-  echo "${C_B}$FAILS failed, $WARNS warnings${C_N}"
+  if [ "$DEEP" = 1 ]; then
+    section "On the VM"
+    health_vm
+  fi
+  summary
   [ "$FAILS" -eq 0 ]
 }
 
@@ -555,7 +575,7 @@ cmd_ses() {
         ;;
       list)
         need_aws "$e" ro
-        echo "${C_B}$e${C_N}"
+        section "$e"
         awsx "$e" ro sesv2 list-email-identities |
           jqr -r '.EmailIdentities[] | "  \(.IdentityName)\t\(.IdentityType)\t\(.VerificationStatus)"'
         ;;
@@ -613,10 +633,12 @@ oci_login() {
 cmd_doctor() {
   FAILS=0 WARNS=0
   local t p want acct
+  section "Tools"
   for t in aws oci terraform jq ssh curl; do
     if command -v "$t" >/dev/null; then ok "$t installed"; else bad "$t not installed"; fi
   done
   if [ -f "$SSH_KEY" ] && [ -f "$SSH_KEY.pub" ]; then ok "SSH key $SSH_KEY"; else bad "SSH key $SSH_KEY(.pub) missing"; fi
+  section "AWS"
   for p in prod:223376380711 dev:624586968135 stage:792682047320; do
     want=${p#*:}
     profile_for "${p%%:*}" ro
@@ -629,14 +651,16 @@ cmd_doctor() {
       bad "AWS $PROFILE is account $acct, expected $want"
     fi
   done
+  section "Oracle Cloud"
   if oci_valid; then
     ok "OCI session $OCI_PROFILE"
     if load_outputs; then ok "Terraform outputs ($OUTPUTS_CACHE)"; check_allowlist; else bad "cannot read the infra/vpn Terraform outputs"; fi
   else
     bad "OCI session $OCI_PROFILE expired (ops.sh login oci)"
   fi
+  section "Network"
   if tcp_open "$VPN_TUNNEL_IP" 22; then info "connected to the VPN: ssh goes direct"; else info "not on the VPN: ssh goes through the Bastion"; fi
-  echo "${C_B}$FAILS failed, $WARNS warnings${C_N}"
+  summary
   [ "$FAILS" -eq 0 ]
 }
 
@@ -645,23 +669,39 @@ cmd_doctor() {
 menu() {
   local c a
   while true; do
+    local A=$C_ACC$C_B N=$C_N D=$C_DIM
     cat <<EOF
 
-${C_B}looper ops${C_N}
-  1) SSH into the VPN VM          7) Whitelist a test email (SES)
-  2) Health check                 8) Test email status
-  3) Health check, deep (SSH)     9) List SES identities
-  4) vpn-agent logs              10) Remove a test email
-  5) Bastion tunnel :2222        11) Clear an email's suppression
-  6) Deploy the vpn-agent        12) Doctor
-                                 13) Sign in (AWS + OCI)
-  q) Quit
+${A}╭──────────────────────────────────────────────╮${N}
+${A}│${N}  ${C_B}looper ops${N}  ${D}VPN VM · SES test emails${N}        ${A}│${N}
+${A}╰──────────────────────────────────────────────╯${N}
+
+  ${C_B}VPN VM${N} ${D}(Oracle Cloud)${N}
+   ${A} 1${N}  SSH into the VM
+   ${A} 2${N}  Health check
+   ${A} 3${N}  Health check, deep ${D}(over SSH)${N}
+   ${A} 4${N}  vpn-agent logs
+   ${A} 5${N}  Bastion tunnel on localhost:2222
+   ${A} 6${N}  Deploy the vpn-agent
+
+  ${C_B}SES test emails${N} ${D}(dev and stage)${N}
+   ${A} 7${N}  Whitelist an email
+   ${A} 8${N}  Check an email's status
+   ${A} 9${N}  List identities
+   ${A}10${N}  Remove an email
+   ${A}11${N}  Clear an email's suppression
+
+  ${C_B}Setup${N}
+   ${A}12${N}  Doctor ${D}(tools, sessions, allowlist)${N}
+   ${A}13${N}  Sign in ${D}(AWS + Oracle)${N}
+   ${A} q${N}  Quit
+
 EOF
-    read -r -p "> " c || return 0
+    read -r -p "${A}❯${N} " c || return 0
     ENV_ARG=both DEEP=0
     case "$c" in
       7 | 8 | 10 | 11)
-        read -r -p "Environment [both/dev/stage] (both): " a
+        read -r -p "  Environment ${D}[both/dev/stage]${N} (both): " a
         ENV_ARG=${a:-both}
         ;;
     esac
