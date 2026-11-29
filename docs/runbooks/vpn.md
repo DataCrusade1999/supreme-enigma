@@ -69,12 +69,14 @@ sudo less /var/log/cloud-init-output.log
 
 A fix to `cloud-init.yaml.tftpl` reaches a VM only through a
 [deliberate rebuild](#deliberate-rebuild), because the instance ignores
-`metadata` changes. Agent code changes go through
+`metadata` changes. The Pi-hole setup under `infra/vpn/pihole/` is the exception:
+`ops.sh pihole install` applies it to the running VM. Agent code changes go through
 [`deploy-agent.sh`](#update-the-agent).
 
 Then check the host:
 
 ```bash
+sudo pihole-ctl status                       # mode, and no FAIL lines
 sudo firewall-cmd --get-zone-of-interface=wg0     # wg
 sudo firewall-cmd --zone=wg --query-forward       # no
 sudo firewall-cmd --zone=public --list-services   # no ssh, no cockpit
@@ -176,8 +178,80 @@ the Bastion is not needed:
 ssh -i ~/.ssh/oci_vpn opc@10.66.66.1
 ```
 
-Client DNS must be a public resolver (the default 1.1.1.1 and 1.0.0.1), not
+Clients use `10.66.66.1` for DNS. That address is Pi-hole, or the plain forward
+to 1.1.1.1 while Pi-hole is off (see [Pi-hole](#pi-hole)). Never
 OCI's VCN resolver 169.254.169.254: the `wg-out` policy rejects 169.254.0.0/16.
+
+## Pi-hole
+
+Pi-hole runs on the VM as a Podman container and answers DNS on the tunnel
+address `10.66.66.1`, blocking ads and trackers for every app on a connected
+device. Devices always use `10.66.66.1`, whether Pi-hole is on or off. When it
+is off, firewalld forwards `10.66.66.1:53` to 1.1.1.1, so DNS keeps working
+without blocking. DNS and the admin page are reachable only from VPN clients
+on `wg0`.
+
+Run these from the repo root in Git Bash:
+
+```bash
+bash scripts/ops.sh pihole status    # mode (pihole or fallback), image date, checks
+bash scripts/ops.sh pihole off       # no blocking; DNS forwarded to 1.1.1.1
+bash scripts/ops.sh pihole on        # blocking back; falls back to the forward if Pi-hole does not answer
+bash scripts/ops.sh pihole install   # install or update the setup on the running VM
+```
+
+`off` survives reboots: it masks `pihole.service`, so the weekly reboot does
+not turn blocking back on. Use it when a site breaks under blocking, and run
+`on` afterwards. A forgotten `off` shows as a `WARN` in `health --deep`.
+
+`ops.sh pihole off` is also the fix after someone runs `firewall-cmd --reload`
+on the VM while Pi-hole is off. The reload drops the forward rules, and every
+device loses DNS. `health --deep` reports the missing rules as `FAIL`;
+`pihole off` adds them again.
+
+If Pi-hole crashes and systemd gives up (3 starts in 600 seconds), the forward
+turns on by itself. `ops.sh pihole on` brings Pi-hole back.
+
+`ops.sh pihole install` copies the files in `infra/vpn/pihole/` from the
+working tree to the running VM and runs the setup there. It is idempotent: run
+it once to install, and again after editing those files. A rebuilt VM gets the
+same files from cloud-init, which runs the setup as bootstrap step 10. If the
+setup fails there, the forward stays running and cloud-init does not fail.
+cloud-init's `user_data` is now 29,140 of its 32,000-byte limit (base64), so
+about 2.8 KB is left for any future additions to cloud-init or its embedded
+files.
+
+The admin page is `http://10.66.66.1/admin`, over the VPN only. The password is
+random, generated on the VM, and never in the repo:
+
+```bash
+bash scripts/ops.sh ssh -- sudo cat /root/pihole-admin-password
+```
+
+The query log is kept for 1 day. When a site misbehaves, the admin page shows
+what was blocked, and a domain can be allowed there.
+
+Limits:
+
+- It works only while the device is connected to the VPN.
+- It cannot block ads served from the content's own domain (YouTube, most
+  in-app ads).
+- A browser's secure DNS or iCloud Private Relay bypasses it. Turn them off on
+  VPN devices.
+
+### Switching existing devices
+
+The dashboard's DNS setting is stored, so existing VPN settings keep their old
+DNS after the install. Switch over in this order:
+
+1. Run `ops.sh pihole install`, then `ops.sh health --deep`.
+2. From a device on the VPN with its current config, run `dig @10.66.66.1` for
+   a normal domain and an ad domain. A full tunnel already routes
+   `10.66.66.1`.
+3. Run `ops.sh pihole off`, repeat the lookup from the device to prove the
+   forward end to end, then run `ops.sh pihole on`. The host cannot test the
+   forward path itself.
+4. Change the dashboard's DNS setting to `10.66.66.1` and re-issue each device.
 
 ## First certificate
 
