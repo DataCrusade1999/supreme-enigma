@@ -203,6 +203,8 @@ bash scripts/ops.sh pihole install   # install or update the setup on the runnin
 `off` survives reboots: it masks `pihole.service`, so the weekly reboot does
 not turn blocking back on. Use it when a site breaks under blocking, and run
 `on` afterwards. A forgotten `off` shows as a `WARN` in `health --deep`.
+`on` leaves VPN clients without DNS for about 10 to 20 seconds while Pi-hole
+starts. `on` and `off` ask for confirmation unless given `--yes`.
 
 `ops.sh pihole off` is also the fix after someone runs `firewall-cmd --reload`
 on the VM while Pi-hole is off. The reload drops the forward rules, and every
@@ -217,8 +219,8 @@ working tree to the running VM and runs the setup there. It is idempotent: run
 it once to install, and again after editing those files. A rebuilt VM gets the
 same files from cloud-init, which runs the setup as bootstrap step 10. If the
 setup fails there, the forward stays running and cloud-init does not fail.
-cloud-init's `user_data` is now 29,140 of its 32,000-byte limit (base64), so
-about 2.8 KB is left for any future additions to cloud-init or its embedded
+cloud-init's `user_data` is now about 29,250 of its 32,000-byte limit (base64), so
+about 2.7 KB is left for any future additions to cloud-init or its embedded
 files.
 
 The admin page is `http://10.66.66.1/admin`, over the VPN only. The password is

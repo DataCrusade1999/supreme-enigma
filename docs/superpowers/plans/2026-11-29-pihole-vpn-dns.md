@@ -17,7 +17,7 @@
 - DNS and admin reachable only from `10.66.66.0/24` on zone `wg`. The firewalld `public` zone and the OCI security list are unchanged.
 - No secret in the repo, cloud-init, Terraform state or command output. The admin password is generated on the VM.
 - Files under `infra/vpn/pihole/` are embedded with LF line endings, as `agent_files` are.
-- `base64encode(local.user_data)` stays ≤ 32,000 bytes (today about 20,800, so about 8 KB of raw headroom).
+- `base64encode(local.user_data)` stays ≤ 32,000 bytes (measured about 29,250, so about 2.7 KB left).
 - Fallback rules are exactly these two, runtime-only, in zone `wg`:
   - `rule family="ipv4" destination address="10.66.66.1" forward-port port="53" protocol="udp" to-port="53" to-addr="1.1.1.1"`
   - the same with `protocol="tcp"`.
@@ -38,7 +38,7 @@
 
 **Done 2026-11-29.** Results, which decide the branches below:
 - Oracle Linux 9.8, systemd 252. **Podman is not installed.** `ol9_appstream` offers podman 5.8.5, which supports `Notify=healthy`, so `setup.sh` installs it. Use the `Notify=healthy` + `AutoUpdate=registry` branch.
-- Image healthcheck (`pi-hole/docker-pi-hole` `src/Dockerfile`, release 2026.11.0): `dig -p $(pihole-FTL --config dns.port) +short +norecurse +retry=0 @127.0.0.1 pi.hole`. It targets loopback, so there is no `HealthCmd=` override. BIND mode with `interface=wg0` also binds `lo`, and Task 8 Step 2 confirms it.
+- Image healthcheck (`pi-hole/docker-pi-hole` `src/Dockerfile`, release 2026.11.0): `dig -p $(pihole-FTL --config dns.port) +short +norecurse +retry=0 @127.0.0.1 pi.hole`. Live finding: podman ignores the image's HEALTHCHECK (OCI format), so `pihole.container` sets `HealthCmd=dig +short +norecurse +retry=0 @10.66.66.1 pi.hole` itself (fix 42fbb2c). BIND mode with `interface=wg0` also binds `lo`, and Task 8 Step 2 confirms it.
 - `dig` is already on the VM. Nothing listens on 53 or 80. The loopback-only listeners are 323/udp (chronyd), 4330 and 44321/tcp (pcp).
 - 4.6 GB of memory available, 19 GB of disk free.
 
