@@ -7,6 +7,18 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Security
+
+- `cross-spawn` 7.1.2 (from 7.0.6), which runs in production through
+  `@vercel/oidc-aws-credentials-provider`, clears CVE-2026-137199 (critical);
+  `ws` 8.23.1 (from 8.21.3, via `storybook`, dev only) clears
+  GHSA-37g9-w4hg-h9qr (#653).
+
+### Changed
+
+- web: the AWS SDK clients 3.1179, vite 8.4.0, postcss 8.5.34 and
+  `@vercel/speed-insights` 2.1.1. lambda: boto3 1.44.13 (#653).
+
 ## [1.17.0] - 2026-11-29
 
 ### Added
