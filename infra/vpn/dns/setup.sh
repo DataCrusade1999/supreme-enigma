@@ -95,7 +95,7 @@ fi
 
 # 7. Certificate, only when lego has none.
 if [ ! -s "$cert" ]; then
-  DESEC_TOKEN="$(sed -n 's/^DESEC_TOKEN=//p' "$env_file")" \
+  DESEC_TOKEN="$(sed -n 's/^DESEC_TOKEN=//p' "$env_file")" DESEC_PROPAGATION_TIMEOUT=600 \
     "$lego" run --path "$lego_dir" --dns desec --domains '*.dns.ashutosh-pandey.com' \
     --key-type ec256 --accept-tos </dev/null || {
     # A token entered on this run may be wrong: forget it so the next install asks again.

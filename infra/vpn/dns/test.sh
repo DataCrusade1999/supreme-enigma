@@ -184,7 +184,7 @@ legosrc="$dir/legosrc"
 mkdir -p "$legosrc"
 cat >"$legosrc/lego" <<'EOF'
 #!/usr/bin/env bash
-echo "$* DESEC_TOKEN=${DESEC_TOKEN:-}" >>"$STATE/lego-calls"
+echo "$* DESEC_TOKEN=${DESEC_TOKEN:-} DESEC_PROPAGATION_TIMEOUT=${DESEC_PROPAGATION_TIMEOUT:-}" >>"$STATE/lego-calls"
 [ -e "$STATE/lego-fails" ] && exit 1
 path=""
 while [ $# -gt 0 ]; do
@@ -538,9 +538,12 @@ test_setup_lego() {
   [ "$(grep -c . "$STATE/lego-calls")" = 1 ] || fail "lego runs once on the first setup"
   call="$(cat "$STATE/lego-calls")"
   for want in "--dns desec" "--domains *.dns.ashutosh-pandey.com" "--key-type ec256" \
-    "--path $DNS_ROOT/var/lib/lego" "DESEC_TOKEN=$TOKEN"; do
+    "--path $DNS_ROOT/var/lib/lego" "DESEC_TOKEN=$TOKEN" "DESEC_PROPAGATION_TIMEOUT=600"; do
     grep -Fq -- "$want" <<<"$call" || fail "lego is called with $want ($call)"
   done
+  # The resolver can hold a cached NXDOMAIN for the deSEC SOA's 300 s, past lego's 120 s default.
+  grep -Fxq 'Environment=DESEC_PROPAGATION_TIMEOUT=600' "$DNS_ROOT/etc/systemd/system/lego-renew.service" ||
+    fail "lego-renew.service waits 600 s for propagation"
   [ "$(cat "$DNS_ROOT/etc/dnsdist/tls/cert.pem")" = CERT ] || fail "the certificate is installed for dnsdist"
   [ -e "$STATE/enabled/lego-renew.timer" ] || fail "lego-renew.timer is enabled"
   setup "" >/dev/null 2>&1 || fail "second setup exits 0"

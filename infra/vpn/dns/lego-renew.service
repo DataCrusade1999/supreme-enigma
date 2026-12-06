@@ -8,4 +8,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 EnvironmentFile=/etc/lego/env
+# The VM's resolver can hold a cached NXDOMAIN for the challenge name for the
+# deSEC SOA's 300 s, longer than lego's 120 s default.
+Environment=DESEC_PROPAGATION_TIMEOUT=600
 ExecStart=/usr/local/bin/lego run --path /var/lib/lego --dns desec --domains '*.dns.ashutosh-pandey.com' --key-type ec256 --accept-tos --renew-days 30 --deploy-hook '/usr/local/sbin/dns-ctl cert-installed'
