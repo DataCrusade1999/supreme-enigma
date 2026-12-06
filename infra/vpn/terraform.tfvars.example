@@ -13,6 +13,3 @@ bastion_client_cidr = "203.0.113.10/32"
 
 # Vercel API token (same kind as infra/prod/account's); manages the Private DNS records
 vercel_api_token = "replace-me"
-
-# Your deSEC name, e.g. "example.dedyn.io"
-desec_domain = "example.dedyn.io"

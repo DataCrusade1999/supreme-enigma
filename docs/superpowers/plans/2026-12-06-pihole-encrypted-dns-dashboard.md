@@ -429,7 +429,7 @@ Before writing chart or stat-tile code, load the `dataviz` skill. Follow the exi
 
 ### Task 16: Install and verify on the VM (before PR 1 merges)
 
-- [ ] **Owner:** create a free deSEC account, register a `dedyn.io` name, create a token limited to that domain (token policy: only `TXT` at `_acme-challenge`). Keep the token in Bitwarden. Put the domain in `infra/vpn/terraform.tfvars` as `desec_domain`, and add `vercel_api_token`.
+- [ ] **Owner:** create a free deSEC account and a managed domain `acme.ashutosh-pandey.com` (deSEC suspended new `dedyn.io` names; `infra/vpn/dns.tf` delegates the subdomain with NS records), create a token limited to that domain (token policy: only `TXT` at `_acme-challenge`). Keep the token in Bitwarden. Add `vercel_api_token` to `infra/vpn/terraform.tfvars`.
 - [ ] **Owner — Oracle sign-in:** `scripts/ops.sh login oci` (and `ops.sh login aws`).
 - [ ] `terraform -chdir=infra/vpn plan -var-file=terraform.tfvars`: expect the security-list rule and two Vercel records added, nothing destroyed or replaced. Apply after the owner confirms.
 - [ ] `ops.sh deploy-agent`, then `ops.sh dns install` (owner pastes the deSEC token at the prompt), then `ops.sh pihole install`, then `ops.sh health --deep`: every line OK, no unexpected listening ports.

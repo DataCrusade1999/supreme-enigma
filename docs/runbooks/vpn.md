@@ -292,8 +292,9 @@ Quad9 path. Cloudflare is used nowhere. Port 5300 drops any source outside
 The certificate is Let's Encrypt, ECDSA, for `*.dns.ashutosh-pandey.com`. A
 wildcard keeps the label out of Certificate Transparency logs. It is issued by
 DNS-01: `_acme-challenge.dns` in the site's DNS (`infra/vpn/dns.tf`) is a CNAME
-to a deSEC zone, and `*.dns` is an A record to the VM's public IP, so no record
-names the label. `lego-renew.timer` checks daily and renews at 30 days left,
+to `_acme-challenge.acme.ashutosh-pandey.com`, in a deSEC zone that the site's
+DNS delegates with two NS records, and `*.dns` is an A record to the VM's public
+IP, so no record names the label. `lego-renew.timer` checks daily and renews at 30 days left,
 then restarts dnsdist.
 
 ### deSEC account
@@ -301,11 +302,16 @@ then restarts dnsdist.
 The VM writes the challenge record with a deSEC token, so the token never needs
 the site's Vercel credentials.
 
-1. Create a free account at desec.io and a zone in a `dedyn.io` name. Its name
-   is `desec_domain` in `infra/vpn/terraform.tfvars`; `terraform apply` in
-   `infra/vpn` creates the two records.
+1. Create a free account at desec.io and a managed domain
+   `acme.ashutosh-pandey.com`. deSEC stopped new `dedyn.io` names in 2026, so
+   the zone is a subdomain of the site; `terraform apply` in `infra/vpn` creates
+   its NS records (`ns1.desec.io`, `ns2.desec.org`) and the CNAME.
 2. Create a token with a policy limited to that zone's `_acme-challenge` TXT
-   records, not the account's default full-access token.
+   records, not the account's default full-access token. The API needs a
+   default policy (no writes) first, then
+   `{"domain": "acme.ashutosh-pandey.com", "subname": "_acme-challenge",
+   "type": "TXT", "perm_write": true}` on
+   `POST /api/v1/auth/tokens/<id>/policies/rrsets/`.
 3. Keep the token in the password manager. It goes to the VM once, by
    `ops.sh dns install`, and is root-only on the VM in `/etc/lego/env`. It is
    never in git, Terraform state, cloud-init or CI.
