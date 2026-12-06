@@ -432,7 +432,7 @@ Before writing chart or stat-tile code, load the `dataviz` skill. Follow the exi
 - [ ] **Owner:** create a free deSEC account, register a `dedyn.io` name, create a token limited to that domain (token policy: only `TXT` at `_acme-challenge`). Keep the token in Bitwarden. Put the domain in `infra/vpn/terraform.tfvars` as `desec_domain`, and add `vercel_api_token`.
 - [ ] **Owner — Oracle sign-in:** `scripts/ops.sh login oci` (and `ops.sh login aws`).
 - [ ] `terraform -chdir=infra/vpn plan -var-file=terraform.tfvars`: expect the security-list rule and two Vercel records added, nothing destroyed or replaced. Apply after the owner confirms.
-- [ ] `ops.sh dns install` (owner pastes the deSEC token at the prompt), then `ops.sh pihole install`, then `ops.sh deploy-agent`, then `ops.sh health --deep`: every line OK, no unexpected listening ports.
+- [ ] `ops.sh deploy-agent`, then `ops.sh dns install` (owner pastes the deSEC token at the prompt), then `ops.sh pihole install`, then `ops.sh health --deep`: every line OK, no unexpected listening ports.
 - [ ] Capture real `/api/stats/summary`, `/api/stats/top_domains`, `/api/history` and dnsdist `jsonstat` and `servers` responses on the VM, scrub client addresses, replace the Task 6 fixtures, rerun the agent tests, commit.
 - [ ] Confirm `ss -Htuln` shows Pi-hole on `127.0.0.1:53` as well as `10.66.66.1:53` (dnsdist's `pihole` server needs it); if not, adjust Pi-hole's listening settings and recheck.
 - [ ] `sudo cat /var/lib/dns-stats/item.json` after one timer run: no client addresses, size < 20 KB.
