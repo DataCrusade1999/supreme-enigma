@@ -1,0 +1,11 @@
+{
+  "queries": 900,
+  "responses": 890,
+  "latency-avg100": 1520.7,
+  "latency-avg1000": 1480.2,
+  "uptime": 5000,
+  "sni-refused": 7,
+  "rate-limited": 2,
+  "dot-queries": 640,
+  "distinct-sources-24h": 3
+}

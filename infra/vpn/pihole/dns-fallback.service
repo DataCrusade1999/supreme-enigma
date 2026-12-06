@@ -1,6 +1,6 @@
-# Forwards VPN DNS to 1.1.1.1 while Pi-hole is off. Started by `pihole-ctl off`, by setup.sh, or by OnFailure of pihole.service.
+# Redirects VPN DNS to dnsdist (127.0.0.1:5300) while Pi-hole is off. Started by `pihole-ctl off`, by setup.sh, or by OnFailure of pihole.service.
 [Unit]
-Description=Forward VPN DNS to 1.1.1.1 while Pi-hole is off
+Description=Redirect VPN DNS to dnsdist while Pi-hole is off
 After=firewalld.service
 Requires=firewalld.service
 PartOf=firewalld.service

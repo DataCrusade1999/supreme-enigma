@@ -69,9 +69,9 @@ sudo less /var/log/cloud-init-output.log
 
 A fix to `cloud-init.yaml.tftpl` reaches a VM only through a
 [deliberate rebuild](#deliberate-rebuild), because the instance ignores
-`metadata` changes. The Pi-hole setup under `infra/vpn/pihole/` is the exception:
-`ops.sh pihole install` applies it to the running VM. Agent code changes go through
-[`deploy-agent.sh`](#update-the-agent).
+`metadata` changes. The Pi-hole setup under `infra/vpn/pihole/` is the
+exception: `ops.sh pihole install` applies it to the running VM. Agent code
+changes go through [`deploy-agent.sh`](#update-the-agent).
 
 Then check the host:
 
@@ -178,24 +178,26 @@ the Bastion is not needed:
 ssh -i ~/.ssh/oci_vpn opc@10.66.66.1
 ```
 
-Clients use `10.66.66.1` for DNS. That address is Pi-hole, or the plain forward
-to 1.1.1.1 while Pi-hole is off (see [Pi-hole](#pi-hole)). Never
-OCI's VCN resolver 169.254.169.254: the `wg-out` policy rejects 169.254.0.0/16.
+Clients use `10.66.66.1` for DNS. That address is Pi-hole, or dnsdist's
+unfiltered path (Unbound, then Quad9 over TLS) while Pi-hole is off (see
+[Pi-hole](#pi-hole) and [Private DNS](#private-dns)). Never OCI's VCN resolver
+169.254.169.254: the `wg-out` policy rejects 169.254.0.0/16.
 
 ## Pi-hole
 
 Pi-hole runs on the VM as a Podman container and answers DNS on the tunnel
 address `10.66.66.1`, blocking ads and trackers for every app on a connected
 device. Devices always use `10.66.66.1`, whether Pi-hole is on or off. When it
-is off, firewalld forwards `10.66.66.1:53` to 1.1.1.1, so DNS keeps working
-without blocking. DNS and the admin page are reachable only from VPN clients
-on `wg0`.
+is off, firewalld forwards `10.66.66.1:53` to dnsdist on `127.0.0.1:5300`, which
+resolves through Unbound and, only while Unbound does not answer, Quad9 over
+TLS, so DNS keeps working without blocking. DNS and the admin page are reachable
+only from VPN clients on `wg0`.
 
 Run these from the repo root in Git Bash:
 
 ```bash
 bash scripts/ops.sh pihole status    # mode (pihole or fallback), image date, checks
-bash scripts/ops.sh pihole off       # no blocking; DNS forwarded to 1.1.1.1
+bash scripts/ops.sh pihole off       # no blocking; DNS through Unbound, Quad9 as backup
 bash scripts/ops.sh pihole on        # blocking back; falls back to the forward if Pi-hole does not answer
 bash scripts/ops.sh pihole install   # install or update the setup on the running VM
 ```
@@ -214,14 +216,19 @@ device loses DNS. `health --deep` reports the missing rules as `FAIL`;
 If Pi-hole crashes and systemd gives up (3 starts in 600 seconds), the forward
 turns on by itself. `ops.sh pihole on` brings Pi-hole back.
 
-`ops.sh pihole install` copies the files in `infra/vpn/pihole/` from the
-working tree to the running VM and runs the setup there. It is idempotent: run
-it once to install, and again after editing those files. A rebuilt VM gets the
-same files from cloud-init, which runs the setup as bootstrap step 10. If the
-setup fails there, the forward stays running and cloud-init does not fail.
-cloud-init's `user_data` is 29,624 of its 32,000-byte limit (base64, measured 2026-11-29), so
-2,376 bytes are left for any future additions to cloud-init or its embedded
-files.
+`ops.sh pihole install` copies the files in `infra/vpn/pihole/` from the working
+tree to the running VM and runs the setup there. It is idempotent: run it once
+to install, and again after editing those files. cloud-init still runs the setup
+as bootstrap step 10. On a rebuilt VM dnsdist is not there yet, so the setup
+only starts an interim Unbound on `10.66.66.1:53` for VPN clients and stops;
+cloud-init does not fail. Run `ops.sh deploy-agent`, `ops.sh dns install` and
+then `ops.sh pihole install` (see [Rebuilt or fresh VM](#rebuilt-or-fresh-vm)).
+cloud-init's `user_data` is 31,524 of its 32,000-byte limit (base64, measured
+2026-12-06), so 476 bytes are left for any future additions to cloud-init or
+its embedded files. CI never plans `infra/vpn`, so check the size before adding
+to either.
+`vpn_agent/dns_stats.py` is left out of cloud-init to stay under the limit;
+`deploy-agent.sh` installs it.
 
 The admin page is `http://10.66.66.1/admin`, over the VPN only. The password is
 random, generated on the VM, and never in the repo:
@@ -254,6 +261,163 @@ DNS after the install. Switch over in this order:
    forward end to end, then run `ops.sh pihole on`. The host cannot test the
    forward path itself.
 4. Change the dashboard's DNS setting to `10.66.66.1` and re-issue each device.
+
+## Private DNS
+
+Private DNS gives an Android phone Pi-hole's blocking on any network, with the
+VPN on or off. The phone sends DNS over TLS to the VM's public address on TCP
+853. dnsdist on the VM answers only when the TLS name is the secret hostname
+`<label>.dns.ashutosh-pandey.com`, TLS 1.3 only, and drops everything else. The
+label is random, at least 16 characters, generated on the VM and readable by
+root only. Port 53, the Pi-hole admin page and SSH stay closed to the internet;
+853 is the only public listener this adds.
+
+The path is dnsdist, then Pi-hole, then dnsdist again on `127.0.0.1:5300`, whose
+"upstream" pool is Unbound on `127.0.0.1:5335` and then Quad9. Because Pi-hole's
+upstream is that pool, Pi-hole keeps filtering while Quad9 is the backup.
+Unbound resolves recursively from the root servers with DNSSEC validation, so no
+DNS company sees the full list of lookups. dnsdist's pool for Private DNS
+clients is ordered:
+
+1. Pi-hole.
+2. Unbound directly, while Pi-hole is off or failed. Lookups are unfiltered.
+3. Quad9 over TLS (`dns.quad9.net`, certificate validated), only while Unbound
+   does not answer. Quad9 sees lookups from the VM's address, never the phone's.
+
+`dns-fallback.service` sends VPN clients' `10.66.66.1:53` to dnsdist on
+`127.0.0.1:5300` when Pi-hole is off, so VPN clients use the same Unbound, then
+Quad9 path. Cloudflare is used nowhere. Port 5300 drops any source outside
+`127.0.0.0/8` and `10.66.66.0/24`.
+
+The certificate is Let's Encrypt, ECDSA, for `*.dns.ashutosh-pandey.com`. A
+wildcard keeps the label out of Certificate Transparency logs. It is issued by
+DNS-01: `_acme-challenge.dns` in the site's DNS (`infra/vpn/dns.tf`) is a CNAME
+to a deSEC zone, and `*.dns` is an A record to the VM's public IP, so no record
+names the label. `lego-renew.timer` checks daily and renews at 30 days left,
+then restarts dnsdist.
+
+### deSEC account
+
+The VM writes the challenge record with a deSEC token, so the token never needs
+the site's Vercel credentials.
+
+1. Create a free account at desec.io and a zone in a `dedyn.io` name. Its name
+   is `desec_domain` in `infra/vpn/terraform.tfvars`; `terraform apply` in
+   `infra/vpn` creates the two records.
+2. Create a token with a policy limited to that zone's `_acme-challenge` TXT
+   records, not the account's default full-access token.
+3. Keep the token in the password manager. It goes to the VM once, by
+   `ops.sh dns install`, and is root-only on the VM in `/etc/lego/env`. It is
+   never in git, Terraform state, cloud-init or CI.
+
+### Commands
+
+```bash
+bash scripts/ops.sh deploy-agent  # first: installs the agent's dns_stats.py
+bash scripts/ops.sh dns install   # copy infra/vpn/dns/ to the VM and run its setup
+bash scripts/ops.sh dns status    # hostname, certificate dates, OK|WARN|FAIL checks
+bash scripts/ops.sh dns rotate    # new secret hostname; the old one stops at once
+```
+
+`install` prints `next: run 'ops.sh deploy-agent'` when the VM's agent has no
+`dns_stats.py`, and `next: run 'ops.sh pihole install'` when Pi-hole is not
+installed yet.
+
+`install` asks for the deSEC token (no echo) on the first run and needs a
+terminal for that; later runs find `/etc/lego/env` and skip the prompt. The
+token goes to the setup on stdin, never in a command line. The setup installs
+dnsdist, Unbound and a pinned, checksum-verified `lego`, creates the label,
+requests the certificate when there is none, opens 853/tcp in the `public` zone
+and adds the `wg` zone redirect for the VM's public IP (a phone on the full
+tunnel reaches the public address through `wg0`). It ends with `dns-ctl check`
+and fails with a `WARNING` line when anything is wrong. It is idempotent: run it
+again after editing `infra/vpn/dns/`.
+
+When the first certificate request fails, the setup removes a token it was given
+on that run, so the next `install` asks again. To replace a token that is
+already stored, run `sudo rm /etc/lego/env` on the VM, then
+`ops.sh dns install`.
+
+Running `install` accepts Let's Encrypt's subscriber agreement on the owner's
+behalf: lego runs with `--accept-tos`, for the first certificate and every
+renewal.
+
+`status` prints the hostname, the certificate's end date and last renewal, then
+checks that dnsdist and Unbound are active and answer, the certificate is valid
+(`WARN` under 14 days), the redirect rule is present, a TLS 1.3 handshake
+succeeds, and only dnsdist listens on 853. `health --deep` runs the same
+`dns-ctl check`, and `health` checks from outside that 853 is open and that a
+TLS name other than the secret one gets no answer.
+
+`rotate` asks for confirmation unless given `--yes`, writes a new label,
+restarts dnsdist and prints the new hostname. The old label stops working at
+once. Rotate it if it leaks. No DNS or certificate change is needed, because
+both are wildcards.
+
+### Rebuilt or fresh VM
+
+On a VM from a fresh build, VPN clients resolve through an interim Unbound on
+`10.66.66.1:53` (unfiltered, no Private DNS) until the owner runs, in this
+order:
+
+```bash
+bash scripts/ops.sh deploy-agent
+bash scripts/ops.sh dns install
+bash scripts/ops.sh pihole install
+```
+
+cloud-init does not set Private DNS up. Its Pi-hole step finds no dnsdist and
+no `pihole-ctl`, so it writes `/etc/unbound/conf.d/vpn-interim.conf` (listen on
+`10.66.66.1:53`, answer `10.66.66.0/24` only), opens DNS in the `wg` zone and
+starts Unbound. `pihole install` deletes that file once dnsdist's forward rules
+carry VPN DNS, and restarts Unbound. Check it after a rebuild, before the three
+commands: `dig @10.66.66.1 example.com` from a VPN client answers, and
+`sudo ss -Htuln` on the VM shows Unbound on `10.66.66.1:53`.
+
+cloud-init also leaves out the agent's `dns_stats.py` (it would push
+`user_data` over its limit), so `deploy-agent` comes first. `pihole install`
+refuses to run before `dns install`. The deSEC token is needed for
+`dns install`.
+
+A rebuilt VM has a new public IP and makes a new label. Run
+`terraform -chdir=infra/vpn apply` so the `*.dns` record follows the new IP,
+then set the new hostname (`ops.sh dns status`) on the phone.
+
+### Phone setup
+
+1. Read the hostname: `bash scripts/ops.sh dns status`.
+2. Android: Settings, Network, Private DNS, Private DNS provider hostname, and
+   enter the hostname.
+3. In Chrome, leave secure DNS on "use current provider" so it does not bypass
+   Private DNS.
+4. Check a site loads, and that an ad domain does not.
+
+If the phone shows signal or Wi-Fi but nothing loads, set Private DNS to Off or
+Automatic first, then look into the cause. Strict mode has no DNS when the
+hostname fails to resolve or the handshake fails, and the owner's phone cannot
+fetch mail in that state.
+
+### Limits
+
+- The carrier or Wi-Fi operator sees the secret hostname: Android resolves it in
+  plaintext and TLS sends it as SNI. Passive DNS data may record it eventually,
+  so rotate when in doubt. With the VPN on, the operator sees only WireGuard.
+- Apps that do their own DNS, and a browser whose secure DNS names a provider,
+  bypass Private DNS. Google's services still see whatever the phone sends them
+  directly; Private DNS changes only who answers the lookups.
+- Without the VPN, sites see the phone's real address. Through the VPN they see
+  a US address, which some Indian banking and streaming apps reject.
+- The resolver is in San Jose, so some CDNs answer with US servers while the VPN
+  is off. There is no EDNS Client Subnet, so none of the phone's network is
+  passed on. Streaming and banking apps (Netflix, Prime Video, HDFC, GPay) are
+  checked with the VPN off at rollout. A targeted rule for streaming CDNs is
+  added only if playback is slow.
+- It cannot block ads served from the content's own domain: no YouTube, no
+  in-app ads.
+- Uncached lookups pay about 250 ms from India. Unbound's prefetch and
+  serve-expired, and the phone reusing its connection, reduce it.
+- While Quad9 is the backup, the VM's address and every lookup are visible to
+  Quad9, encrypted in transit.
 
 ## First certificate
 
@@ -368,6 +532,7 @@ device must be re-issued and the certificate re-signed.
    [First certificate](#first-certificate).
 6. Re-issue every device's configuration from the dashboard. The old
    configurations name the old server key.
+7. Set up DNS again: [Rebuilt or fresh VM](#rebuilt-or-fresh-vm).
 
 ## Revoke
 

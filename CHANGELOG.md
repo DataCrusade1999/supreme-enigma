@@ -7,6 +7,14 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Added
+
+- Private DNS on the VPN VM: DNS over TLS on port 853 for an Android phone,
+  served only under a secret hostname, filtered by Pi-hole and resolved by
+  Unbound, with Quad9 over TLS as the backup while Unbound is down.
+  `ops.sh dns status|rotate|install` manages it. A rebuilt VM's VPN clients
+  resolve through Unbound on `10.66.66.1` until `ops.sh pihole install` (#655).
+
 ### Security
 
 - `cross-spawn` 7.1.2 (from 7.0.6), which runs in production through

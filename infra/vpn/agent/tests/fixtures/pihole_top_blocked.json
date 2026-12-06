@@ -1,0 +1,67 @@
+{
+  "domains": [
+    {
+      "domain": "ads0.example.net",
+      "count": 100
+    },
+    {
+      "domain": "ads1.example.net",
+      "count": 99
+    },
+    {
+      "domain": "ads2.example.net",
+      "count": 98
+    },
+    {
+      "domain": "ads3.example.net",
+      "count": 97
+    },
+    {
+      "domain": "ads4.example.net",
+      "count": 96
+    },
+    {
+      "domain": "ads5.example.net",
+      "count": 95
+    },
+    {
+      "domain": "ads6.example.net",
+      "count": 94
+    },
+    {
+      "domain": "ads7.example.net",
+      "count": 93
+    },
+    {
+      "domain": "ads8.example.net",
+      "count": 92
+    },
+    {
+      "domain": "ads9.example.net",
+      "count": 91
+    },
+    {
+      "domain": "ads10.example.net",
+      "count": 90
+    },
+    {
+      "domain": "ads11.example.net",
+      "count": 89
+    },
+    {
+      "domain": "ads12.example.net",
+      "count": 88
+    },
+    {
+      "domain": "ads13.example.net",
+      "count": 87
+    },
+    {
+      "domain": "ads14.example.net",
+      "count": 86
+    }
+  ],
+  "total_queries": 4210,
+  "blocked_queries": 812,
+  "took": 0.002
+}

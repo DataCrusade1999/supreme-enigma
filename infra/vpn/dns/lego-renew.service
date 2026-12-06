@@ -1,0 +1,11 @@
+# Renews the Private DNS certificate when due and installs it for dnsdist.
+# Installed as /etc/systemd/system/lego-renew.service by setup.sh.
+[Unit]
+Description=Renew the Private DNS certificate
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/lego/env
+ExecStart=/usr/local/bin/lego run --path /var/lib/lego --dns desec --domains '*.dns.ashutosh-pandey.com' --key-type ec256 --accept-tos --renew-days 30 --deploy-hook '/usr/local/sbin/dns-ctl cert-installed'

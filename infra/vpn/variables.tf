@@ -27,3 +27,14 @@ variable "oci_profile" {
   type    = string
   default = "personal-oci"
 }
+
+variable "vercel_api_token" {
+  description = "Vercel API token, for the Private DNS records on ashutosh-pandey.com"
+  type        = string
+  sensitive   = true
+}
+
+variable "desec_domain" {
+  description = "The deSEC *.dedyn.io name whose _acme-challenge TXT record answers the Let's Encrypt DNS-01 challenge for *.dns.ashutosh-pandey.com"
+  type        = string
+}

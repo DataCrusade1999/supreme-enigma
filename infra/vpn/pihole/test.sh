@@ -11,8 +11,8 @@ trap 'rm -rf "$dir"' EXIT
 
 fail() { echo "FAIL: $1" >&2; exit 1; }
 
-RULE_UDP='rule family="ipv4" destination address="10.66.66.1" forward-port port="53" protocol="udp" to-port="53" to-addr="1.1.1.1"'
-RULE_TCP='rule family="ipv4" destination address="10.66.66.1" forward-port port="53" protocol="tcp" to-port="53" to-addr="1.1.1.1"'
+RULE_UDP='rule family="ipv4" destination address="10.66.66.1" forward-port port="53" protocol="udp" to-port="5300"'
+RULE_TCP='rule family="ipv4" destination address="10.66.66.1" forward-port port="53" protocol="tcp" to-port="5300"'
 ACCEPT_DNS='rule family="ipv4" source address="10.66.66.0/24" service name="dns" accept'
 ACCEPT_HTTP='rule family="ipv4" source address="10.66.66.0/24" service name="http" accept'
 
@@ -25,6 +25,7 @@ mkdir -p "$bin"
 cat >"$bin/systemctl" <<'EOF'
 #!/usr/bin/env bash
 S="$STATE"
+echo "$*" >>"$S/systemctl-calls"
 now=0
 args=()
 for a in "$@"; do
@@ -50,6 +51,7 @@ start_unit() {
   local n="$1"
   if [ -e "$S/masked/$n" ]; then echo "Unit $n.service is masked." >&2; return 1; fi
   if [ -e "$S/active/$n" ]; then return 0; fi
+  if [ "$n" = unbound ] && [ -e "$S/unbound-broken" ]; then return 1; fi
   if [ "$n" = pihole ]; then
     stop_unit dns-fallback
     if [ -e "$S/pihole-broken" ]; then return 1; fi
@@ -126,14 +128,17 @@ EOF
 
 cat >"$bin/dig" <<'EOF'
 #!/usr/bin/env bash
-server=""; domain=""
-for a in "$@"; do
-  case "$a" in
-    @*) server="${a#@}" ;;
+server=""; domain=""; port=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    @*) server="${1#@}" ;;
     +*) ;;
-    *) domain="$a" ;;
+    -p) port="$2"; shift ;;
+    *) domain="$1" ;;
   esac
+  shift
 done
+if [ -n "$port" ]; then server="$server:$port"; fi
 f="$STATE/dig/${server}_${domain}"
 if [ -f "$f" ]; then cat "$f"; exit 0; fi
 echo ";; connection timed out; no servers could be reached"
@@ -206,7 +211,7 @@ new_state() {
   export CTL="$here/pihole-ctl.sh"
   echo "93.184.216.34" >"$STATE/dig/10.66.66.1_example.com"
   echo "0.0.0.0" >"$STATE/dig/10.66.66.1_ad.doubleclick.net"
-  echo "93.184.216.34" >"$STATE/dig/1.1.1.1_example.com"
+  echo "93.184.216.34" >"$STATE/dig/127.0.0.1:5300_example.com"
   cp -r "$here" "$STATE/src"
 }
 
@@ -275,6 +280,16 @@ test_on_success() {
   if has_runtime "$RULE_UDP"; then fail "forward rules are gone after on"; fi
 }
 
+test_fallback_dnsdist_silent() {
+  new_state
+  ctl off >/dev/null || fail "off exits 0"
+  rm "$STATE/dig/127.0.0.1:5300_example.com"
+  out="$(ctl check)"; rc=$?
+  [ "$rc" = 1 ] || fail "check exits 1 when dnsdist is silent in fallback mode (got $rc)"
+  grep -q "^FAIL dnsdist .* does not answer" <<<"$out" || fail "check prints the dnsdist FAIL line"
+  grep -q "^WARN Pi-hole is off" <<<"$out" || fail "check keeps going after the FAIL"
+}
+
 test_neither_fails() {
   new_state
   out="$(ctl check)"; rc=$?
@@ -287,7 +302,7 @@ test_setup_pull_fails() {
   touch "$STATE/pull-fails"
   err="$(run_setup 2>&1 >/dev/null)"; rc=$?
   [ "$rc" = 1 ] || fail "setup exits 1 when the pull fails (got $rc)"
-  grep -q "WARNING: Pi-hole image pull failed; DNS is forwarded to 1.1.1.1" <<<"$err" || fail "setup prints the pull warning"
+  grep -q "WARNING: Pi-hole image pull failed; DNS is forwarded to dnsdist" <<<"$err" || fail "setup prints the pull warning"
   active dns-fallback || fail "dns-fallback is active after a failed pull"
   enabled dns-fallback || fail "dns-fallback is enabled after a failed pull"
 }
@@ -316,7 +331,7 @@ test_setup_reload_fails() {
   touch "$STATE/reload-fails"
   err="$(run_setup 2>&1 >/dev/null)"; rc=$?
   [ "$rc" = 1 ] || fail "setup exits 1 when the firewalld reload fails (got $rc)"
-  grep -q "WARNING: firewalld reload failed; DNS is forwarded to 1.1.1.1" <<<"$err" || fail "setup prints the reload warning"
+  grep -q "WARNING: firewalld reload failed; DNS is forwarded to dnsdist" <<<"$err" || fail "setup prints the reload warning"
   active dns-fallback || fail "dns-fallback is active after a failed reload"
   enabled dns-fallback || fail "dns-fallback is enabled after a failed reload"
   has_runtime "$RULE_UDP" || fail "udp forward rule present after a failed reload"
@@ -345,6 +360,101 @@ test_setup_strips_old_newline() {
   ! last_byte_is_newline "$STATE/secrets/pihole_webpassword" || fail "secret replaced without the newline"
 }
 
+test_setup_needs_dnsdist() {
+  new_state
+  rm "$STATE/dig/127.0.0.1:5300_example.com"
+  err="$(run_setup 2>&1 >/dev/null)"; rc=$?
+  [ "$rc" = 1 ] || fail "setup exits 1 when dnsdist does not answer (got $rc)"
+  grep -q "run ops.sh dns install first" <<<"$err" || fail "setup tells the owner to run ops.sh dns install"
+  for f in usr/local/sbin/pihole-ctl etc/containers/systemd/pihole.container etc/systemd/system/dns-fallback.service; do
+    [ ! -e "$PIHOLE_ROOT/$f" ] || fail "setup installs no $f without dnsdist"
+  done
+  if enabled dns-fallback || active dns-fallback; then fail "setup does not start dns-fallback"; fi
+}
+
+INTERIM=etc/unbound/conf.d/vpn-interim.conf
+
+# A fresh VM (no pihole-ctl, no dnsdist): VPN clients resolve through Unbound on
+# 10.66.66.1 until ops.sh pihole install.
+test_setup_fresh_vm_interim_unbound() {
+  new_state
+  rm "$STATE/dig/127.0.0.1:5300_example.com"
+  run_setup >/dev/null 2>&1; rc=$?
+  [ "$rc" = 1 ] || fail "setup still exits 1 on a fresh VM (got $rc)"
+  f="$PIHOLE_ROOT/$INTERIM"
+  [ -f "$f" ] || fail "fresh VM gets the interim Unbound config"
+  [ "$(grep -c 'interface:' "$f")" = 1 ] || fail "interim config has exactly one interface"
+  grep -qx '    interface: 10.66.66.1@53' "$f" || fail "interim Unbound listens on 10.66.66.1:53 only"
+  [ "$(grep -c 'access-control:' "$f")" = 1 ] || fail "interim config has exactly one access-control"
+  grep -qx '    access-control: 10.66.66.0/24 allow' "$f" || fail "interim Unbound answers the VPN subnet only"
+  grep -qx '    ip-freebind: yes' "$f" || fail "interim Unbound starts before wg0 is up"
+  grep -q 'unbound' "$STATE/dnf-calls" || fail "fresh VM installs unbound"
+  enabled unbound || fail "unbound is enabled (survives a reboot)"
+  active unbound || fail "unbound is running"
+  has_runtime "$ACCEPT_DNS" || fail "wg zone accepts DNS now"
+  grep -Fxq -- "$ACCEPT_DNS" "$STATE/fw-perm" || fail "wg zone accepts DNS after a reload"
+  run_setup >/dev/null 2>&1
+  [ "$(grep -Fxc -- "$ACCEPT_DNS" "$STATE/fw-perm")" = 1 ] || fail "a rerun adds no second dns accept rule"
+}
+
+# Pi-hole installed but dnsdist down: never start a second listener on 10.66.66.1:53.
+test_setup_no_interim_once_installed() {
+  new_state
+  run_setup >/dev/null 2>&1 || fail "first setup exits 0"
+  rm "$STATE/dig/127.0.0.1:5300_example.com"
+  run_setup >/dev/null 2>&1; rc=$?
+  [ "$rc" = 1 ] || fail "setup exits 1 when dnsdist stops (got $rc)"
+  [ ! -e "$PIHOLE_ROOT/$INTERIM" ] || fail "no interim Unbound once Pi-hole is installed"
+}
+
+# ops.sh pihole install on a VM that had the interim listener removes it, after
+# the fallback's forward rules take over VPN DNS.
+test_setup_removes_interim() {
+  new_state
+  rm "$STATE/dig/127.0.0.1:5300_example.com"
+  run_setup >/dev/null 2>&1
+  [ -f "$PIHOLE_ROOT/$INTERIM" ] || fail "precondition: interim config present"
+  echo "93.184.216.34" >"$STATE/dig/127.0.0.1:5300_example.com"
+  : >"$STATE/systemctl-calls"
+  run_setup >/dev/null 2>&1 || fail "setup exits 0 once dnsdist answers"
+  [ ! -e "$PIHOLE_ROOT/$INTERIM" ] || fail "pihole install removes the interim config"
+  fb=$(grep -nx 'enable --now dns-fallback.service' "$STATE/systemctl-calls" | head -1 | cut -d: -f1)
+  rs=$(grep -nx 'restart unbound.service' "$STATE/systemctl-calls" | head -1 | cut -d: -f1)
+  [ -n "$fb" ] || fail "setup starts dns-fallback"
+  [ -n "$rs" ] && [ "$rs" -gt "$fb" ] || fail "unbound restarts without the interim listener after dns-fallback is up"
+  mode_is pihole || fail "mode is pihole after setup"
+}
+
+# The drop-in is gone but Unbound does not come back: VPN DNS stays on the fallback.
+test_setup_interim_restart_fails() {
+  new_state
+  rm "$STATE/dig/127.0.0.1:5300_example.com"
+  run_setup >/dev/null 2>&1
+  echo "93.184.216.34" >"$STATE/dig/127.0.0.1:5300_example.com"
+  touch "$STATE/unbound-broken"
+  err="$(run_setup 2>&1 >/dev/null)"; rc=$?
+  [ "$rc" = 1 ] || fail "setup exits 1 when unbound does not restart (got $rc)"
+  grep -q "WARNING: unbound restart failed; DNS is forwarded to dnsdist" <<<"$err" || fail "setup prints the unbound warning"
+  active dns-fallback || fail "dns-fallback carries VPN DNS after a failed unbound restart"
+}
+
+# The interim setup fails: the bootstrap log says VPN clients have no DNS.
+test_setup_interim_fails() {
+  new_state
+  rm "$STATE/dig/127.0.0.1:5300_example.com"
+  touch "$STATE/unbound-broken"
+  err="$(run_setup 2>&1 >/dev/null)"; rc=$?
+  [ "$rc" = 1 ] || fail "setup exits 1 when the interim Unbound fails (got $rc)"
+  grep -q "WARNING: interim Unbound failed; VPN clients have no DNS" <<<"$err" || fail "setup prints the interim warning"
+}
+
+test_no_cloudflare_in_changed_files() {
+  local f
+  for f in pihole/pihole.container pihole/pihole-ctl.sh pihole/dns-fallback.service pihole/setup.sh cloud-init.yaml.tftpl; do
+    if grep -Eq '1\.1\.1\.1|1\.0\.0\.1' "$here/../$f"; then fail "$f mentions 1.1.1.1"; fi
+  done
+}
+
 test_setup_idempotent() {
   new_state
   run_setup >/dev/null 2>&1 || fail "first setup exits 0"
@@ -355,9 +465,11 @@ test_setup_idempotent() {
 }
 
 for t in test_off_then_check test_reload_drops_rules test_on_failure_reverts \
-  test_on_no_answer_reverts test_on_success test_neither_fails test_setup_pull_fails test_setup_keeps_off \
+  test_on_no_answer_reverts test_on_success test_fallback_dnsdist_silent test_neither_fails test_setup_pull_fails test_setup_keeps_off \
   test_setup_restores_rules_after_reload test_setup_reload_fails test_setup_password_has_no_newline \
-  test_setup_strips_old_newline test_setup_idempotent; do
+  test_setup_strips_old_newline test_setup_needs_dnsdist test_setup_fresh_vm_interim_unbound \
+  test_setup_no_interim_once_installed test_setup_removes_interim test_setup_interim_restart_fails \
+  test_setup_interim_fails test_no_cloudflare_in_changed_files test_setup_idempotent; do
   "$t"
   echo "ok $t"
 done

@@ -212,7 +212,7 @@ write_files:
       systemctl enable vpn-agent
 
       # 10. Pi-hole DNS on the tunnel address. A failure here must not fail the bootstrap.
-      bash /opt/pihole-setup/setup.sh /opt/pihole-setup || echo 'Pi-hole setup failed; DNS is forwarded to 1.1.1.1 (ops.sh pihole install)' >&2
+      bash /opt/pihole-setup/setup.sh /opt/pihole-setup || echo 'Pi-hole is not set up: run ops.sh deploy-agent, ops.sh dns install, then ops.sh pihole install' >&2
 
 runcmd:
   - [/usr/local/sbin/vpn-bootstrap.sh]

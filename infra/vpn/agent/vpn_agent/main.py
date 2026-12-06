@@ -2,7 +2,9 @@
 
 import calendar
 import ipaddress
+import json
 import logging
+import os
 import subprocess
 import sys
 import time
@@ -21,6 +23,7 @@ log = logging.getLogger("vpn_agent")
 POLL_SECONDS = 30
 REPORT_SECONDS = 60
 CERT_PATH = "/var/lib/vpn-agent/cert.pem"
+DNS_ITEM_PATH = "/var/lib/dns-stats/item.json"
 DUMP = ["wg", "show", "wg0", "dump"]
 
 
@@ -34,6 +37,21 @@ def _describe(exc: Exception) -> str:
     return name
 
 
+def _no_floats(value: object) -> bool:
+    if isinstance(value, float):
+        return False
+    if isinstance(value, dict):
+        return all(_no_floats(v) for v in value.values())
+    if isinstance(value, list):
+        return all(_no_floats(v) for v in value)
+    return True
+
+
+def dns_item_ok(data: object) -> bool:
+    """A dict with no `pk` key and no float anywhere (DynamoDB rejects floats)."""
+    return isinstance(data, dict) and "pk" not in data and _no_floats(data)
+
+
 class Agent:
     def __init__(
         self,
@@ -42,6 +60,7 @@ class Agent:
         clock: Callable[[], int],
         endpoint: str,
         cert_not_after: int,
+        dns_item_path: str = DNS_ITEM_PATH,
     ):
         self.table = table
         self.run = run
@@ -52,6 +71,8 @@ class Agent:
         self.error: str | None = None
         self._written = (0, None)  # (applied_version, error) as last stored
         self._write_pending = False
+        self.dns_item_path = dns_item_path
+        self._dns_done_mtime: int | None = None  # mtime_ns shipped or rejected
 
     def _dump(self):
         return parse_dump(self.run(DUMP))
@@ -131,6 +152,32 @@ class Agent:
             return
         self._write(server_key, current)
 
+    def tick_dns(self) -> None:
+        try:
+            mtime = os.stat(self.dns_item_path).st_mtime_ns
+        except FileNotFoundError:
+            return
+        if mtime == self._dns_done_mtime:
+            return
+        try:
+            with open(self.dns_item_path) as f:
+                data = json.load(f)
+        except (OSError, ValueError) as exc:
+            log.error("dns item rejected: unreadable (%s)", type(exc).__name__)
+            self._dns_done_mtime = mtime
+            return
+        if not dns_item_ok(data):
+            log.error("dns item rejected: not a dict without pk or floats")
+            self._dns_done_mtime = mtime
+            return
+        try:
+            self.table.put_item(Item={"pk": "dns", **data})
+        except Exception as exc:
+            log.error("dns put_item failed: %s", _describe(exc))
+            return
+        log.info("dns item written")
+        self._dns_done_mtime = mtime
+
     def _guarded(self, tick: Callable[[], None]) -> None:
         """Run one tick; nothing it raises may end the loop."""
         try:
@@ -150,6 +197,7 @@ class Agent:
                 next_poll = now + POLL_SECONDS
             if now >= next_report:
                 self._guarded(self.tick_report)
+                self._guarded(self.tick_dns)
                 next_report = now + REPORT_SECONDS
             sleep(1)
 

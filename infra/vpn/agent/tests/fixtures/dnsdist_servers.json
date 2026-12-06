@@ -1,0 +1,51 @@
+{
+  "daemon_type": "dnsdist",
+  "version": "1.9.0",
+  "servers": [
+    {
+      "id": 0,
+      "name": "pihole",
+      "address": "127.0.0.1:53",
+      "state": "up",
+      "latency": 1,
+      "pools": [
+        "public"
+      ]
+    },
+    {
+      "id": 1,
+      "name": "unbound",
+      "address": "127.0.0.1:5335",
+      "state": "up",
+      "latency": 4,
+      "pools": [
+        "public",
+        "upstream"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "quad9-a",
+      "address": "9.9.9.9:853",
+      "state": "up",
+      "latency": 20,
+      "pools": [
+        "public",
+        "upstream"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "quad9-b",
+      "address": "149.112.112.112:853",
+      "state": "DOWN",
+      "latency": 0,
+      "pools": [
+        "public",
+        "upstream"
+      ]
+    }
+  ],
+  "pools": [],
+  "rules": []
+}
