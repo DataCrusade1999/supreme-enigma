@@ -150,6 +150,12 @@ echo "$*" >>"$STATE/dnf-calls"
 [ -e "$STATE/dnf-fails" ] && exit 1
 exit 0
 EOF
+cat >"$bin/semanage" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >>"$STATE/semanage-calls"
+[ -e "$STATE/semanage-fails" ] && exit 1
+exit 0
+EOF
 printf '#!/usr/bin/env bash\nexit 0\n' >"$bin/sleep"
 cat >"$bin/restorecon" <<'EOF'
 #!/usr/bin/env bash
@@ -502,6 +508,20 @@ test_setup_no_token() {
   [ ! -e "$(env_file)" ] || fail "setup with no token writes no env file"
 }
 
+test_setup_selinux_port() {
+  new_setup_state
+  setup "$TOKEN" >/dev/null 2>&1 || fail "setup exits 0"
+  for p in tcp udp; do
+    grep -Fxq "port -a -t dns_port_t -p $p 5335" "$STATE/semanage-calls" ||
+      fail "setup labels $p 5335 as dns_port_t ($(cat "$STATE/semanage-calls"))"
+  done
+  new_setup_state
+  touch "$STATE/semanage-fails"
+  err="$(setup "$TOKEN" 2>&1 >/dev/null)"; rc=$?
+  [ "$rc" = 1 ] || fail "setup exits 1 when the port label fails (got $rc)"
+  grep -q '^WARNING:' <<<"$err" || fail "a failed port label prints WARNING ($err)"
+}
+
 test_unbound_conf_no_trust_anchor() {
   # The distro's unbound.conf declares the anchor; a second declaration stops Unbound.
   if grep -Eq '^[[:space:]]*auto-trust-anchor-file:' "$here/unbound.conf"; then
@@ -658,7 +678,7 @@ for t in test_hostname_creates_label test_hostname_chown_fails \
   test_setup_issuance_fails_forgets_new_token test_setup_issuance_fails_keeps_old_token \
   test_setup_bad_checksum test_setup_public_ip test_setup_files test_setup_reload_fails \
   test_setup_unexpected_failure test_setup_check_fails test_setup_enables_epel \
-  test_unbound_conf_no_trust_anchor; do
+  test_unbound_conf_no_trust_anchor test_setup_selinux_port; do
   "$t"
   echo "ok $t"
 done

@@ -56,7 +56,7 @@ fi
 dnf install -y oracle-epel-release-el9 || degraded "EPEL install failed"
 # The repo ships disabled. It stays enabled so dnsdist-upgrade.timer can update dnsdist.
 dnf config-manager --set-enabled ol9_developer_EPEL || degraded "enabling EPEL failed"
-dnf install -y dnsdist unbound bind-utils || degraded "package install failed"
+dnf install -y dnsdist unbound bind-utils policycoreutils-python-utils || degraded "package install failed"
 
 # 3. Files.
 install -d -m 0750 "$R/etc/dnsdist" "$R/etc/dnsdist/tls"
@@ -124,6 +124,12 @@ if [ "$fallback_active" = 1 ]; then systemctl restart dns-fallback.service || tr
 restorecon -R "$ctl" "$lego" "$R/etc/dnsdist" "$R/etc/unbound/conf.d" "$R/etc/lego" "$lego_dir" \
   "$units/dnsdist.service.d" "$units/unbound.service.d" "$units/lego-renew.service" "$units/lego-renew.timer" \
   "$units/dns-stats.service" "$units/dns-stats.timer" "$units/dnsdist-upgrade.service" "$units/dnsdist-upgrade.timer"
+# SELinux lets Unbound bind only dns_port_t ports; 5335 is not one by default.
+# -a fails when the port already has a label, so -m covers the second run.
+for proto in tcp udp; do
+  semanage port -a -t dns_port_t -p "$proto" 5335 2>/dev/null ||
+    semanage port -m -t dns_port_t -p "$proto" 5335 || degraded "SELinux label for $proto 5335 failed"
+done
 
 # 11. Restart rather than start, so a changed config is picked up.
 systemctl enable unbound.service dnsdist.service lego-renew.timer dns-stats.timer dnsdist-upgrade.timer
