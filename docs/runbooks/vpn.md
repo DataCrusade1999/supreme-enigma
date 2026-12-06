@@ -387,6 +387,9 @@ bash scripts/ops.sh dns install
 bash scripts/ops.sh pihole install
 ```
 
+In production, the probe and its alarm come from the `prod/account` apply,
+after these.
+
 cloud-init does not set Private DNS up. Its Pi-hole step finds no dnsdist and
 no `pihole-ctl`, so it writes `/etc/unbound/conf.d/vpn-interim.conf` (listen on
 `10.66.66.1:53`, answer `10.66.66.0/24` only), opens DNS in the `wg` zone and
@@ -417,6 +420,21 @@ If the phone shows signal or Wi-Fi but nothing loads, set Private DNS to Off or
 Automatic first, then look into the cause. Strict mode has no DNS when the
 hostname fails to resolve or the handshake fails, and the owner's phone cannot
 fetch mail in that state.
+
+### Alerts
+
+The probe marks its queries with EDNS0 option 65053, and dnsdist leaves them out
+of its DoT query count and distinct sources. They still pass through Pi-hole,
+whose totals cannot leave them out: about 576 queries a day, half of them
+`ad.doubleclick.net`.
+
+One CloudWatch alarm, `bgm-looper-dns-unhealthy`, comes from the probe. It
+emails the owner through the budget-alerts topic when DoT stops answering, when
+the certificate has under 14 days left, when DNS is on the Quad9 backup, or when
+the VM's `dns` report is over an hour old (`stale report` in the probe's log:
+the collector or the agent has stopped), and again on recovery. The email goes
+to the laptop's inbox, not the phone: with no DNS the phone cannot fetch mail,
+and no free channel reaches a phone without DNS.
 
 ### Limits
 

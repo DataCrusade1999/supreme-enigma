@@ -32,3 +32,6 @@ infra/vpn/ca/
 
 # Local plan file from infra/vpn (the stack is never planned in CI).
 infra/vpn/vpn.tfplan
+
+# Built Lambda zips (infra/prod/account/dns-probe.tf)
+.build/

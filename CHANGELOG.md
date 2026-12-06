@@ -17,6 +17,9 @@ git tags / GitHub Releases cut automatically by the `release` job in
   dnsdist is upgraded weekly by a timer, since dnf-automatic's security-only
   updates never reach it. Pi-hole blocks with HaGeZi Multi Pro as well as its
   default list (#655).
+- A probe checks Private DNS every 5 minutes, and the `bgm-looper-dns-unhealthy`
+  alarm emails when it is down, its certificate is close to expiry, it is on
+  the Quad9 backup, or the VM stops reporting (#655).
 
 ### Security
 

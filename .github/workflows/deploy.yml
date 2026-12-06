@@ -210,6 +210,14 @@ jobs:
           pytest -v || EXIT_CODE=$?
           echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
 
+      - name: Run DNS probe tests
+        id: dns_probe_pytest
+        working-directory: infra/prod/account/dns-probe
+        run: |
+          EXIT_CODE=0
+          pytest -q || EXIT_CODE=$?
+          echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+
       # The release job's changelog scripts. Cheap, and they are the only thing
       # standing between a bad merge base and issue #168 coming back.
       - name: Run CI script tests (Python)
@@ -275,6 +283,7 @@ jobs:
           steps.node_scripts.outputs.exit_code != '0' ||
           steps.pytest.outputs.exit_code != '0' ||
           steps.vpn_agent_pytest.outputs.exit_code != '0' ||
+          steps.dns_probe_pytest.outputs.exit_code != '0' ||
           steps.py_scripts.outputs.exit_code != '0' ||
           steps.playwright.outputs.exit_code != '0'
         run: exit 1
