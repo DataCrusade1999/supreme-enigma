@@ -297,6 +297,13 @@ DNS delegates with two NS records, and `*.dns` is an A record to the VM's public
 IP, so no record names the label. `lego-renew.timer` checks daily and renews at 30 days left,
 then restarts dnsdist.
 
+dnsdist comes from Oracle's EPEL repo (`ol9_developer_EPEL`), which ships
+disabled; `setup.sh` enables it. dnf-automatic installs security updates only,
+and Oracle's EPEL publishes no security advisories, so dnf-automatic never
+updates dnsdist. `dnsdist-upgrade.timer` runs `dnf upgrade -y dnsdist` weekly
+and restarts dnsdist when the version changed. A new version that fails to
+start shows up as the `bgm-looper-dns-unhealthy` alarm.
+
 ### deSEC account
 
 The VM writes the challenge record with a deSEC token, so the token never needs

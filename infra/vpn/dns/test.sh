@@ -502,6 +502,16 @@ test_setup_no_token() {
   [ ! -e "$(env_file)" ] || fail "setup with no token writes no env file"
 }
 
+test_setup_enables_epel() {
+  new_setup_state
+  setup "$TOKEN" >/dev/null 2>&1 || fail "setup exits 0"
+  calls="$(cat "$STATE/dnf-calls")"
+  en="$(grep -n -x 'config-manager --set-enabled ol9_developer_EPEL' <<<"$calls" | cut -d: -f1)"
+  inst="$(grep -n 'install -y dnsdist' <<<"$calls" | cut -d: -f1)"
+  [ -n "$en" ] || fail "setup enables ol9_developer_EPEL ($calls)"
+  [ -n "$inst" ] && [ "$en" -lt "$inst" ] || fail "EPEL is enabled before dnsdist is installed ($calls)"
+}
+
 test_setup_firewall() {
   new_setup_state
   setup "$TOKEN" >/dev/null 2>&1 || fail "setup exits 0"
@@ -584,7 +594,8 @@ test_setup_files() {
   for f in usr/local/sbin/dns-ctl usr/local/bin/lego etc/dnsdist/dnsdist.conf etc/unbound/conf.d/looper.conf \
     etc/systemd/system/dnsdist.service.d/override.conf etc/systemd/system/unbound.service.d/override.conf \
     etc/systemd/system/lego-renew.service etc/systemd/system/lego-renew.timer etc/dnsdist/api-key \
-    etc/systemd/system/dns-stats.service etc/systemd/system/dns-stats.timer; do
+    etc/systemd/system/dns-stats.service etc/systemd/system/dns-stats.timer \
+    etc/systemd/system/dnsdist-upgrade.service etc/systemd/system/dnsdist-upgrade.timer; do
     [ -s "$DNS_ROOT/$f" ] || fail "setup installs /$f"
   done
   mode_is "$DNS_ROOT/etc/dnsdist/api-key" 640 || fail "api-key mode is 640"
@@ -593,6 +604,8 @@ test_setup_files() {
   [ "$(cat "$DNS_ROOT/etc/dnsdist/api-key")" = "$key" ] || fail "second setup keeps the api key"
   [ -e "$STATE/enabled/dns-stats.timer" ] || fail "dns-stats.timer is enabled"
   [ -e "$STATE/active/dns-stats.timer" ] || fail "dns-stats.timer is started"
+  [ -e "$STATE/enabled/dnsdist-upgrade.timer" ] || fail "dnsdist-upgrade.timer is enabled"
+  [ -e "$STATE/active/dnsdist-upgrade.timer" ] || fail "dnsdist-upgrade.timer is started"
   for u in unbound dnsdist; do
     [ -e "$STATE/enabled/$u" ] || fail "$u is enabled"
     [ -e "$STATE/active/$u" ] || fail "$u is started"
@@ -634,7 +647,7 @@ for t in test_hostname_creates_label test_hostname_chown_fails \
   test_setup_no_token test_setup_firewall test_setup_restarts_fallback test_setup_lego \
   test_setup_issuance_fails_forgets_new_token test_setup_issuance_fails_keeps_old_token \
   test_setup_bad_checksum test_setup_public_ip test_setup_files test_setup_reload_fails \
-  test_setup_unexpected_failure test_setup_check_fails; do
+  test_setup_unexpected_failure test_setup_check_fails test_setup_enables_epel; do
   "$t"
   echo "ok $t"
 done

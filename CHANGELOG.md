@@ -13,7 +13,9 @@ git tags / GitHub Releases cut automatically by the `release` job in
   served only under a secret hostname, filtered by Pi-hole and resolved by
   Unbound, with Quad9 over TLS as the backup while Unbound is down.
   `ops.sh dns status|rotate|install` manages it. A rebuilt VM's VPN clients
-  resolve through Unbound on `10.66.66.1` until `ops.sh pihole install` (#655).
+  resolve through Unbound on `10.66.66.1` until `ops.sh pihole install`.
+  dnsdist is upgraded weekly by a timer, since dnf-automatic's security-only
+  updates never reach it (#655).
 
 ### Security
 

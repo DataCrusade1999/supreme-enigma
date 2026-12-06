@@ -1,0 +1,13 @@
+# Upgrades dnsdist from EPEL and restarts it when the version changed.
+# dnf-automatic installs security updates only, and Oracle's EPEL publishes
+# no security advisories, so it never updates dnsdist.
+# Installed as /etc/systemd/system/dnsdist-upgrade.service by setup.sh.
+[Unit]
+Description=Upgrade dnsdist
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# $$ is systemd's escape for a literal $.
+ExecStart=/bin/sh -c 'before=$$(rpm -q dnsdist); dnf upgrade -y dnsdist || exit 1; [ "$$(rpm -q dnsdist)" = "$$before" ] || systemctl restart dnsdist.service'

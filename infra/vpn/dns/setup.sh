@@ -54,6 +54,8 @@ fi
 
 # 2. Packages. The dnsdist group comes from the dnsdist package.
 dnf install -y oracle-epel-release-el9 || degraded "EPEL install failed"
+# The repo ships disabled. It stays enabled so dnsdist-upgrade.timer can update dnsdist.
+dnf config-manager --set-enabled ol9_developer_EPEL || degraded "enabling EPEL failed"
 dnf install -y dnsdist unbound bind-utils || degraded "package install failed"
 
 # 3. Files.
@@ -69,6 +71,8 @@ install -D -m 0644 "$src/lego-renew.service" "$units/lego-renew.service"
 install -D -m 0644 "$src/lego-renew.timer" "$units/lego-renew.timer"
 install -D -m 0644 "$src/dns-stats.service" "$units/dns-stats.service"
 install -D -m 0644 "$src/dns-stats.timer" "$units/dns-stats.timer"
+install -D -m 0644 "$src/dnsdist-upgrade.service" "$units/dnsdist-upgrade.service"
+install -D -m 0644 "$src/dnsdist-upgrade.timer" "$units/dnsdist-upgrade.timer"
 systemctl daemon-reload
 
 # 4. lego, verified before it is installed.
@@ -119,13 +123,13 @@ if [ "$fallback_active" = 1 ]; then systemctl restart dns-fallback.service || tr
 # 10.
 restorecon -R "$ctl" "$lego" "$R/etc/dnsdist" "$R/etc/unbound/conf.d" "$R/etc/lego" "$lego_dir" \
   "$units/dnsdist.service.d" "$units/unbound.service.d" "$units/lego-renew.service" "$units/lego-renew.timer" \
-  "$units/dns-stats.service" "$units/dns-stats.timer"
+  "$units/dns-stats.service" "$units/dns-stats.timer" "$units/dnsdist-upgrade.service" "$units/dnsdist-upgrade.timer"
 
 # 11. Restart rather than start, so a changed config is picked up.
-systemctl enable unbound.service dnsdist.service lego-renew.timer dns-stats.timer
+systemctl enable unbound.service dnsdist.service lego-renew.timer dns-stats.timer dnsdist-upgrade.timer
 systemctl restart unbound.service || degraded "unbound failed to start"
 systemctl restart dnsdist.service || degraded "dnsdist failed to start"
-systemctl start lego-renew.timer dns-stats.timer
+systemctl start lego-renew.timer dns-stats.timer dnsdist-upgrade.timer
 
 # 12. dnsdist's health checks need a moment after the restart.
 for _ in 1 2 3 4 5; do
