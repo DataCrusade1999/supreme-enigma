@@ -193,6 +193,11 @@ resolves through Unbound and, only while Unbound does not answer, Quad9 over
 TLS, so DNS keeps working without blocking. DNS and the admin page are reachable
 only from VPN clients on `wg0`.
 
+Pi-hole blocks with two lists: its default StevenBlack hosts list and HaGeZi
+Multi Pro (`adblock/pro.txt`), which `setup.sh` adds. Pi-hole keeps lists in
+`gravity.db`, not in its config, and updates them weekly. If a site or app
+breaks, allowlist the domain in the admin page.
+
 Run these from the repo root in Git Bash:
 
 ```bash
@@ -223,8 +228,8 @@ as bootstrap step 10. On a rebuilt VM dnsdist is not there yet, so the setup
 only starts an interim Unbound on `10.66.66.1:53` for VPN clients and stops;
 cloud-init does not fail. Run `ops.sh deploy-agent`, `ops.sh dns install` and
 then `ops.sh pihole install` (see [Rebuilt or fresh VM](#rebuilt-or-fresh-vm)).
-cloud-init's `user_data` is 31,524 of its 32,000-byte limit (base64, measured
-2026-12-06), so 476 bytes are left for any future additions to cloud-init or
+cloud-init's `user_data` is 31,912 of its 32,000-byte limit (base64, measured
+2026-12-06), so 88 bytes are left for any future additions to cloud-init or
 its embedded files. CI never plans `infra/vpn`, so check the size before adding
 to either.
 `vpn_agent/dns_stats.py` is left out of cloud-init to stay under the limit;

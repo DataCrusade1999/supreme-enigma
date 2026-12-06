@@ -109,4 +109,10 @@ if [ "$state" = masked ]; then
   echo "Pi-hole is off (masked); left off"
   exit 0
 fi
-exec "$ctl" on
+"$ctl" on || exit $?
+
+# 11. HaGeZi Multi Pro.
+u=https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/pro.txt
+n="$(podman exec pihole pihole-FTL sqlite3 /etc/pihole/gravity.db "INSERT OR IGNORE INTO adlist (address) VALUES ('$u'); SELECT changes();")" &&
+  { [ "$n" = 0 ] || podman exec pihole pihole -g >/dev/null; } ||
+  { echo "WARNING: blocklist or gravity update failed" >&2; exit 1; }

@@ -15,7 +15,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
   `ops.sh dns status|rotate|install` manages it. A rebuilt VM's VPN clients
   resolve through Unbound on `10.66.66.1` until `ops.sh pihole install`.
   dnsdist is upgraded weekly by a timer, since dnf-automatic's security-only
-  updates never reach it (#655).
+  updates never reach it. Pi-hole blocks with HaGeZi Multi Pro as well as its
+  default list (#655).
 
 ### Security
 

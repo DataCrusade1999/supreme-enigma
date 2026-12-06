@@ -159,6 +159,14 @@ case "$1 $2" in
     if [ -e "$STATE/secrets/$1" ] && [ "$replace" = 0 ]; then echo "podman stub: secret name in use" >&2; exit 125; fi
     cp "$2" "$STATE/secrets/$1"; echo "stubsecretid"; exit 0 ;;
   "image inspect") echo "2026-11-20 00:00:00 +0000 UTC"; exit 0 ;;
+  "exec pihole")
+    echo "${*:3}" >>"$STATE/podman-exec"
+    case "$3" in
+      pihole-FTL)  # the adlist insert: print changes(), 1 the first time
+        if [ -e "$STATE/adlist-present" ]; then echo 0; else touch "$STATE/adlist-present"; echo 1; fi ;;
+      pihole) [ -e "$STATE/gravity-fails" ] && exit 1 ;;
+    esac
+    exit 0 ;;
   *) echo "podman stub: unsupported $*" >&2; exit 2 ;;
 esac
 EOF
@@ -455,6 +463,25 @@ test_no_cloudflare_in_changed_files() {
   done
 }
 
+test_setup_adds_hagezi() {
+  new_state
+  run_setup >/dev/null 2>&1 || fail "setup exits 0"
+  grep -q "INSERT OR IGNORE INTO adlist .*https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/pro.txt" \
+    "$STATE/podman-exec" || fail "setup adds HaGeZi Multi Pro ($(cat "$STATE/podman-exec"))"
+  [ "$(grep -cx 'pihole -g' "$STATE/podman-exec")" = 1 ] || fail "gravity runs after the list is added"
+  run_setup >/dev/null 2>&1 || fail "second setup exits 0"
+  [ "$(grep -cx 'pihole -g' "$STATE/podman-exec")" = 1 ] || fail "gravity does not run again when the list exists"
+}
+
+test_setup_gravity_fails() {
+  new_state
+  touch "$STATE/gravity-fails"
+  err="$(run_setup 2>&1 >/dev/null)"; rc=$?
+  [ "$rc" = 1 ] || fail "setup exits 1 when gravity fails (got $rc)"
+  grep -q '^WARNING:.*gravity' <<<"$err" || fail "a failed gravity run prints WARNING ($err)"
+  mode_is pihole || fail "Pi-hole stays on when gravity fails"
+}
+
 test_setup_idempotent() {
   new_state
   run_setup >/dev/null 2>&1 || fail "first setup exits 0"
@@ -469,7 +496,8 @@ for t in test_off_then_check test_reload_drops_rules test_on_failure_reverts \
   test_setup_restores_rules_after_reload test_setup_reload_fails test_setup_password_has_no_newline \
   test_setup_strips_old_newline test_setup_needs_dnsdist test_setup_fresh_vm_interim_unbound \
   test_setup_no_interim_once_installed test_setup_removes_interim test_setup_interim_restart_fails \
-  test_setup_interim_fails test_no_cloudflare_in_changed_files test_setup_idempotent; do
+  test_setup_interim_fails test_no_cloudflare_in_changed_files test_setup_idempotent \
+  test_setup_adds_hagezi test_setup_gravity_fails; do
   "$t"
   echo "ok $t"
 done
