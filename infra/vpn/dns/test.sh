@@ -502,6 +502,13 @@ test_setup_no_token() {
   [ ! -e "$(env_file)" ] || fail "setup with no token writes no env file"
 }
 
+test_unbound_conf_no_trust_anchor() {
+  # The distro's unbound.conf declares the anchor; a second declaration stops Unbound.
+  if grep -Eq '^[[:space:]]*auto-trust-anchor-file:' "$here/unbound.conf"; then
+    fail "unbound.conf does not declare auto-trust-anchor-file"
+  fi
+}
+
 test_setup_enables_epel() {
   new_setup_state
   setup "$TOKEN" >/dev/null 2>&1 || fail "setup exits 0"
@@ -650,7 +657,8 @@ for t in test_hostname_creates_label test_hostname_chown_fails \
   test_setup_no_token test_setup_firewall test_setup_restarts_fallback test_setup_lego \
   test_setup_issuance_fails_forgets_new_token test_setup_issuance_fails_keeps_old_token \
   test_setup_bad_checksum test_setup_public_ip test_setup_files test_setup_reload_fails \
-  test_setup_unexpected_failure test_setup_check_fails test_setup_enables_epel; do
+  test_setup_unexpected_failure test_setup_check_fails test_setup_enables_epel \
+  test_unbound_conf_no_trust_anchor; do
   "$t"
   echo "ok $t"
 done
