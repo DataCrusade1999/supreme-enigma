@@ -54,11 +54,14 @@ def test_window_sum_drops_entries_older_than_24h():
 
 
 def test_ten_minute_series_from_fixture():
-    s = ten_minute_series(load("pihole_history.json"))
+    rows = load("pihole_history.json")["history"]
+    s = ten_minute_series({"history": rows})
+    assert len(rows) > 144  # the capture has more than a day of buckets
     assert s["step"] == 600
     assert len(s["queries"]) == len(s["blocked"]) == 144
-    assert s["start"] == 1733000400 + 600
-    assert s["queries"][0] == 21
+    # Pi-hole stamps each bucket at its midpoint (600n + 300); the series starts on the boundary.
+    assert s["start"] == rows[-144]["timestamp"] // 600 * 600
+    assert s["queries"] == [r["total"] for r in rows[-144:]]
 
 
 def test_ten_minute_series_fills_gaps_with_zero():
@@ -87,11 +90,20 @@ def test_roll_hourly_keeps_168_complete_hours():
 
 
 def test_top_blocked_at_most_ten():
-    p = pihole_numbers(load("pihole_summary.json"), load("pihole_top_blocked.json"))
+    top = load("pihole_top_blocked.json")
+    top["domains"] = [{"domain": f"ads{i}.example.net", "count": 100 - i} for i in range(12)]
+    p = pihole_numbers(load("pihole_summary.json"), top)
     assert len(p["topBlocked"]) == 10
     assert p["topBlocked"][0] == {"domain": "ads0.example.net", "count": 100}
-    assert p["queries24h"] == 4210 and p["blocked24h"] == 812 and p["cached24h"] == 1298
-    assert p["blocklistDomains"] == 912345 and p["gravityUpdatedAt"] == 1733000000
+
+
+def test_pihole_numbers_from_fixture():
+    summary, top = load("pihole_summary.json"), load("pihole_top_blocked.json")
+    p = pihole_numbers(summary, top)
+    q, g = summary["queries"], summary["gravity"]
+    assert p["queries24h"] == q["total"] and p["blocked24h"] == q["blocked"] and p["cached24h"] == q["cached"]
+    assert p["blocklistDomains"] == g["domains_being_blocked"] and p["gravityUpdatedAt"] == g["last_update"]
+    assert p["topBlocked"] == top["domains"][:10]
 
 
 def parts(**over):
@@ -203,12 +215,15 @@ def test_main_with_both_sources_up_writes_the_item_and_state(monkeypatch, tmp_pa
     pihole = (load("pihole_summary.json"), load("pihole_top_blocked.json"), load("pihole_history.json"))
     dnsdist = (load("dnsdist_stats.json"), load("dnsdist_servers.json")["servers"])
     item, state = _run_main(monkeypatch, tmp_path, pihole, dnsdist)
-    assert item["pihole"]["queries24h"] == 4210 and len(item["pihole"]["topBlocked"]) == 10
+    stats = dnsdist[0]
+    assert item["pihole"]["queries24h"] == pihole[0]["queries"]["total"]
+    assert len(item["pihole"]["topBlocked"]) == len(pihole[1]["domains"][:10])
     assert item["dot"]["queries24h"] == 0  # first run has no previous counters: delta 0
-    assert item["dot"]["distinctSources24h"] == 3 and item["dot"]["latencyAvgUs"] == 1480
+    assert item["dot"]["distinctSources24h"] == stats["distinct-sources-24h"]
+    assert item["dot"]["latencyAvgUs"] == round(stats["latency-avg1000"])
     assert item["upstream"] == "unbound"
     assert item["history"]["tenMin"]["step"] == 600 and item["history"]["hourly"]["step"] == 3600
-    assert state["counters"] == {"dot-queries": 640, "sni-refused": 7, "rate-limited": 2}
+    assert state["counters"] == {k: stats[k] for k in ("dot-queries", "sni-refused", "rate-limited")}
     assert len(state["window"]) == 1
     for leaf in walk(item):
         assert not isinstance(leaf, float)
@@ -223,7 +238,7 @@ def test_empty_pihole_history_gives_an_empty_series():
 def test_main_keeps_pihole_numbers_when_history_is_empty(monkeypatch, tmp_path):
     pihole = (load("pihole_summary.json"), load("pihole_top_blocked.json"), {"history": []})
     item, _ = _run_main(monkeypatch, tmp_path, pihole, None)
-    assert item["pihole"]["queries24h"] == 4210
+    assert item["pihole"]["queries24h"] == pihole[0]["queries"]["total"]
     assert item["history"]["tenMin"]["queries"] == []
 
 

@@ -1,1026 +1,1020 @@
 {
   "history": [
     {
-      "timestamp": 1733000400,
-      "total": 20,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796499300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733001000,
-      "total": 21,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796499900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733001600,
-      "total": 22,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796500500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733002200,
-      "total": 23,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796501100,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733002800,
-      "total": 24,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796501700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733003400,
-      "total": 25,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796502300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733004000,
-      "total": 26,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796502900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733004600,
-      "total": 27,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796503500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733005200,
-      "total": 28,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796504100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733005800,
-      "total": 29,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796504700,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733006400,
-      "total": 30,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796505300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733007000,
-      "total": 31,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796505900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733007600,
-      "total": 32,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796506500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733008200,
-      "total": 33,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796507100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733008800,
-      "total": 34,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796507700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733009400,
-      "total": 35,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796508300,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733010000,
-      "total": 36,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796508900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733010600,
-      "total": 37,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796509500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733011200,
-      "total": 38,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796510100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733011800,
-      "total": 39,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796510700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733012400,
-      "total": 40,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796511300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733013000,
-      "total": 41,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796511900,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733013600,
-      "total": 42,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796512500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733014200,
-      "total": 43,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796513100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733014800,
-      "total": 44,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796513700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733015400,
-      "total": 45,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796514300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733016000,
-      "total": 46,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796514900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733016600,
-      "total": 47,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796515500,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733017200,
-      "total": 48,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796516100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733017800,
-      "total": 49,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796516700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733018400,
-      "total": 50,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796517300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733019000,
-      "total": 51,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796517900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733019600,
-      "total": 52,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796518500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733020200,
-      "total": 53,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796519100,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733020800,
-      "total": 54,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796519700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733021400,
-      "total": 55,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796520300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733022000,
-      "total": 56,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796520900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733022600,
-      "total": 57,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796521500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733023200,
-      "total": 58,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796522100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733023800,
-      "total": 59,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796522700,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733024400,
-      "total": 60,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796523300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733025000,
-      "total": 61,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796523900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733025600,
-      "total": 62,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796524500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733026200,
-      "total": 63,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796525100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733026800,
-      "total": 64,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796525700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733027400,
-      "total": 65,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796526300,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733028000,
-      "total": 66,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796526900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733028600,
-      "total": 67,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796527500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733029200,
-      "total": 68,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796528100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733029800,
-      "total": 69,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796528700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733030400,
-      "total": 70,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796529300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733031000,
-      "total": 71,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796529900,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733031600,
-      "total": 72,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796530500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733032200,
-      "total": 73,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796531100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733032800,
-      "total": 74,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796531700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733033400,
-      "total": 75,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796532300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733034000,
-      "total": 76,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796532900,
+      "total": 2,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 2
     },
     {
-      "timestamp": 1733034600,
-      "total": 77,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796533500,
+      "total": 3,
+      "cached": 2,
+      "blocked": 0,
+      "forwarded": 1
     },
     {
-      "timestamp": 1733035200,
-      "total": 78,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796534100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733035800,
-      "total": 79,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796534700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733036400,
-      "total": 80,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796535300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733037000,
-      "total": 81,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796535900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733037600,
-      "total": 82,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796536500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733038200,
-      "total": 83,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796537100,
+      "total": 3,
+      "cached": 3,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733038800,
-      "total": 84,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796537700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733039400,
-      "total": 85,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796538300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733040000,
-      "total": 86,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796538900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733040600,
-      "total": 87,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796539500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733041200,
-      "total": 88,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796540100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733041800,
-      "total": 89,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796540700,
+      "total": 2,
+      "cached": 2,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733042400,
-      "total": 90,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796541300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733043000,
-      "total": 91,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796541900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733043600,
-      "total": 92,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796542500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733044200,
-      "total": 93,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796543100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733044800,
-      "total": 94,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796543700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733045400,
-      "total": 95,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796544300,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733046000,
-      "total": 96,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796544900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733046600,
-      "total": 97,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796545500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733047200,
-      "total": 98,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796546100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733047800,
-      "total": 99,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796546700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733048400,
-      "total": 100,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796547300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733049000,
-      "total": 101,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796547900,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733049600,
-      "total": 102,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796548500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733050200,
-      "total": 103,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796549100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733050800,
-      "total": 104,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796549700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733051400,
-      "total": 105,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796550300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733052000,
-      "total": 106,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796550900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733052600,
-      "total": 107,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796551500,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733053200,
-      "total": 108,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796552100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733053800,
-      "total": 109,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796552700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733054400,
-      "total": 110,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796553300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733055000,
-      "total": 111,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796553900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733055600,
-      "total": 112,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796554500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733056200,
-      "total": 113,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796555100,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733056800,
-      "total": 114,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796555700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733057400,
-      "total": 115,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796556300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733058000,
-      "total": 116,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796556900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733058600,
-      "total": 117,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796557500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733059200,
-      "total": 118,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796558100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733059800,
-      "total": 119,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796558700,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733060400,
-      "total": 120,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796559300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733061000,
-      "total": 121,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796559900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733061600,
-      "total": 122,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796560500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733062200,
-      "total": 123,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796561100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733062800,
-      "total": 124,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796561700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733063400,
-      "total": 125,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796562300,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733064000,
-      "total": 126,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796562900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733064600,
-      "total": 127,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796563500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733065200,
-      "total": 128,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796564100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733065800,
-      "total": 129,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796564700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733066400,
-      "total": 130,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796565300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733067000,
-      "total": 131,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796565900,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733067600,
-      "total": 132,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796566500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733068200,
-      "total": 133,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796567100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733068800,
-      "total": 134,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796567700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733069400,
-      "total": 135,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796568300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733070000,
-      "total": 136,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796568900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733070600,
-      "total": 137,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796569500,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733071200,
-      "total": 138,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796570100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733071800,
-      "total": 139,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796570700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733072400,
-      "total": 140,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796571300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733073000,
-      "total": 141,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796571900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733073600,
-      "total": 142,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796572500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733074200,
-      "total": 143,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796573100,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733074800,
-      "total": 144,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796573700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733075400,
-      "total": 145,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796574300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733076000,
-      "total": 146,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796574900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733076600,
-      "total": 147,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796575500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733077200,
-      "total": 148,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796576100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733077800,
-      "total": 149,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796576700,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733078400,
-      "total": 150,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796577300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733079000,
-      "total": 151,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796577900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733079600,
-      "total": 152,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796578500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733080200,
-      "total": 153,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796579100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733080800,
-      "total": 154,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796579700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733081400,
-      "total": 155,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796580300,
+      "total": 1,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733082000,
-      "total": 156,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796580900,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733082600,
-      "total": 157,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796581500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733083200,
-      "total": 158,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796582100,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733083800,
-      "total": 159,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796582700,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733084400,
-      "total": 160,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796583300,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733085000,
-      "total": 161,
-      "cached": 5,
-      "blocked": 3,
-      "forwarded": 13
+      "timestamp": 1796583900,
+      "total": 2,
+      "cached": 1,
+      "blocked": 0,
+      "forwarded": 1
     },
     {
-      "timestamp": 1733085600,
-      "total": 162,
-      "cached": 5,
-      "blocked": 4,
-      "forwarded": 13
+      "timestamp": 1796584500,
+      "total": 0,
+      "cached": 0,
+      "blocked": 0,
+      "forwarded": 0
     },
     {
-      "timestamp": 1733086200,
-      "total": 163,
-      "cached": 5,
-      "blocked": 5,
-      "forwarded": 13
+      "timestamp": 1796585100,
+      "total": 9,
+      "cached": 6,
+      "blocked": 1,
+      "forwarded": 2
     },
     {
-      "timestamp": 1733086800,
-      "total": 164,
-      "cached": 5,
-      "blocked": 2,
-      "forwarded": 13
+      "timestamp": 1796585700,
+      "total": 2,
+      "cached": 1,
+      "blocked": 1,
+      "forwarded": 0
     }
   ],
-  "clients": {
-    "192.168.1.23": {
-      "name": "phone",
-      "total": 10
-    }
-  },
-  "took": 0.01
+  "took": 0.00011205673217773438
 }
