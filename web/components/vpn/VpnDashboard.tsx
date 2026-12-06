@@ -3,25 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { generateKeypair } from "../../lib/vpn/keys";
 import { clientConfig, confFilename } from "../../lib/vpn/client-config";
 import { serverStatus, type Desired, type Peer, type ServerReport, type Settings } from "../../lib/vpn/model";
+import { ago, bytes } from "../../lib/format";
 import { NewPeerConfig } from "./NewPeerConfig";
 
 const POLL_MS = 15_000;
-
-function ago(then: number, now: number): string {
-  if (!then) return "never";
-  const s = Math.max(0, now - then);
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  return `${Math.floor(s / 86400)} d ago`;
-}
-
-function bytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 ** 2) return `${(n / 1024).toFixed(1)} KB`;
-  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`;
-  return `${(n / 1024 ** 3).toFixed(1)} GB`;
-}
 
 // What the dialog needs, held only while it is open.
 type Shown = { config: string; filename: string };

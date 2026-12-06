@@ -7,6 +7,7 @@ export type ToolId =
   | "newsletter-admin"
   | "keystatic"
   | "vpn"
+  | "dns"
   | "access-admin";
 
 // The actions Verified Permissions decides on. The Cedar schema in
@@ -129,6 +130,14 @@ export const TOOLS: Tool[] = [
     pageAction: "vpn:manage",
   },
   {
+    id: "dns",
+    href: "/tools/dns",
+    name: "DNS",
+    kind: "Network",
+    blurb: "Pi-hole over Private DNS: what it blocked, whether it's up, and the VM behind it.",
+    pageAction: "vpn:manage",
+  },
+  {
     id: "access-admin",
     href: "/tools/access-admin",
     name: "Access",
@@ -183,6 +192,8 @@ const ROUTE_ACTIONS: Rule[] = [
   { methods: "*", path: /^\/(api\/)?keystatic(\/.*)?$/, tool: "keystatic", action: "keystatic:use" },
   { methods: PAGE, path: /^\/tools\/vpn$/, tool: "vpn", action: "vpn:manage" },
   { methods: "*", path: /^\/api\/vpn(\/.*)?$/, tool: "vpn", action: "vpn:manage" },
+  { methods: PAGE, path: /^\/tools\/dns$/, tool: "dns", action: "vpn:manage" },
+  { methods: "*", path: /^\/api\/dns(\/.*)?$/, tool: "dns", action: "vpn:manage" },
   { methods: PAGE, path: /^\/tools\/access-admin$/, tool: "access-admin", action: "access:manage" },
   { methods: "*", path: /^\/api\/access(\/.*)?$/, tool: "access-admin", action: "access:manage" },
 ];
@@ -208,6 +219,7 @@ const GATED_PREFIXES = [
   "/api/news-desk",
   "/api/access",
   "/api/vpn",
+  "/api/dns",
   "/keystatic",
   "/api/keystatic",
 ];

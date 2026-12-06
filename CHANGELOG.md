@@ -9,6 +9,10 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Added
 
+- An owner-only `/tools/dns` dashboard: whether Pi-hole, encrypted DNS and
+  Unbound are up, certificate expiry, the phone hostname, queries and blocks
+  over 24 hours and 7 days, top blocked domains, VPN devices and the VM's
+  load, disk and outbound traffic (#655).
 - Private DNS on the VPN VM: DNS over TLS on port 853 for an Android phone,
   served only under a secret hostname, filtered by Pi-hole and resolved by
   Unbound, with Quad9 over TLS as the backup while Unbound is down.

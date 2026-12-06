@@ -1,0 +1,164 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { DnsDashboard } from "./DnsDashboard";
+import type { DnsReport } from "../../lib/dns/model";
+import { getDnsStore } from "../../lib/dns/store";
+import type { ServerReport } from "../../lib/vpn/model";
+
+const now = () => Math.floor(Date.now() / 1000);
+const HOST = "exampleexample0000.dns.ashutosh-pandey.com";
+
+// The memory store's fresh sample, the same one e2e sees.
+async function sample(over: Partial<DnsReport> = {}): Promise<DnsReport> {
+  const base = await getDnsStore({ AUTHZ_MODE: "local" } as unknown as NodeJS.ProcessEnv)!.read();
+  return { ...base!, ...over };
+}
+function server(over: Partial<ServerReport> = {}): ServerReport {
+  return {
+    pk: "server", publicKey: btoa("s".repeat(32)), endpoint: "1.2.3.4:51820", appliedVersion: 1,
+    lastSeen: now(), certNotAfter: now() + 90 * 86400, error: null,
+    peers: { [btoa("p".repeat(32))]: { latestHandshake: now() - 120, rxBytes: 2048, txBytes: 4096 } },
+    ...over,
+  };
+}
+const json = (body: unknown, status = 200) =>
+  Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
+
+let fetchMock: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+  fetchMock = vi.fn();
+  vi.stubGlobal("fetch", fetchMock);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("DnsDashboard", () => {
+  it("shows the fresh sample: hostname, blocked share, Pi-hole on, top blocked domain", async () => {
+    const dns = await sample();
+    fetchMock.mockImplementation(() => json({ dns, server: server() }));
+    render(<DnsDashboard />);
+    expect(await screen.findByText(HOST)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith("/api/dns");
+    // 1134 of 4200.
+    expect(screen.getByText("27%")).toBeInTheDocument();
+    expect(screen.getByText(/Pi-hole on/)).toBeInTheDocument();
+    expect(screen.getByText("ads.example.com")).toBeInTheDocument();
+    expect(screen.getByText("8.2 ms")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Queries and blocked/ })).toBeInTheDocument();
+    expect(screen.queryByText(/old/)).not.toBeInTheDocument();
+  });
+
+  it("lists VPN devices by name and address, as /tools/vpn does", async () => {
+    const dns = await sample();
+    const peers = [
+      { name: "Pixel", address: "10.66.66.2", publicKey: btoa("p".repeat(32)) },
+      { name: "Laptop", address: "10.66.66.3", publicKey: btoa("l".repeat(32)) },
+    ];
+    fetchMock.mockImplementation(() => json({ dns, server: server(), peers }));
+    render(<DnsDashboard />);
+    const pixel = (await screen.findByText("Pixel")).closest("li")!;
+    expect(pixel).toHaveTextContent("10.66.66.2");
+    expect(pixel).toHaveTextContent("2 min ago");
+    expect(pixel).toHaveTextContent("received 2.0 KB");
+    expect(pixel).toHaveTextContent("sent 4.0 KB");
+    const laptop = screen.getByText("Laptop").closest("li")!;
+    expect(laptop).toHaveTextContent("10.66.66.3");
+    expect(laptop).toHaveTextContent("never");
+  });
+
+  it("says expired for past TLS and VM certificates, never negative days", async () => {
+    const dns = await sample({ tlsNotAfter: now() - 3 * 86400 });
+    fetchMock.mockImplementation(() => json({ dns, server: server({ certNotAfter: now() - 86400 }), peers: [] }));
+    render(<DnsDashboard />);
+    expect(await screen.findAllByText("expired")).toHaveLength(2);
+    expect(screen.queryByText(/-\d+ days/)).not.toBeInTheDocument();
+  });
+
+  it("shows outbound traffic in decimal units against the 10 TB allowance", async () => {
+    const base = await sample();
+    fetchMock.mockImplementation(() => json({ dns: { ...base, vm: { ...base.vm, txBytesMonth: 8_381_900_000_000 } }, server: server(), peers: [] }));
+    render(<DnsDashboard />);
+    expect(await screen.findByText("8.38 TB of 10 TB (84%)")).toBeInTheDocument();
+    cleanup();
+    fetchMock.mockImplementation(() => json({ dns: base, server: server(), peers: [] }));
+    render(<DnsDashboard />);
+    expect(await screen.findByText("2.5 GB of 10 TB (0.0%)")).toBeInTheDocument();
+  });
+
+  it("calls out the Quad9 backup", async () => {
+    const dns = await sample({ upstream: "quad9" });
+    fetchMock.mockImplementation(() => json({ dns, server: server() }));
+    render(<DnsDashboard />);
+    expect(await screen.findByText("Backup: Quad9")).toBeInTheDocument();
+  });
+
+  it("labels a stale report and marks its numbers as old", async () => {
+    const dns = await sample({ collectedAt: now() - 1200 });
+    fetchMock.mockImplementation(() => json({ dns, server: server() }));
+    render(<DnsDashboard />);
+    expect(await screen.findByText("Last report 20 min ago")).toBeInTheDocument();
+    expect(screen.getByText(/The VM has stopped reporting, so the numbers below are old\./)).toBeInTheDocument();
+  });
+
+  it("shows the empty state, not zeros, when the VM has never reported", async () => {
+    fetchMock.mockImplementation(() => json({ dns: null, server: null }));
+    render(<DnsDashboard />);
+    expect(await screen.findByText("The VM hasn't reported DNS numbers yet.")).toBeInTheDocument();
+    expect(screen.queryByText(/^0/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Last 24 hours" })).not.toBeInTheDocument();
+  });
+
+  it("says the Pi-hole numbers include the health probe", async () => {
+    const dns = await sample();
+    fetchMock.mockImplementation(() => json({ dns, server: server() }));
+    render(<DnsDashboard />);
+    const note = "Includes the health probe: about 576 queries a day, half of them ad.doubleclick.net.";
+    const day = await screen.findByRole("region", { name: "Last 24 hours" });
+    expect(day).toHaveTextContent(note);
+    expect(screen.getByRole("region", { name: "Top blocked" })).toHaveTextContent(note);
+  });
+
+  it("says Pi-hole is off instead of showing zeros", async () => {
+    const dns = await sample({ mode: "fallback", pihole: null });
+    fetchMock.mockImplementation(() => json({ dns, server: server() }));
+    render(<DnsDashboard />);
+    expect((await screen.findAllByText(/Pi-hole is off/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText("0%")).not.toBeInTheDocument();
+    expect(screen.queryByText("ads.example.com")).not.toBeInTheDocument();
+  });
+
+  it("copies the hostname", async () => {
+    const user = userEvent.setup();
+    // user-event installs its own clipboard in setup(), so spy after it.
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    const dns = await sample();
+    fetchMock.mockImplementation(() => json({ dns, server: server() }));
+    render(<DnsDashboard />);
+    await user.click(await screen.findByRole("button", { name: "Copy hostname" }));
+    expect(writeText).toHaveBeenCalledWith(HOST);
+    expect(await screen.findByText("Copied")).toBeInTheDocument();
+  });
+
+  it("shows no chart axis for an empty history, and switches to 7 days", async () => {
+    const empty = { start: 0, step: 600, queries: [], blocked: [] };
+    const dns = await sample({ history: { tenMin: empty, hourly: (await sample()).history.hourly } });
+    fetchMock.mockImplementation(() => json({ dns, server: server() }));
+    const user = userEvent.setup();
+    render(<DnsDashboard />);
+    expect(await screen.findByText("No query history yet.")).toBeInTheDocument();
+    expect(screen.queryByText(/1970/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "7 days" }));
+    expect(screen.getByRole("img", { name: /Queries and blocked, last 7 days/ })).toBeInTheDocument();
+  });
+
+  it("shows an error when DNS isn't configured", async () => {
+    fetchMock.mockImplementation(() => json({ error: "not_configured" }, 503));
+    render(<DnsDashboard />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load the DNS state.");
+  });
+});
