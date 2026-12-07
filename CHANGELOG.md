@@ -9,6 +9,10 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Added
 
+- An owner-only `/tools/dns` dashboard: whether Pi-hole, encrypted DNS and
+  Unbound are up, certificate expiry, the phone hostname, queries and blocks
+  over 24 hours and 7 days, top blocked domains, VPN devices and the VM's
+  load, disk and outbound traffic (#655).
 - Private DNS on the VPN VM: DNS over TLS on port 853 for an Android phone,
   served only under a secret hostname, filtered by Pi-hole and resolved by
   Unbound, with Quad9 over TLS as the backup while Unbound is down.
@@ -32,6 +36,11 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 - web: the AWS SDK clients 3.1179, vite 8.4.0, postcss 8.5.34 and
   `@vercel/speed-insights` 2.1.1. lambda: boto3 1.44.13 (#653).
+
+### Fixed
+
+- `/tools/vpn` kept showing the server's last-seen time from its last
+  successful poll while polls failed; it now keeps ageing (#655).
 
 ## [1.17.0] - 2026-11-29
 

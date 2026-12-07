@@ -97,6 +97,12 @@ export const COMMANDS: Command[] = [
     run: (ctx) => ctx.push("/tools/vpn"),
   },
   {
+    id: "open-dns",
+    label: "open dns",
+    hint: "See DNS health",
+    run: (ctx) => ctx.push("/tools/dns"),
+  },
+  {
     id: "open-access-admin",
     label: "open access-admin",
     hint: "Approve people and grant metered actions",

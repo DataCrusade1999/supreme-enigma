@@ -423,10 +423,14 @@ fetch mail in that state.
 
 ### Alerts
 
+The owner-only dashboard at https://ashutosh-pandey.com/tools/dns shows the
+same state, the hostname and the query numbers.
+
 The probe marks its queries with EDNS0 option 65053, and dnsdist leaves them out
 of its DoT query count and distinct sources. They still pass through Pi-hole,
 whose totals cannot leave them out: about 576 queries a day, half of them
-`ad.doubleclick.net`.
+`ad.doubleclick.net`, are in the dashboard's Last 24 hours and Top blocked
+numbers.
 
 One CloudWatch alarm, `bgm-looper-dns-unhealthy`, comes from the probe. It
 emails the owner through the budget-alerts topic when DoT stops answering, when
