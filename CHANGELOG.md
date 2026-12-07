@@ -7,6 +7,11 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Fixed
+
+- The `ops.sh` menu numbers run 1 to 20 in the order shown; the Private DNS
+  entries were numbered 18 to 20 but listed after Pi-hole (10).
+
 ## [1.18.0] - 2026-12-07
 
 ### Added
