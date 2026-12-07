@@ -27,3 +27,9 @@ variable "oci_profile" {
   type    = string
   default = "personal-oci"
 }
+
+variable "vercel_api_token" {
+  description = "Vercel API token, for the Private DNS records on ashutosh-pandey.com"
+  type        = string
+  sensitive   = true
+}

@@ -44,6 +44,7 @@ describe("isGatedPath", () => {
     ["/tools/access-admin", true],
     ["/tools/vpn", true],
     ["/api/vpn/peers", true],
+    ["/api/dns", true],
     // Gated by the /tools prefix rather than an entry of its own — this case
     // is here to pin that, so moving the admin out of /tools fails loudly.
     ["/tools/newsletter-admin", true],
@@ -115,6 +116,7 @@ describe("TOOLS", () => {
       "/tools/news-desk",
       "/keystatic",
       "/tools/vpn",
+      "/tools/dns",
       "/tools/access-admin",
     ]);
   });
@@ -165,6 +167,8 @@ describe("actionFor", () => {
     ["POST", "/api/keystatic/github/oauth/callback", "keystatic", "keystatic:use", false],
     ["GET", "/tools/vpn", "vpn", "vpn:manage", false],
     ["DELETE", "/api/vpn/peers/abc", "vpn", "vpn:manage", false],
+    ["GET", "/tools/dns", "dns", "vpn:manage", false],
+    ["GET", "/api/dns", "dns", "vpn:manage", false],
     ["GET", "/tools/access-admin", "access-admin", "access:manage", false],
     ["PUT", "/api/access/grants", "access-admin", "access:manage", false],
     ["DELETE", "/api/access/grants/u1/newsdesk%3Aask", "access-admin", "access:manage", false],

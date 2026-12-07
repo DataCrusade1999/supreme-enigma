@@ -38,6 +38,18 @@ resource "oci_core_security_list" "vpn" {
     }
   }
 
+  # DNS over TLS for Private DNS. dnsdist answers only a query whose SNI is the
+  # secret hostname under dns.ashutosh-pandey.com and drops everything else.
+  ingress_security_rules {
+    protocol = "6"
+    source   = "0.0.0.0/0"
+
+    tcp_options {
+      min = 853
+      max = 853
+    }
+  }
+
   # SSH from inside the subnet only, which is where the Bastion's sessions come from
   ingress_security_rules {
     protocol = "6"

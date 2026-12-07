@@ -13,5 +13,9 @@ terraform {
       source  = "oracle/oci"
       version = "~> 9.15"
     }
+    vercel = {
+      source  = "vercel/vercel"
+      version = "~> 5.15"
+    }
   }
 }

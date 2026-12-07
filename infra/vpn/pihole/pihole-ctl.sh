@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pihole-ctl: switch VPN DNS between Pi-hole and a plain forward to $UPSTREAM.
+# pihole-ctl: switch VPN DNS between Pi-hole and a local redirect to dnsdist ($UPSTREAM).
 # Installed as /usr/local/sbin/pihole-ctl and run as root on the VPN VM.
 #
 #   on             unmask and start Pi-hole; on failure, start the fallback and exit 1
@@ -11,12 +11,12 @@
 set -euo pipefail
 
 TUNNEL=10.66.66.1
-UPSTREAM=1.1.1.1
+UPSTREAM=127.0.0.1#5300
 TEST_DOMAIN=example.com
 AD_DOMAIN=ad.doubleclick.net
 ZONE=wg
-RULE_UDP='rule family="ipv4" destination address="10.66.66.1" forward-port port="53" protocol="udp" to-port="53" to-addr="1.1.1.1"'
-RULE_TCP='rule family="ipv4" destination address="10.66.66.1" forward-port port="53" protocol="tcp" to-port="53" to-addr="1.1.1.1"'
+RULE_UDP='rule family="ipv4" destination address="10.66.66.1" forward-port port="53" protocol="udp" to-port="5300"'
+RULE_TCP='rule family="ipv4" destination address="10.66.66.1" forward-port port="53" protocol="tcp" to-port="5300"'
 
 fw() { firewall-cmd --zone="$ZONE" "$@"; }
 rule_present() { fw --query-rich-rule="$1" >/dev/null 2>&1; }
@@ -108,11 +108,11 @@ cmd_check() {
     else
       line FAIL "forward rules missing (firewalld reloaded?): run ops.sh pihole off"
     fi
-    answer="$(ask "$UPSTREAM" "$TEST_DOMAIN")"
+    answer="$(dig +short +time=2 +tries=1 @127.0.0.1 -p 5300 "$TEST_DOMAIN" | grep -E '^[0-9]+(\.[0-9]+){3}$')"
     if [ -n "$answer" ]; then
-      line OK "$UPSTREAM answers $TEST_DOMAIN"
+      line OK "dnsdist ($UPSTREAM) answers $TEST_DOMAIN"
     else
-      line FAIL "$UPSTREAM does not answer $TEST_DOMAIN"
+      line FAIL "dnsdist ($UPSTREAM) does not answer $TEST_DOMAIN"
     fi
     line WARN "Pi-hole is off; DNS forwarded to $UPSTREAM (ops.sh pihole on)"
   fi

@@ -24,6 +24,7 @@ describe("COMMANDS", () => {
       "open-news-desk",
       "open-content-editor",
       "open-vpn",
+      "open-dns",
       "open-access-admin",
       "theme",
     ]);

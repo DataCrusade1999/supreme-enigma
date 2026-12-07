@@ -11,8 +11,13 @@ locals {
   agent_dir = "${path.module}/agent"
 
   # LF line endings, so an apply from Windows ships the same bytes as one from Linux.
+  # dns_stats.py would push user_data past the 32,000-byte limit; deploy-agent
+  # copies it to a rebuilt VM.
   agent_files = {
-    for f in setunion(fileset(local.agent_dir, "vpn_agent/*.py"), fileset(local.agent_dir, "requirements.txt")) :
+    for f in setsubtract(
+      setunion(fileset(local.agent_dir, "vpn_agent/*.py"), fileset(local.agent_dir, "requirements.txt")),
+      ["vpn_agent/dns_stats.py"]
+    ) :
     f => replace(file("${local.agent_dir}/${f}"), "\r\n", "\n")
   }
 

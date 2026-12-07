@@ -65,7 +65,7 @@ data "aws_iam_policy_document" "vpn_agent" {
     condition {
       test     = "ForAllValues:StringEquals"
       variable = "dynamodb:LeadingKeys"
-      values   = ["server"]
+      values   = ["server", "dns"]
     }
   }
 }
