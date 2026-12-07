@@ -1,0 +1,10 @@
+# Collects the Private DNS numbers for the dashboard (as root, so it can read the
+# Pi-hole password and the dnsdist API key). Installed by setup.sh.
+[Unit]
+Description=Collect Pi-hole, dnsdist and VM numbers
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/vpn-agent
+ExecStart=/opt/vpn-agent/venv/bin/python -m vpn_agent.dns_stats

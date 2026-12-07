@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 vi.mock("qrcode", () => ({ default: { toCanvas: vi.fn().mockResolvedValue(undefined) } }));
@@ -104,6 +104,25 @@ describe("VpnDashboard", () => {
     expect(await screen.findByText("2 min ago")).toBeInTheDocument();
     expect(screen.getByText(/2\.0 KB/)).toBeInTheDocument();
     expect(screen.getByText(/5\.0 MB/)).toBeInTheDocument();
+  });
+
+  it("keeps the server's last-seen time ageing while polls fail", async () => {
+    // Only the interval and the clock are faked, so findBy* keeps its real setTimeout.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    try {
+      fetchMock.mockImplementation(() => json({ desired: desired(), server: server() }));
+      render(<VpnDashboard />);
+      expect(await screen.findByText(/last seen/)).toBeInTheDocument();
+
+      fetchMock.mockImplementation(() => json({ error: "unavailable" }, 503));
+      await act(() => vi.advanceTimersByTimeAsync(20 * 60_000));
+      expect(await screen.findByText("— last seen 20 min ago")).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load the VPN state.");
+    } finally {
+      visible.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("still renders the peers when the server report has no peers field", async () => {

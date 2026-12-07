@@ -10,3 +10,6 @@ ssh_public_key = "ssh-ed25519 AAAA... replace-me"
 # The owner's public IP as a /32 when the Bastion is created. Terraform ignores
 # later changes; scripts/ops.sh updates the allowlist when the IP changes.
 bastion_client_cidr = "203.0.113.10/32"
+
+# Vercel API token (same kind as infra/prod/account's); manages the Private DNS records
+vercel_api_token = "replace-me"

@@ -7,6 +7,41 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Added
+
+- An owner-only `/tools/dns` dashboard: whether Pi-hole, encrypted DNS and
+  Unbound are up, certificate expiry, the phone hostname, queries and blocks
+  over 24 hours and 7 days, top blocked domains, VPN devices and the VM's
+  load, disk and outbound traffic (#655).
+- Private DNS on the VPN VM: DNS over TLS on port 853 for an Android phone,
+  served only under a secret hostname, filtered by Pi-hole and resolved by
+  Unbound, with Quad9 over TLS as the backup while Unbound is down.
+  `ops.sh dns status|rotate|install` manages it. A rebuilt VM's VPN clients
+  resolve through Unbound on `10.66.66.1` until `ops.sh pihole install`.
+  dnsdist is upgraded weekly by a timer, since dnf-automatic's security-only
+  updates never reach it. Pi-hole blocks with HaGeZi Multi Pro as well as its
+  default list (#655).
+- A probe checks Private DNS every 5 minutes, and the `bgm-looper-dns-unhealthy`
+  alarm emails when it is down, its certificate is close to expiry, it is on
+  the Quad9 backup, or the VM stops reporting (#655).
+
+### Security
+
+- `cross-spawn` 7.1.2 (from 7.0.6), which runs in production through
+  `@vercel/oidc-aws-credentials-provider`, clears CVE-2026-137199 (critical);
+  `ws` 8.23.1 (from 8.21.3, via `storybook`, dev only) clears
+  GHSA-37g9-w4hg-h9qr (#653).
+
+### Changed
+
+- web: the AWS SDK clients 3.1179, vite 8.4.0, postcss 8.5.34 and
+  `@vercel/speed-insights` 2.1.1. lambda: boto3 1.44.13 (#653).
+
+### Fixed
+
+- `/tools/vpn` kept showing the server's last-seen time from its last
+  successful poll while polls failed; it now keeps ageing (#655).
+
 ## [1.17.0] - 2026-11-29
 
 ### Added

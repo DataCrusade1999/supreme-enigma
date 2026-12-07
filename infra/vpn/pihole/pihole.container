@@ -20,7 +20,7 @@ HealthStartPeriod=60s
 Volume=/var/lib/pihole/etc:/etc/pihole:Z
 Secret=pihole_webpassword,type=env,target=FTLCONF_webserver_api_password
 Environment=TZ=UTC
-Environment=FTLCONF_dns_upstreams=1.1.1.1;1.0.0.1
+Environment=FTLCONF_dns_upstreams=127.0.0.1#5300
 Environment=FTLCONF_dns_listeningMode=BIND
 Environment=FTLCONF_dns_interface=wg0
 Environment=FTLCONF_webserver_port=10.66.66.1:80,127.0.0.1:80

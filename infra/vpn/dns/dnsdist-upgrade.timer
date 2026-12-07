@@ -1,0 +1,11 @@
+# Installed as /etc/systemd/system/dnsdist-upgrade.timer by setup.sh.
+[Unit]
+Description=Weekly dnsdist upgrade
+
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -43,6 +43,7 @@ const OWNER_ONLY: [string, string][] = [
   ["keystatic:use", "keystatic"],
   ["access:manage", "access-admin"],
   ["vpn:manage", "vpn"],
+  ["vpn:manage", "dns"],
 ];
 const METERED: [string, string][] = [
   ["looper:process", "bgm-looper"],
@@ -104,7 +105,7 @@ describe("friends", () => {
     expect(decide(["friends"], "newsdesk:pin", "hub", undefined, LIVE_ACCESS)).toBe("deny");
   });
 
-  it.each(["resume-admin", "newsletter-admin", "keystatic", "access-admin", "vpn"])("may not view %s", (tool) => {
+  it.each(["resume-admin", "newsletter-admin", "keystatic", "access-admin", "vpn", "dns"])("may not view %s", (tool) => {
     expect(decide(["friends"], "view", tool)).toBe("deny");
     expect(decide(["friends"], "view", tool, undefined, LIVE_ACCESS)).toBe("deny");
   });
