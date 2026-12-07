@@ -1,0 +1,11 @@
+{
+  "domains": [
+    {
+      "domain": "ad.doubleclick.net",
+      "count": 2
+    }
+  ],
+  "total_queries": 43,
+  "blocked_queries": 2,
+  "took": 2.5272369384765625e-05
+}

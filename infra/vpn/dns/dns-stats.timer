@@ -1,0 +1,10 @@
+# Installed as /etc/systemd/system/dns-stats.timer by setup.sh.
+[Unit]
+Description=Collect the Private DNS numbers every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

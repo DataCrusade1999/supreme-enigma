@@ -80,10 +80,14 @@ VPN VM (Oracle Cloud)
   tunnel [--port P]       Bastion port forward localhost:P -> VM:22 (default 2222)
   deploy-agent            Run infra/vpn/scripts/deploy-agent.sh against the VM
   pihole status           Pi-hole mode (pihole or fallback), image date and checks
-  pihole off              Send VPN DNS straight to 1.1.1.1 (no ad blocking); also the
-                          remedy when the forward rules are lost after a firewalld reload
+  pihole off              Turn ad blocking off (VPN DNS through Unbound, Quad9 as backup);
+                          also restores the forward rules after a firewalld reload
   pihole on               Switch VPN DNS back to Pi-hole
   pihole install          Copy infra/vpn/pihole/ to the VM and run its setup
+  dns status              Private DNS (DNS over TLS on 853): hostname, certificate and checks
+  dns rotate              Make a new secret hostname; the old one stops working (confirms first)
+  dns install             Copy infra/vpn/dns/ to the VM and run its setup; asks for the deSEC
+                          token on the first install (never echoed, sent on stdin only)
 
 SES sandbox test recipients (AWS dev and stage accounts only)
   ses add EMAIL           Verify EMAIL (sends a link; re-sends if one ops.sh added is unverified)
@@ -483,6 +487,20 @@ check_public_dns() { # check_public_dns IP
     return 0
   fi
   if [ "$o" = answer ]; then bad "public UDP 53 answers: open resolver"; else ok "public UDP 53 does not answer"; fi
+  # Off the VM, a closed 853 cannot tell "not installed" from "broken": warn. After
+  # an install, the deep check's dns-ctl check fails when nothing listens on 853.
+  if tcp_open "$ip" 853; then
+    ok "public TCP 853 open (Private DNS)"
+    # A TLS name that is not the secret hostname must get no DNS answer: dnsdist drops it.
+    if command -v dig >/dev/null && dig -h 2>&1 | grep -q '+\[no\]tls'; then
+      o=$(dig +tls +tls-hostname=nosuchlabel.dns.ashutosh-pandey.com +short +time=3 +tries=1 -p 853 "@$ip" example.com 2>/dev/null | tr -d '\r' | grep -v '^;;' || true)
+      if [ -n "$o" ]; then bad "TCP 853 answers for a wrong TLS name"; else ok "TCP 853 gives no answer for a wrong TLS name"; fi
+    else
+      info "skipped the wrong-TLS-name probe on 853 (this dig has no +tls); the on-VM checks cover it"
+    fi
+  else
+    warn "public TCP 853 is closed (Private DNS not installed? ops.sh dns install)"
+  fi
 }
 
 # Runs on the VM. Prints "OK|WARN|FAIL message" lines. Never prints keys:
@@ -497,13 +515,13 @@ say() { printf '%s %s\n' "$1" "$2"; }
 {
 s=$(sudo cloud-init status 2>/dev/null | sed -n 's/^status: //p')
 if [ "$s" = done ]; then say OK "cloud-init: done"; else say FAIL "cloud-init: ${s:-unknown}"; fi
-for u in wg-quick@wg0 vpn-agent firewalld; do
+for u in wg-quick@wg0 vpn-agent firewalld dnsdist unbound; do
   st=$(systemctl is-active "$u" 2>/dev/null)
   if [ "$st" = active ]; then say OK "$u: active"; else say FAIL "$u: ${st:-unknown}"; fi
 done
 if sudo ss -Hulna 'sport = :51820' 2>/dev/null | grep -q .; then say OK "UDP 51820 listening"; else say FAIL "nothing listening on UDP 51820"; fi
-extra=$(sudo ss -Htuln 2>/dev/null | awk '{print $1 "/" $5}' | grep -vE '/(127\.0\.0\.1|\[::1\]):' | grep -vE '^(tcp/.*:22|udp/.*:51820)$' | grep -vE '^(udp|tcp)/10\.66\.66\.1:53$|^tcp/10\.66\.66\.1:80$' | sed -E 's#^(tcp|udp)/.*:([0-9]+)$#\2/\1#' | sort -u | paste -sd' ' -)
-if [ -z "$extra" ]; then say OK "listening on non-loopback addresses: only 22/tcp, 51820/udp, and 53, 80 on 10.66.66.1"; else say WARN "unexpected listening ports: $extra"; fi
+extra=$(sudo ss -Htuln 2>/dev/null | awk '{print $1 "/" $5}' | grep -vE '/(127\.0\.0\.1|\[::1\]):' | grep -vE '^(tcp/.*:22|udp/.*:51820)$' | grep -vE '^(udp|tcp)/10\.66\.66\.1:53$|^tcp/10\.66\.66\.1:80$' | grep -vE '^tcp/0\.0\.0\.0:853$|^(udp|tcp)/0\.0\.0\.0:5300$' | sed -E 's#^(tcp|udp)/.*:([0-9]+)$#\2/\1#' | sort -u | paste -sd' ' -)
+if [ -z "$extra" ]; then say OK "listening on non-loopback addresses: only 22/tcp, 51820/udp, 853/tcp, 5300 (dnsdist) and 53, 80 on 10.66.66.1"; else say WARN "unexpected listening ports: $extra"; fi
 if [ "$(sysctl -n net.ipv4.ip_forward 2>/dev/null)" = 1 ]; then say OK "IPv4 forwarding on"; else say FAIL "net.ipv4.ip_forward is off"; fi
 z=$(sudo firewall-cmd --get-zone-of-interface=wg0 2>/dev/null)
 if [ "$z" = wg ]; then say OK "wg0 is in firewall zone wg"; else say FAIL "wg0 firewall zone: ${z:-none}"; fi
@@ -543,6 +561,7 @@ if command -v needs-restarting >/dev/null 2>&1; then
 fi
 say OK "$(uptime -p)"
 if [ -x /usr/local/sbin/pihole-ctl ]; then sudo /usr/local/sbin/pihole-ctl check || true; else say WARN "Pi-hole not installed (ops.sh pihole install)"; fi
+if [ -x /usr/local/sbin/dns-ctl ]; then sudo /usr/local/sbin/dns-ctl check || true; else say WARN "Private DNS not installed (ops.sh dns install)"; fi
 } </dev/null
 REMOTE
 }
@@ -590,9 +609,9 @@ cmd_pihole() {
       ;;
     off | on)
       if [ "$sub" = off ]; then
-        confirm "Turn Pi-hole off and send VPN DNS straight to 1.1.1.1 (no ad blocking)?" || { info "cancelled"; return 0; }
+        confirm "Turn Pi-hole off (no ad blocking; VPN DNS goes through Unbound, Quad9 as backup)?" || { info "cancelled"; return 0; }
       else
-        confirm "Turn Pi-hole on and stop the 1.1.1.1 DNS fallback?" || { info "cancelled"; return 0; }
+        confirm "Turn Pi-hole on and stop the unfiltered DNS fallback?" || { info "cancelled"; return 0; }
       fi
       prepare_ssh
       rc=0
@@ -617,6 +636,67 @@ cmd_pihole() {
       return "$rc"
       ;;
     *) die 2 "pihole takes status, on, off or install" ;;
+  esac
+}
+
+# Private DNS (DNS over TLS on 853) on the VM: status, rotate, install. The deSEC
+# token is read without echo and goes to setup.sh on stdin only, never into argv.
+cmd_dns() {
+  local sub=${1:-} outp stage rc f token=''
+  local files=()
+  case "$sub" in
+    status)
+      prepare_ssh
+      if ! outp=$(ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn 'sudo /usr/local/sbin/dns-ctl status' 2>&1 | tr -d '\r'); then
+        bad "could not read Private DNS status over SSH:"
+        printf '%s\n' "$outp" | sed 's/^/      /'
+        return 1
+      fi
+      FAILS=0 WARNS=0
+      render_checks <<<"$outp"
+      [ "$FAILS" -eq 0 ]
+      ;;
+    rotate)
+      confirm "Make a new Private DNS hostname? Every device using the old one stops resolving until it is updated." || { info "cancelled"; return 0; }
+      prepare_ssh
+      rc=0
+      ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn 'sudo /usr/local/sbin/dns-ctl rotate' || rc=$?
+      return "$rc"
+      ;;
+    install)
+      for f in "$VPN_DIR"/dns/*; do
+        [ "${f##*/}" = test.sh ] || files+=("$f")
+      done
+      [ -f "$VPN_DIR/dns/setup.sh" ] || die 1 "missing $VPN_DIR/dns/setup.sh"
+      load_outputs || die 1 "cannot read the infra/vpn Terraform outputs"
+      prepare_ssh
+      # setup.sh reads the token only when /etc/lego/env is missing.
+      if ! ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn 'sudo test -s /etc/lego/env' >/dev/null 2>&1; then
+        [ "$INTERACTIVE" = 1 ] || die 2 "the first Private DNS install needs the deSEC token: run it on a terminal"
+        read -rs -p "deSEC API token (not shown): " token
+        echo
+        [ -n "$token" ] || die 2 "no deSEC token entered"
+      fi
+      stage=$(ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn "d=\$HOME/dns-stage.$$; mkdir -m 700 \"\$d\" && echo \"\$d\"" | tr -d '\r') ||
+        die 1 "could not create a staging directory on the VM"
+      rc=0
+      scp -F "$SSH_CFG" -o BatchMode=yes "${files[@]}" "looper-vpn:$stage/" || rc=$?
+      if [ "$rc" -ne 0 ]; then
+        ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn "rm -rf \"$stage\"" || true
+        die 1 "could not copy the Private DNS files to the VM"
+      fi
+      printf '%s\n' "$token" |
+        ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn "sudo bash $stage/setup.sh $stage $(out public_ip); rc=\$?; rm -rf $stage; exit \$rc" || rc=$?
+      token=''
+      if [ "$rc" -eq 0 ] && ! ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn 'test -x /usr/local/sbin/pihole-ctl' >/dev/null 2>&1; then
+        info "next: run 'ops.sh pihole install' (Pi-hole needs dnsdist, which is now up)"
+      fi
+      if [ "$rc" -eq 0 ] && ! ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn 'sudo test -f /opt/vpn-agent/vpn_agent/dns_stats.py' >/dev/null 2>&1; then
+        info "next: run 'ops.sh deploy-agent' (the agent has no dns_stats.py, so the dashboard gets no DNS stats)"
+      fi
+      return "$rc"
+      ;;
+    *) die 2 "dns takes status, rotate or install" ;;
   esac
 }
 
@@ -829,9 +909,12 @@ ${A}╰────────────────────────�
    ${A} 5${N}  Bastion tunnel on localhost:2222
    ${A} 6${N}  Deploy the vpn-agent
    ${A} 7${N}  Pi-hole status
-   ${A} 8${N}  Pi-hole off ${D}(DNS straight to 1.1.1.1)${N}
+   ${A} 8${N}  Pi-hole off ${D}(no ad blocking)${N}
    ${A} 9${N}  Pi-hole on
    ${A}10${N}  Install Pi-hole ${D}(copy and run setup)${N}
+   ${A}18${N}  Private DNS status
+   ${A}19${N}  Private DNS rotate hostname
+   ${A}20${N}  Install Private DNS ${D}(copy and run setup)${N}
 
   ${C_B}SES test emails${N} ${D}(AWS dev and stage)${N}
    ${A}11${N}  Whitelist an email
@@ -865,6 +948,9 @@ EOF
       8) run cmd_pihole off ;;
       9) run cmd_pihole on ;;
       10) run cmd_pihole install ;;
+      18) run cmd_dns status ;;
+      19) run cmd_dns rotate ;;
+      20) run cmd_dns install ;;
       11) run cmd_ses add ;;
       12) run cmd_ses status ;;
       13) run cmd_ses list ;;
@@ -922,6 +1008,7 @@ main() {
     tunnel) cmd_tunnel ;;
     deploy-agent) cmd_deploy_agent ;;
     pihole) cmd_pihole "${pos[1]:-}" ;;
+    dns) cmd_dns "${pos[1]:-}" ;;
     ses) cmd_ses "${pos[1]:-}" "${pos[2]:-}" ;;
     doctor) cmd_doctor ;;
     login) cmd_login "${pos[1]:-}" ;;
