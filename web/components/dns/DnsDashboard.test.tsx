@@ -173,7 +173,10 @@ describe("DnsDashboard", () => {
     expect(await screen.findByText("No query history yet.")).toBeInTheDocument();
     expect(screen.queryByText(/1970/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "7 days" }));
-    expect(screen.getByRole("img", { name: /Queries and blocked, last 7 days/ })).toBeInTheDocument();
+    const chart = screen.getByRole("img", { name: /Queries and blocked, last 7 days/ });
+    // A vertical swipe over the full-width chart must still scroll the page on a phone.
+    expect(chart).toHaveClass("touch-pan-y");
+    expect(chart).not.toHaveClass("touch-none");
   });
 
   it("shows an error when DNS isn't configured", async () => {

@@ -66,7 +66,7 @@ export function QueryChart({ series, label }: { series: DnsSeries; label: string
           role="img"
           aria-label={`Queries and blocked, ${label}`}
           viewBox={`0 0 ${W} ${H}`}
-          className="block h-auto w-full touch-none"
+          className="block h-auto w-full touch-pan-y"
           onPointerMove={onMove}
           onPointerLeave={() => setHover(null)}
         >
