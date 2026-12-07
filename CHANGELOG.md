@@ -37,6 +37,11 @@ git tags / GitHub Releases cut automatically by the `release` job in
 - web: the AWS SDK clients 3.1179, vite 8.4.0, postcss 8.5.34 and
   `@vercel/speed-insights` 2.1.1. lambda: boto3 1.44.13 (#653).
 
+### Fixed
+
+- `/tools/vpn` kept showing the server's last-seen time from its last
+  successful poll while polls failed; it now keeps ageing (#655).
+
 ## [1.17.0] - 2026-11-29
 
 ### Added
