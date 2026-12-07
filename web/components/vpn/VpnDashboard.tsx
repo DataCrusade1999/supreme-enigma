@@ -37,9 +37,11 @@ export function VpnDashboard() {
       // older than the `desired` that change returned, so keep the newer one.
       setDesired((prev) => (prev && body.desired.version < prev.version ? prev : body.desired));
       setServer(body.server ?? null);
-      setNow(Math.floor(Date.now() / 1000));
     } catch {
       if (n === latestLoad.current) setError("Couldn't load the VPN state.");
+    } finally {
+      // Failed polls move the clock too, so the last-seen time keeps ageing.
+      if (n === latestLoad.current) setNow(Math.floor(Date.now() / 1000));
     }
   }, []);
 

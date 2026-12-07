@@ -95,10 +95,12 @@ export function DnsDashboard() {
       setDns(body.dns ?? null);
       setServer(body.server ?? null);
       setPeers(body.peers ?? []);
-      setNow(Math.floor(Date.now() / 1000));
       setLoaded(true);
     } catch {
       if (n === latestLoad.current) setError("Couldn't load the DNS state.");
+    } finally {
+      // Failed polls move the clock too, so a kept report keeps ageing and turns stale.
+      if (n === latestLoad.current) setNow(Math.floor(Date.now() / 1000));
     }
   }, []);
 

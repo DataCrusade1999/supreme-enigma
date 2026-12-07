@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { DnsDashboard } from "./DnsDashboard";
@@ -103,6 +103,26 @@ describe("DnsDashboard", () => {
     render(<DnsDashboard />);
     expect(await screen.findByText("Last report 20 min ago")).toBeInTheDocument();
     expect(screen.getByText(/The VM has stopped reporting, so the numbers below are old\./)).toBeInTheDocument();
+  });
+
+  it("keeps the report ageing, and marks it stale, while polls fail", async () => {
+    // Only the interval and the clock are faked, so findBy* keeps its real setTimeout.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+      const dns = await sample({ collectedAt: now() });
+      fetchMock.mockImplementation(() => json({ dns, server: server() }));
+      render(<DnsDashboard />);
+      expect(await screen.findByText(/^Last report/)).toBeInTheDocument();
+
+      fetchMock.mockImplementation(() => json({ error: "unavailable" }, 503));
+      await act(() => vi.advanceTimersByTimeAsync(20 * 60_000));
+      expect(await screen.findByText("Last report 20 min ago")).toBeInTheDocument();
+      expect(screen.getByText(/The VM has stopped reporting, so the numbers below are old\./)).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load the DNS state.");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows the empty state, not zeros, when the VM has never reported", async () => {
