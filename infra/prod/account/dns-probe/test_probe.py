@@ -175,10 +175,11 @@ def test_lookup_exception():
 
 def test_lookup_failure_logs_exception_type_without_label(capsys):
     def raising(host, name):
-        raise OSError(111, f"refused by {host}")
+        # Not OSError(111, ...): Linux maps errno 111 to ConnectionRefusedError, Windows doesn't.
+        raise ConnectionRefusedError(111, f"refused by {host}")
     assert measure(item(), NOW, raising, boom) == (0, ["lookup failed"])
     out = capsys.readouterr().out
-    assert "OSError" in out and "111" in out
+    assert "ConnectionRefusedError" in out and "111" in out
     assert "abcdefghijklmnop" not in out
 
 
