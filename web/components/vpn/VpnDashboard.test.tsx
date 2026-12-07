@@ -88,6 +88,30 @@ describe("VpnDashboard", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:test");
   });
 
+  // A poll can be 15 s old; right after a VM rebuild its key and endpoint are stale (#642).
+  it("builds the config from the server report the add returned, not the polled one", async () => {
+    const user = userEvent.setup();
+    const fresh = server({ publicKey: btoa("b".repeat(32)), endpoint: "5.6.7.8:51820" });
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        const p = { id: "p1", name: "Pixel", publicKey: body.publicKey, address: "10.66.66.2", createdAt: 1, settingsVersion: 1 };
+        return json({ desired: desired({ peers: [p] }), peer: p, server: fresh }, 201);
+      }
+      return json({ desired: desired(), server: server() });
+    });
+    render(<VpnDashboard />);
+    await user.type(await screen.findByLabelText("Name"), "Pixel");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add peer" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Add peer" }));
+    await screen.findByRole("dialog");
+    const blob = (URL.createObjectURL as ReturnType<typeof vi.fn>).mock.calls[0][0] as Blob;
+    const text = await blob.text();
+    expect(text).toContain("Endpoint = 5.6.7.8:51820");
+    expect(text).toContain(`PublicKey = ${fresh.publicKey}`);
+    expect(text).not.toContain("1.2.3.4");
+  });
+
   it("marks peers whose settingsVersion is older than the current one", async () => {
     const peers = [{ id: "p1", name: "Old", publicKey: KEY, address: "10.66.66.2", createdAt: 1, settingsVersion: 1 }];
     fetchMock.mockImplementation(() => json({ desired: desired({ settingsVersion: 2, peers }), server: server() }));

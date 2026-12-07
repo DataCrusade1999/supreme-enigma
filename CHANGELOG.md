@@ -11,6 +11,12 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 - The `ops.sh` menu numbers run 1 to 20 in the order shown; the Private DNS
   entries were numbered 18 to 20 but listed after Pi-hole (10).
+- `/tools/dns` shows the average response time of DNS over TLS queries; it
+  showed dnsdist's UDP average, mostly Pi-hole's own upstream lookups (#663).
+  Reaches the VM with `deploy-agent.sh`.
+- A VPN device added or re-issued right after the VM is rebuilt gets the new
+  server key and endpoint; the config was built from the dashboard's last
+  poll, up to 15 seconds old (#642).
 
 ## [1.18.0] - 2026-12-07
 
