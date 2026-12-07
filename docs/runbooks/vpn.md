@@ -306,8 +306,11 @@ dnsdist comes from Oracle's EPEL repo (`ol9_developer_EPEL`), which ships
 disabled; `setup.sh` enables it. dnf-automatic installs security updates only,
 and Oracle's EPEL publishes no security advisories, so dnf-automatic never
 updates dnsdist. `dnsdist-upgrade.timer` runs `dnf upgrade -y dnsdist` weekly
-and restarts dnsdist when the version changed. A new version that fails to
-start shows up as the `bgm-looper-dns-unhealthy` alarm.
+and, when the version changed, restarts dnsdist only if the new binary accepts
+the config (`dnsdist --check-config`). If it rejects it, the unit fails and the
+old dnsdist keeps running until the next restart or reboot, which would start
+the new binary: `systemctl status dnsdist-upgrade` shows the error. A new
+version that fails to start shows up as the `bgm-looper-dns-unhealthy` alarm.
 
 ### deSEC account
 

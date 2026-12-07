@@ -9,5 +9,8 @@ After=network-online.target
 
 [Service]
 Type=oneshot
+# The package's upgrade scriptlet marks dnsdist for restart, which dnf then
+# does itself. tsflags=noscripts skips that, so the new binary checks the
+# config first and the running dnsdist stays up if it rejects it.
 # $$ is systemd's escape for a literal $.
-ExecStart=/bin/sh -c 'before=$$(rpm -q dnsdist); dnf upgrade -y dnsdist || exit 1; [ "$$(rpm -q dnsdist)" = "$$before" ] || systemctl restart dnsdist.service'
+ExecStart=/bin/sh -c 'before=$$(rpm -q dnsdist); dnf upgrade -y --setopt=tsflags=noscripts dnsdist || exit 1; [ "$$(rpm -q dnsdist)" = "$$before" ] && exit 0; dnsdist --check-config -C /etc/dnsdist/dnsdist.conf || { echo "$$(rpm -q dnsdist) rejects dnsdist.conf; still running $$before until restarted" >&2; exit 1; }; systemctl restart dnsdist.service'
