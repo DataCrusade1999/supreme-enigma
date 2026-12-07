@@ -83,8 +83,10 @@ export function VpnDashboard() {
     if (!r.ok) return false;
     const d = r.body.desired as Desired;
     const peer = r.body.peer as Peer;
+    // The write's own read of the server, not the poll's, which can predate a VM rebuild (#642).
+    const fresh = (r.body.server as ServerReport | null) ?? server;
     setDesired(d);
-    setShown({ config: clientConfig({ privateKey, peer, settings: d.settings, server }), filename: confFilename(peer.name) });
+    setShown({ config: clientConfig({ privateKey, peer, settings: d.settings, server: fresh }), filename: confFilename(peer.name) });
     void load();
     return true;
   }
