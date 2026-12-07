@@ -7,6 +7,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-07
+
 ### Added
 
 - An owner-only `/tools/dns` dashboard: whether Pi-hole, encrypted DNS and
