@@ -166,9 +166,11 @@ This is a new workflow (call), separate from `deploy.yml`, triggered by changes 
 1. Build the image on `ubuntu-24.04-arm`. The admin panel is built here, never on the VM.
 2. Trivy scans it (vulnerabilities and secrets); a fixable high or critical finding fails the run.
 3. Push to GHCR, tagged with the `cms/` tree hash (`git rev-parse HEAD:cms`) and with a moving `dev` tag.
-4. Sign the digest with cosign keyless (GitHub OIDC). Only this job has `packages: write`.
+4. Sign the digest with cosign keyless (GitHub OIDC). cosign stores the signature in GHCR next to the image, so this needs `packages: write`.
 
 **On a push to `stage` or `main`**: compute the `cms/` tree hash. If the branch tag already points at that hash, stop: nothing to promote. Otherwise find the image with that tag, waiting up to 30 minutes in case the `dev` build is still running, verify its signature (the `dev` build for stage; the `stage` promotion for main), sign the same digest as promoted for this branch, and move the branch tag. If no image appears, fail. Stage and main never build.
+
+**Registry write access**: the `dev` build job and the `stage` and `main` promotion jobs get `packages: write`, because pushing a signature and moving a tag are registry writes; public visibility allows anonymous pulls, not writes. Each gets it at job level, never workflow level, and only on a push to its own branch. Pull-request jobs never get it.
 
 **On the VM**, a systemd timer per instance (not `podman auto-update`, which cannot verify by workflow identity or back up first):
 
