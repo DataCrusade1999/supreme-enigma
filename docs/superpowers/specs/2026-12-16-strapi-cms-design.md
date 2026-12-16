@@ -170,7 +170,10 @@ This is a new workflow (call), separate from `deploy.yml`, triggered by changes 
 
 **On a push to `stage` or `main`**: compute the build key and find the image tagged with it, waiting up to 30 minutes in case the `dev` build is still running, and resolve it to a digest. If the branch tag already points at that digest, stop: nothing to promote. The comparison is by digest, not by key, so nothing is skipped that differs. Otherwise verify its signature (the `dev` build for stage; the `stage` promotion for main), sign the same digest as promoted for this branch, and move the branch tag. If no image appears, fail. Stage and main never build.
 
-**Registry write access**: the `dev` build job and the `stage` and `main` promotion jobs get `packages: write`, because pushing a signature and moving a tag are registry writes; public visibility allows anonymous pulls, not writes. Each gets it at job level, never workflow level, and only on a push to its own branch. Pull-request jobs never get it.
+**Token permissions**: the workflow sets `permissions: {}` at the top, and each job lists exactly what it needs, since a job-level block sets everything it leaves out to `none`.
+- The `dev` build job and the `stage` and `main` promotion jobs: `contents: read`, `packages: write` (pushing a signature and moving a tag are registry writes; public visibility allows anonymous pulls, not writes) and `id-token: write` (cosign's keyless signing gets its identity from GitHub's OIDC token). Each runs only on a push to its own branch.
+- Pull-request jobs: `contents: read` only.
+- The rollout check: `contents: read` only; it reads a public URL.
 
 **On the VM**, a systemd timer per instance (not `podman auto-update`, which cannot verify by workflow identity or back up first):
 
