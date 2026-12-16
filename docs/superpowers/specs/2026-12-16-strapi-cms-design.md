@@ -122,7 +122,7 @@ Caddy gets certificates from Let's Encrypt with the TLS-ALPN-01 challenge on 443
 - systemd CPU and memory limits per instance, with prod given the larger share. Caddy runs once, in front of all three.
 - SQLite per instance, on the boot volume.
 - Strapi telemetry is off. The Public role has no permissions.
-- A public version route, `GET /api/version`, returns the running image's `cms/` tree hash and nothing else, so the pipeline can confirm a rollout.
+- A public version route, `GET /api/version`, returns the running image's build key (below) and nothing else, so the pipeline can confirm a rollout.
 
 ### Secrets and AWS access
 
@@ -165,10 +165,10 @@ This is a new workflow (call), separate from `deploy.yml`, triggered by changes 
 
 1. Build the image on `ubuntu-24.04-arm`. The admin panel is built here, never on the VM.
 2. Trivy scans it (vulnerabilities and secrets); a fixable high or critical finding fails the run.
-3. Push to GHCR, tagged with the `cms/` tree hash (`git rev-parse HEAD:cms`) and with a moving `dev` tag.
+3. Push to GHCR, tagged with the build key and with a moving `dev` tag. The build key is a hash of everything that shapes the image: the `cms/` tree hash (`git rev-parse HEAD:cms`) and the workflow file's blob hash. Both are identical on every branch when their contents are, so the key survives `--merge` promotions, and a workflow-only change still produces a new key. A rerun whose key already has an image skips the build, so a key never points at two digests.
 4. Sign the digest with cosign keyless (GitHub OIDC). cosign stores the signature in GHCR next to the image, so this needs `packages: write`.
 
-**On a push to `stage` or `main`**: compute the `cms/` tree hash. If the branch tag already points at that hash, stop: nothing to promote. Otherwise find the image with that tag, waiting up to 30 minutes in case the `dev` build is still running, verify its signature (the `dev` build for stage; the `stage` promotion for main), sign the same digest as promoted for this branch, and move the branch tag. If no image appears, fail. Stage and main never build.
+**On a push to `stage` or `main`**: compute the build key and find the image tagged with it, waiting up to 30 minutes in case the `dev` build is still running, and resolve it to a digest. If the branch tag already points at that digest, stop: nothing to promote. The comparison is by digest, not by key, so nothing is skipped that differs. Otherwise verify its signature (the `dev` build for stage; the `stage` promotion for main), sign the same digest as promoted for this branch, and move the branch tag. If no image appears, fail. Stage and main never build.
 
 **Registry write access**: the `dev` build job and the `stage` and `main` promotion jobs get `packages: write`, because pushing a signature and moving a tag are registry writes; public visibility allows anonymous pulls, not writes. Each gets it at job level, never workflow level, and only on a push to its own branch. Pull-request jobs never get it.
 
@@ -179,7 +179,7 @@ This is a new workflow (call), separate from `deploy.yml`, triggered by changes 
 3. Prod only: back up the database.
 4. Point the instance at the new digest and restart it. If Strapi's health check fails, return to the previous digest.
 
-**Rollout check**: the timers run every 5 minutes. The workflow polls the instance's public `/api/version` until it reports the new tree hash, and fails after 15 minutes, so a rollout that never happened turns the run red. It is a signal, not a gate: nothing waits on it.
+**Rollout check**: the timers run every 5 minutes. The workflow polls the instance's public `/api/version` until it reports the new build key, and fails after 15 minutes, so a rollout that never happened turns the run red. It is a signal, not a gate: nothing waits on it.
 
 ### The site
 
@@ -260,7 +260,7 @@ Made while writing; the owner can override any of them:
 - The VPN's offline CA signs the CMS certificates, with each role pinned to its certificate's subject.
 - `cms-backups/` expires after 30 days.
 - The content copy runs on the VM, started over the Bastion.
-- A public `/api/version` route that returns only the tree hash.
+- A public `/api/version` route that returns only the build key.
 - Caddy rejects API requests without the instance's exact token, with no rate limit, so a flood can slow editing but not the sites. Caddy also enforces that only the draft token can read drafts.
 - The content copy leaves out project configuration, and each instance sets its own webhook at start.
 - `infra/cms/` takes the AWS ARNs as input variables rather than reading other stacks' state.
