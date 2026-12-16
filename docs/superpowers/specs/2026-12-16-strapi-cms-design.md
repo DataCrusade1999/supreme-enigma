@@ -47,7 +47,7 @@ These would make it a failure even if it works:
 
 - Oracle Always Free and the `aws-org` quota guard: A1 up to 2 OCPUs and 12 GB per availability domain, 200 GB of block storage, no Object Storage, Logging, Notifications, Vault or backups. The quota guard is tenancy-wide. The VPN VM uses 1 OCPU / 6 GB and a 50 GB boot volume, which leaves exactly one more VM of 1 OCPU / 6 GB in the same availability domain.
 - The `personal-oci` user can manage only compartment `vpn` (`aws-org`, `oci/identity.tf`).
-- CI has no Oracle credential. Oracle sign-in is a browser session token, so the Oracle Terraform stack is planned and applied locally only, as `infra/vpn/` is. Everything on the AWS and Vercel side goes into the CI-applied stacks.
+- CI has no Oracle credential today. Oracle sign-in is a browser session token, so `infra/vpn/` is planned and applied locally only. The owner is open to moving the Oracle stacks into GitHub Actions as long as security holds (2026-12-16). Oracle supports that without a stored key: an Identity Propagation Trust in the identity domain exchanges GitHub's OIDC token for a short-lived OCI token, mapped by GitHub subject to a plan identity (pull requests and `dev`, read-only) and an apply identity (`main` only, scoped to the compartment). That covers `infra/vpn/` too and needs `aws-org` changes, so it is a separate change. Until it lands, `infra/cms/` applies locally like `infra/vpn/`. Everything on the AWS and Vercel side goes into the CI-applied stacks either way.
 - Each AWS account is separate, with no cross-account grant (#397). Each GitHub OIDC role trusts only its own branch.
 - The site sends `frame-ancestors 'none'` and `X-Frame-Options: DENY` on every response today.
 - GitHub Actions is free and unlimited on standard runners for public repositories, including the `ubuntu-24.04-arm` runners. `CLAUDE.md`'s "CI minutes" section dates from when minutes were scarce; this design doesn't depend on it changing.
@@ -97,7 +97,8 @@ These would make it a failure even if it works:
   - Ingress 22 only from the existing Bastion's private endpoint address (`/32`), not the whole VPN subnet. The CMS reuses the existing Bastion.
   - Ingress 443 from the VPN VM's private address, for admin traffic from WireGuard clients (below).
   - Egress to the internet (GHCR, AWS, Let's Encrypt). No egress to the VPN subnet; return traffic is allowed because security lists are stateful.
-- **Terraform**: a new stack, `infra/cms/`, applied locally, with state in the prod account's state bucket, as `infra/vpn/` does. It needs the VCN's ID and the Bastion's address from `infra/vpn/`; it reads them by name through OCI data sources or, once #668 lands, through published parameters, not through the VPN stack's state file.
+- **Terraform**: a new stack, `infra/cms/`, with state in the prod account's state bucket, as `infra/vpn/` does; applied locally until the Oracle stacks move to CI (Constraints). It needs the VCN's ID and the Bastion's address from `infra/vpn/`; it reads them by name through OCI data sources or, once #668 lands, through published parameters, not through the VPN stack's state file.
+- **AWS identifiers on the VM**: each instance needs its account's trust anchor, profile and role ARNs before it can call AWS at all, and the dev and stage ARNs live in other accounts' state. `infra/cms/` takes all nine ARNs as non-secret input variables, copied from the account stacks' outputs, and passes them to the VM in its first-boot data. It reads no other stack's state.
 
 ### Admin access over WireGuard
 
@@ -116,6 +117,8 @@ Caddy gets certificates from Let's Encrypt with the TLS-ALPN-01 challenge on 443
 - One Linux user, one rootless podman container (a systemd quadlet), one data directory and one set of secrets per instance. SELinux gives each container its own MCS label, and each data directory is mounted with a private relabel (`:Z`).
 - The image is Debian-based (glibc) Node, not Alpine, so `better-sqlite3`'s prebuilt binaries work (call).
 - Caddy also guards the public API (call): `GET /api/*` is passed to Strapi only with that instance's exact API or draft token in the `Authorization` header; anything else is rejected at Caddy, before Strapi does any work. `/api/version` is the one exception. Stock Caddy can do this, so no custom build is needed. There is no rate limit: a flood can still load the shared VM, which slows editing but not the sites, since they serve from cache.
+  - Caddy has no AWS access. Each instance's start script, running as that instance's user with its own role, reads its tokens from its own Parameter Store and writes them to a Caddy snippet readable only by Caddy, then reloads Caddy. Until a snippet exists (before the tokens are created, or after a failed read), Caddy rejects every API request for that host: it fails closed. Rotating a token is a parameter update plus an instance restart.
+  - Strapi lets any token with read access ask for drafts (`status=draft`), so the separate draft token is a boundary only because Caddy enforces it: with the site token, a request may carry no `status` or `status=published` and nothing else; any other `status` value needs the draft token.
 - systemd CPU and memory limits per instance, with prod given the larger share. Caddy runs once, in front of all three.
 - SQLite per instance, on the boot volume.
 - Strapi telemetry is off. The Public role has no permissions.
@@ -145,7 +148,9 @@ Caddy gets certificates from Let's Encrypt with the TLS-ALPN-01 challenge on 443
 ### Copying prod content to dev and stage
 
 - Runs on the VM, started by the owner through `scripts/ops.sh` over the Bastion. GitHub does not start it, because no GitHub role can reach two accounts.
-- Uses `strapi export` from prod and `strapi import` into the target, so prod's admin users and API tokens are never copied. Import wipes the target and needs identical schemas: when dev is ahead of prod, the copy fails and waits until the schemas match.
+- Uses `strapi export` from prod and `strapi import` into the target, so prod's admin users and API tokens are never copied. It copies content and files only, never the `config` stage, so prod's project settings stay in prod. Import wipes the target and needs identical schemas: when dev is ahead of prod, the copy fails and waits until the schemas match.
+- Each instance's webhook is not left to the database: at start, the instance makes sure exactly one webhook exists, pointing at its own environment's site with its own secret from Parameter Store. A copy therefore can't leave one environment calling another's site.
+- After a copy, the target must still have its own admin user and API tokens. If import turns out to remove them, the copy recreates them and updates the target's Parameter Store values and Vercel variables as part of the same run.
 - Media is copied into the target's own bucket using each instance's own role, and media URLs are rewritten to the target's CloudFront domain, so a dev page never loads prod's media. Import deletes remote files whose records it removes, which is safe only because each environment has its own bucket.
 
 ### Build and deploy
@@ -181,7 +186,7 @@ These describe behaviour, not files, because #672 rebuilds `web/` first.
 - **Reading content**: a server-side client reads the environment's instance with its read-only token, with cache tags per content type and entry. `CMS_URL` and the token come from branch-scoped Vercel variables; feature-branch previews use dev's instance, as they use dev's other backends.
 - **Without Strapi**: when `CMS_URL` is unset (GitHub CI, Playwright, local builds), the client reads committed fixtures instead. The fixtures are checked against the types generated from `cms/`'s schema, so they can't drift. A Vercel build with `CMS_URL` set and Strapi unreachable fails, and the live deployment stays up.
 - **Revalidation**: Strapi webhooks on publish, unpublish and delete call a `/api/revalidate` route on the same environment's branch domain (`dev.`, `stage.` or the apex), with that environment's webhook secret compared in constant time. The route is not behind sign-in (Strapi calls it) and only revalidates tags. Feature-branch preview deployments are not revalidated; they show content as of their build.
-- **Draft preview**: Strapi's Preview (included in the free edition) links to `/api/preview` on the same environment's site. That route is gated (owner sign-in through Cognito and Verified Permissions, a new Cedar action in `route-gate.ts`'s scheme), checks the preview secret, turns on Next.js draft mode and redirects to the page. In draft mode, pages read `status=draft` with the separate draft token and are not cached. Draft responses, and only those, allow framing by the environment's CMS origin (`frame-ancestors https://cms[.<env>].ashutosh-pandey.com`); every other response keeps `'none'`. Cognito sign-in can't complete inside the iframe, so the owner signs in to the site in a normal tab first.
+- **Draft preview**: Strapi's Preview (included in the free edition) links to `/api/preview` on the same environment's site. That route is gated (owner sign-in through Cognito and Verified Permissions, a new Cedar action in `route-gate.ts`'s scheme), checks the preview secret, turns on Next.js draft mode and redirects to the page. In draft mode, pages read `status=draft` with the separate draft token and are not cached. Draft responses, and only those, allow framing by the environment's CMS origin: they send `frame-ancestors https://cms[.<env>].ashutosh-pandey.com` and leave out `X-Frame-Options` (whose `DENY` would otherwise still block the iframe). Every other response keeps `frame-ancestors 'none'` and `X-Frame-Options: DENY`. Cognito sign-in can't complete inside the iframe, so the owner signs in to the site in a normal tab first.
 - **Interface text**: one typed file in `web/`, no translation library (one language).
 - **Newsletter**: the newsletter admin tool and the send route read issues from Strapi instead of Keystatic. Sending through Buttondown is unchanged.
 - **Keystatic removal**: the `/keystatic` and `/api/keystatic` routes, `keystatic.config.ts` and the reader, the package, the three `KEYSTATIC_*` variables, the route-gate entry and its Cedar action, the GitHub App, and `content/`. Existing posts (one blog post, one newsletter issue, no custom components) are moved into Strapi first.
@@ -254,7 +259,9 @@ Made while writing; the owner can override any of them:
 - `cms-backups/` expires after 30 days.
 - The content copy runs on the VM, started over the Bastion.
 - A public `/api/version` route that returns only the tree hash.
-- Caddy rejects API requests without the instance's exact token, with no rate limit, so a flood can slow editing but not the sites.
+- Caddy rejects API requests without the instance's exact token, with no rate limit, so a flood can slow editing but not the sites. Caddy also enforces that only the draft token can read drafts.
+- The content copy leaves out project configuration, and each instance sets its own webhook at start.
+- `infra/cms/` takes the AWS ARNs as input variables rather than reading other stacks' state.
 - The CMS's AWS roles in the account stacks, its bucket, CloudFront and Vercel variables in the app stacks, all named `bgm-looper-cms-*`.
 - A new workflow for `cms/`, separate from `deploy.yml`, whose rollout check never gates a release.
 - A Debian-based image.
@@ -265,6 +272,7 @@ Made while writing; the owner can override any of them:
 - The Caddyfile, the quadlets, the timer scripts and the resource limits' values.
 - Whether podman's own signature policy can match a GitHub workflow identity; if it can, it may replace the cosign binary.
 - Whether `strapi export` carries S3-stored files; if not, the copy moves them bucket to bucket.
+- Whether `strapi import` keeps the target's admin users and API tokens (the copy section says what to do if it doesn't).
 - Bucket and parameter names.
 - Next.js caching and draft-mode APIs for the version in use.
 - Whether Vercel deployment protection on dev and stage blocks the webhook call, and how to let it through.
