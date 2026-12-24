@@ -2,10 +2,16 @@ import { Button, TextField } from "@datacrusade1999/riso-tape/react";
 
 const BUTTONDOWN_USERNAME = "DataCrusade1999";
 
+const CLASS = {
+  page: "mt-16 flex max-w-xl flex-wrap items-end gap-4",
+  rail: "mt-6 grid gap-4 border-t border-line pt-5",
+  home: "mt-4 flex max-w-xl flex-wrap items-end gap-4",
+};
+
 export function SubscribeForm({
   variant = "page",
 }: {
-  variant?: "page" | "rail";
+  variant?: "page" | "rail" | "home";
 }) {
   return (
     <form
@@ -13,14 +19,10 @@ export function SubscribeForm({
       method="post"
       action={`https://buttondown.com/api/emails/embed-subscribe/${BUTTONDOWN_USERNAME}`}
       target="_blank"
-      className={
-        variant === "rail"
-          ? "mt-6 grid gap-4 border-t border-line pt-5"
-          : "mt-16 flex max-w-xl flex-wrap items-end gap-4"
-      }
+      className={CLASS[variant]}
     >
       <TextField
-        label="Get new issues by email"
+        label={variant === "home" ? "Email" : "Get new issues by email"}
         type="email"
         name="email"
         placeholder="you@example.com"

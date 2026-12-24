@@ -12,15 +12,19 @@ export default async function BlogPage() {
   return (
     <section>
       <PageTitle>Blog</PageTitle>
-      <BlogList
-        posts={sorted.map(({ slug, entry }) => ({
-          slug,
-          title: entry.title,
-          date: entry.date ?? "",
-          summary: entry.summary,
-          tags: entry.tags,
-        }))}
-      />
+      {sorted.length === 0 ? (
+        <p className="mt-10 text-xl">Nothing here yet.</p>
+      ) : (
+        <BlogList
+          posts={sorted.map(({ slug, entry }) => ({
+            slug,
+            title: entry.title,
+            date: entry.date ?? "",
+            summary: entry.summary,
+            tags: entry.tags,
+          }))}
+        />
+      )}
     </section>
   );
 }

@@ -6,7 +6,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Ashutosh Pandey",
-  description: "Portfolio — projects, resume, and the BGM Looper tool.",
+  description: "I build small tools, check every change and keep them running.",
 };
 
 export default function RootLayout({

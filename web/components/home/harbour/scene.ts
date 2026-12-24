@@ -1,0 +1,218 @@
+import { MathUtils, PerspectiveCamera, Vector3, WebGLRenderer } from "three";
+import { createWorld, fieldOfView, SHOTS, STOPS, WIDE, type Mode } from "./world";
+
+/** Without mouse movement for this long, the picture stands still. */
+const IDLE_MS = 20_000;
+const MAX_RATIO = 1.5;
+
+export type HarbourOptions = {
+  harbour: HTMLCanvasElement;
+  voyage: HTMLCanvasElement;
+  /** The line under the name, which nothing tall may cover. */
+  words: HTMLElement;
+  mode: Mode;
+  /** After the first picture. */
+  onReady: () => void;
+  onLost: () => void;
+};
+
+/** Two views of one harbour: drawn by one renderer, copied to each canvas. */
+export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: HarbourOptions) {
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
+  renderer.setClearColor(0, 0);
+  renderer.info.autoReset = false;
+  const source = renderer.domElement;
+  const world = createWorld();
+  world.setMode(mode);
+
+  const harbourCamera = new PerspectiveCamera(32, 1.6, 0.5, 200);
+  const voyageCamera = new PerspectiveCamera(30, 2.6, 0.3, 200);
+  const position = WIDE.position.clone();
+  const target = WIDE.target.clone();
+  const point = new Vector3();
+  const pointer = { x: 0, y: 0 };
+  const eased = { x: 0, y: 0 };
+  const inView = new Map<Element, boolean>([
+    [harbour, true],
+    [voyage, true],
+  ]);
+
+  let look = -1;
+  let stop = STOPS.length - 1;
+  let shipX = -11;
+  let spin = 0;
+  let boost = 0;
+  let drop: number | null = null;
+  let last = 0;
+  let request = 0;
+  let ready = false;
+  let ratio = Math.min(window.devicePixelRatio || 1, MAX_RATIO);
+  let slowSince: number | null = null;
+  let awake = performance.now() + IDLE_MS;
+
+  /** Slides the picture down until nothing tall stands in front of the words. */
+  function clearWords(width: number, height: number, ease: number) {
+    const frame = harbour.getBoundingClientRect();
+    const line = words.getBoundingClientRect();
+    const floor = line.bottom - frame.top + 14;
+    const edge = line.right - frame.left + 24;
+    harbourCamera.clearViewOffset();
+    harbourCamera.updateMatrixWorld();
+    let need = 0;
+    for (const tip of world.tall) {
+      point.copy(tip).project(harbourCamera);
+      if (((point.x + 1) / 2) * width < edge) need = Math.max(need, floor - ((1 - point.y) / 2) * height);
+    }
+    drop = drop === null ? need : drop + (need - drop) * ease;
+    harbourCamera.setViewOffset(width, height, 0, -drop, width, height);
+  }
+
+  function draw(canvas: HTMLCanvasElement, camera: PerspectiveCamera, ease?: number) {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
+    const w = Math.round(width * ratio);
+    const h = Math.round(height * ratio);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    camera.aspect = width / height;
+    camera.fov = canvas === harbour ? fieldOfView(32, 1.62, camera.aspect) : fieldOfView(30, 2.2, camera.aspect);
+    camera.updateProjectionMatrix();
+    if (ease !== undefined) clearWords(width, height, ease);
+    world.show(canvas === harbour ? "harbour" : "voyage");
+    renderer.setViewport(0, 0, width, height);
+    renderer.render(world.scene, camera);
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.clearRect(0, 0, w, h);
+    // The viewport starts at the bottom left of the renderer's canvas.
+    context.drawImage(source, 0, source.height - h, w, h, 0, 0, w, h);
+  }
+
+  /** One buffer that holds either view, so drawing both never resizes it. */
+  function fit() {
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(
+      Math.max(harbour.clientWidth, voyage.clientWidth, 1),
+      Math.max(harbour.clientHeight, voyage.clientHeight, 1),
+      false,
+    );
+  }
+
+  function frame(ms: number) {
+    const time = ms / 1000;
+    const step = Math.min(0.05, last ? time - last : 0.016);
+    // Under 40 frames a second for two seconds: draw fewer pixels.
+    if (last && time - last > 0.025) slowSince ??= time;
+    else slowSince = null;
+    if (slowSince !== null && time - slowSince > 2 && ratio > 1) {
+      ratio = 1;
+      fit();
+    }
+    last = time;
+
+    const ease = 1 - Math.exp(-step * 3.2);
+    eased.x += (pointer.x - eased.x) * ease;
+    eased.y += (pointer.y - eased.y) * ease;
+    const shot = SHOTS[look] ?? WIDE;
+    position.lerp(shot.position, ease);
+    target.lerp(shot.target, ease);
+    harbourCamera.position.set(position.x + eased.x * 2.6, position.y - eased.y * 1.1, position.z);
+    harbourCamera.lookAt(target);
+    voyageCamera.position.set(-9.5 + eased.x * 0.8, 3.1, 12.2);
+    voyageCamera.lookAt(3.4, 1.5 - eased.y * 0.2, 2.4);
+
+    boost += ((look === 3 ? 1 : 0) - boost) * ease;
+    spin += step * (0.1 + boost * 0.7);
+    shipX += MathUtils.clamp(STOPS[stop] - shipX, -step * 2.6, step * 2.6);
+    world.pose({ time, spin, shipX, calling: look === 2 });
+
+    renderer.info.reset();
+    if (inView.get(harbour)) draw(harbour, harbourCamera, Math.min(1, ease * 2));
+    if (inView.get(voyage)) draw(voyage, voyageCamera);
+    if (!ready) {
+      ready = true;
+      onReady();
+    }
+  }
+
+  function loop(ms: number) {
+    frame(ms);
+    const visible = inView.get(harbour) || inView.get(voyage);
+    request = visible && ms < awake ? requestAnimationFrame(loop) : 0;
+  }
+  function start() {
+    if (request || document.hidden) return;
+    last = 0;
+    request = requestAnimationFrame(loop);
+  }
+  function wake() {
+    awake = performance.now() + IDLE_MS;
+    start();
+  }
+
+  const onMove = (event: PointerEvent) => {
+    pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = (event.clientY / window.innerHeight) * 2 - 1;
+    wake();
+  };
+  const onVisibility = () => {
+    if (document.hidden) {
+      cancelAnimationFrame(request);
+      request = 0;
+    } else start();
+  };
+  const views = new IntersectionObserver((entries) => {
+    for (const entry of entries) inView.set(entry.target, entry.isIntersecting);
+    start();
+  });
+  const sizes = new ResizeObserver(() => {
+    fit();
+    start();
+  });
+  for (const canvas of [harbour, voyage]) {
+    views.observe(canvas);
+    sizes.observe(canvas);
+  }
+  window.addEventListener("pointermove", onMove);
+  document.addEventListener("visibilitychange", onVisibility);
+  source.addEventListener("webglcontextlost", onLost);
+  fit();
+  start();
+
+  return {
+    /** Draw calls and triangles of the last frame, both views together. */
+    info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+    /** Moves the camera to a project, or back with -1. */
+    look(project: number) {
+      if (project === look) return;
+      look = project;
+      wake();
+    },
+    /** Sends the ship to a step. */
+    sail(step: number) {
+      if (step === stop) return;
+      stop = step;
+      wake();
+    },
+    setMode(next: Mode) {
+      world.setMode(next);
+      wake();
+    },
+    dispose() {
+      cancelAnimationFrame(request);
+      views.disconnect();
+      sizes.disconnect();
+      window.removeEventListener("pointermove", onMove);
+      document.removeEventListener("visibilitychange", onVisibility);
+      source.removeEventListener("webglcontextlost", onLost);
+      world.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+    },
+  };
+}
+
+export type HarbourScene = ReturnType<typeof mountHarbour>;

@@ -31,11 +31,14 @@ export function SiteHeader() {
           Ashutosh Pandey
         </NextLink>
       )}
-      {/* Below `md` the links take the row under the name and the switch;
+      {/* Below `md`, except on the home page, which has no name here, the links
+       * take the row under the name and the switch;
        * reading-flow makes the Tab key follow, in browsers that support it. */}
       <nav
         aria-label="Primary"
-        className="flex flex-wrap gap-x-6 max-md:order-last max-md:w-full md:gap-x-7"
+        className={`flex flex-wrap gap-x-6 md:gap-x-7 ${
+          pathname === "/" ? "min-w-0 flex-1" : "max-md:order-last max-md:w-full"
+        }`}
       >
         {NAV_LINKS.map(({ href, label }) => (
           <Link key={href} asChild nav>

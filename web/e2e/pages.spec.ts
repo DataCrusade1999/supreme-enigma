@@ -11,7 +11,6 @@ const PAGES = [
   { path: "/resume", heading: "Resume" },
   { path: "/contact", heading: "Contact" },
   { path: "/blog", heading: "Blog" },
-  { path: "/blog/hello-world", heading: "Hello, World" },
   { path: "/newsletter", heading: "Newsletter" },
   { path: "/newsletter/hello-newsletter", heading: "Hello, newsletter" },
   { path: "/login", heading: "Sign in" },
@@ -26,10 +25,10 @@ for (const { path, heading } of PAGES) {
   });
 }
 
-test("a blog post has the plain background, and a page has the paper", async ({ page }) => {
+test("a newsletter issue has the plain background, and a page has the paper", async ({ page }) => {
   await page.goto("/about");
   await expect(page.locator(".paper-crease")).toBeVisible();
-  await page.goto("/blog/hello-world");
+  await page.goto("/newsletter/hello-newsletter");
   await expect(page.locator(".paper-crease")).toBeHidden();
 });
 

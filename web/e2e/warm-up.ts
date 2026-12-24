@@ -18,7 +18,6 @@ const PAGES = [
   "/resume",
   "/contact",
   "/blog",
-  "/blog/hello-world",
   "/newsletter",
   "/newsletter/hello-newsletter",
   "/login",
