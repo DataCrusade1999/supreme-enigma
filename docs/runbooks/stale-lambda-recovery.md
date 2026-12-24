@@ -7,7 +7,11 @@ code. The usual trigger: a `deploy` job failed (this has happened for real,
 from a transient `johnvansickle.com` network timeout during the ffmpeg
 download), nobody reran it, and later pushes that do not touch `lambda/`
 legitimately skip `deploy` — so the function stays on the last image that
-built, indefinitely and silently.
+deployed, indefinitely and silently.
+
+Only `dev` builds the image, in GHCR (#670). `stage` and `main` check that the
+branch before them signed it, copy it into their own account's ECR and deploy
+it by digest. So a failure on one branch also stops the next.
 
 Also use it after any `deploy` job failure, before assuming the next push
 will fix it. It will not.
@@ -19,60 +23,45 @@ will fix it. It will not.
 
 ## Detect
 
-**A newer branch head than the deployed image tag is not by itself a fault.**
-`deploy` only runs when a push's diff touches `lambda/` or `deploy.yml`, so
-the deployed sha legitimately trails the branch head most of the time. What
-matters is whether any *pipeline* change is missing from it.
+Images are tagged with a build key, a hash of `lambda/` and `deploy.yml`, not
+with a commit. A healthy function runs the image of its branch head's key. Run
+this from the repo root:
 
 ```bash
 FN=bgm-looper-processor        # -dev / -stage for the other environments
 BRANCH=main                    # dev / stage
-PROFILE=personal               # personal-dev / personal-stage: dev and stage run in their own accounts
-
-IMG=$(aws lambda get-function --function-name "$FN" \
-  --query 'Code.ImageUri' --output text --profile "$PROFILE" --region us-east-1)
-echo "$IMG"
-DEPLOYED_SHA=${IMG##*:}; DEPLOYED_SHA=${DEPLOYED_SHA#*-}
+PROFILE=personal-ro            # personal-dev-ro / personal-stage-ro: dev and stage run in their own accounts
 
 git fetch origin --quiet
-git merge-base --is-ancestor "$DEPLOYED_SHA" "origin/$BRANCH" \
-  && echo "on-branch: yes" || echo "on-branch: NO — wrong branch's image"
-git diff --stat "$DEPLOYED_SHA" "origin/$BRANCH" -- lambda/
+KEY=$(bash .github/scripts/lambda-build-key.sh "origin/$BRANCH")
+aws lambda get-function --function-name "$FN" \
+  --query 'Code.ResolvedImageUri' --output text --profile "$PROFILE" --region us-east-1
+aws ecr describe-images --repository-name bgm-looper-lambda \
+  --image-ids imageTag="$BRANCH-$KEY" \
+  --query 'imageDetails[0].imageDigest' --output text --profile "$PROFILE" --region us-east-1
 ```
-
-Healthy output, run verbatim against `main` on 2026-09-15:
-
-```
-223376380711.dkr.ecr.us-east-1.amazonaws.com/bgm-looper-lambda:main-72fe99d1a833cc3c53f144788dbc48a8ec9db25f
-on-branch: yes
-```
-
-— followed by no `git diff --stat` output at all, which is the point.
-
-Read it as:
 
 | Signal | Meaning |
 |---|---|
-| `on-branch: yes`, empty `lambda/` diff | Healthy. Trailing sha is by design. |
-| `on-branch: yes`, non-empty `lambda/` diff | **Stale.** Pipeline code on the branch is not deployed. |
-| `on-branch: NO` | The function is running another branch's or an orphaned image. Treat as stale. |
+| The function's `@sha256:…` is the digest of the second command | Healthy. |
+| The digests differ | **Stale.** The image was copied but not deployed. |
+| `ImageNotFoundException` | **Stale.** The branch's image never reached this account. |
 
-Do not substitute `git log -1 -- lambda/` for the diff. History simplification
-skips merge commits, so it returns a commit that is not the one CI tagged, and
-reports a false mismatch.
+A function last deployed before #670 has a `<branch>-<sha>` image, so it shows
+as stale until the branch gets its first deploy of the new kind.
 
-Cross-check what ECR actually holds:
+What ECR holds:
 
 ```bash
 aws ecr describe-images --repository-name bgm-looper-lambda \
-  --query 'sort_by(imageDetails,&imagePushedAt)[].{tag:imageTags[0],pushed:imagePushedAt}' \
+  --query 'sort_by(imageDetails,&imagePushedAt)[].{tag:imageTags[0],digest:imageDigest,pushed:imagePushedAt}' \
   --output table --profile "$PROFILE" --region us-east-1
 ```
 
 Each account has its own `bgm-looper-lambda` repo holding only its branch's
 tags (`main-*` in production, `dev-*` in dev, `stage-*` in stage), and each
-lifecycle policy keeps the last one. An empty repo means that branch has never
-had a successful `deploy`.
+lifecycle policy keeps the last one pushed. An empty repo means that branch has
+never had a successful `deploy`.
 
 Find the failed run, if there is one:
 
@@ -89,14 +78,18 @@ gh run list --workflow deploy.yml --branch "$BRANCH" --limit 10 \
 gh run rerun <databaseId> --failed
 ```
 
-This rebuilds at the commit that *should* have deployed, so the resulting
-image tag matches what the rest of the history expects, and on `main` the
-`release` job runs for the right commit.
+On `dev` this builds the image if its key has none in GHCR, and otherwise picks
+up where the failed run stopped. On `stage` and `main` it promotes again; it
+never builds. Every step can be repeated.
 
-The build/push step is idempotent: it calls `aws ecr describe-images` for the
-exact tag first and skips build+push if it already exists. That check is what
-makes a rerun safe — the repo is `IMMUTABLE`, so re-pushing the same tag would
-hard-fail with `ImageTagAlreadyExistsException`.
+What the job says when a rerun of it alone isn't enough:
+
+- `No image for build key …`: `dev`'s `deploy` for this content failed or hasn't
+  finished. Get it green first.
+- `… has no signature from <branch>'s deploy`: the same, for the branch named.
+- `Not deployed: … has moved on to build key …`: the run is of an older image
+  than the branch now has. Rerun the newest run that touched `lambda/` or
+  `deploy.yml` instead.
 
 If the rerun fails for the same transient reason, rerun again before
 escalating; that was the resolution the one time this occurred.
@@ -107,13 +100,31 @@ already exists. That is cosmetic here — `deploy` is the job you wanted and it
 still lands. Confirm with the detect block rather than by the run's overall
 red/green.
 
+### The image is in ECR but is not the newest
+
+A change to `lambda/` that is reverted within a day brings back an image that
+ECR still holds. ECR's lifecycle rule keeps the image pushed last, which is the
+reverted one, and would delete the other while the function runs it. The job
+stops instead of deploying. The function is still on the newest image, so the
+old one can go:
+
+```bash
+aws ecr batch-delete-image --repository-name bgm-looper-lambda \
+  --image-ids imageTag="$BRANCH-$KEY" --profile personal --region us-east-1   # personal-dev / personal-stage
+```
+
+`$BRANCH` and `$KEY` are the ones from Detect. Rerun the job: it copies the
+image from GHCR again, now as the newest.
+
 ### Fallback — `workflow_dispatch`
 
 ```bash
 gh workflow run deploy.yml --ref "$BRANCH"
 ```
 
-`workflow_dispatch` bypasses the `changes` gate entirely and always rebuilds.
+`workflow_dispatch` bypasses the `changes` gate and deploys the branch head's
+image. It builds only on `dev`, and only if the key has no image: to get a fresh
+build of unchanged code, change something under `lambda/`.
 On `dev` and `stage` this is clean — `release` is `main`-only.
 
 > **On `main`, a dispatch also cuts a release.** `release`'s condition treats
@@ -129,8 +140,7 @@ On `dev` and `stage` this is clean — `release` is `main`-only.
 
 ### Verify
 
-Re-run the detect block. The `lambda/` diff against the deployed sha must be
-empty, and the image tag must have changed.
+Re-run the detect block. The two digests must match.
 
 Then exercise the pipeline end to end through `/tools/bgm-looper` on that
 environment, and read the invocation:
@@ -145,11 +155,12 @@ MSYS_NO_PATHCONV=1 aws logs tail "/aws/lambda/$FN" --since 10m \
 
 ## Rollback
 
-None available. ECR's lifecycle policy keeps only the last image per branch
-prefix, so the previous image is already gone by the time a bad one is
-deployed. If a newly deployed image is worse than the one it replaced, the
-recovery path is to revert the `lambda/` change on `dev` and promote it
-forward, which builds a fresh image. Budget for the full promotion cycle.
+ECR holds no previous image, but GHCR holds every one. Revert the change on
+`dev` and promote it. If `deploy.yml` is back to what it was too, the build key
+is the old one again and nothing is rebuilt; otherwise `dev` builds an image of
+the reverted code. Budget for the full promotion cycle, and within a day of the
+bad deploy expect [the stop above](#the-image-is-in-ecr-but-is-not-the-newest)
+in each account.
 
 ## Escalation
 

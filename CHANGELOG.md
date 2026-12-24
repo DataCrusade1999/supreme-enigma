@@ -9,6 +9,9 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Changed
 
+- The Lambda image is built once, on `dev`, and signed. Stage and production check
+  the signature and run the same image, byte for byte; each branch used to build
+  its own (#670).
 - The site uses the riso-tape design system's colours, fonts and breakpoints
   (#680, #672).
 - Blog posts and newsletter issues have the site's look: a drawing beside the

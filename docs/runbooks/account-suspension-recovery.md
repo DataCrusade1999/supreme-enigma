@@ -49,20 +49,20 @@ Plan: 1 to add, 0 to change, 0 to destroy.
 `No changes` does not cover these:
 
 - **The Lambda image.** `image_uri` is in `ignore_changes`, so a deleted image
-  never shows in a plan. Check that the function's tag still exists in ECR:
+  never shows in a plan. Check that the function's image still exists in ECR:
 
   ```bash
   FN=bgm-looper-processor-dev    # bgm-looper-processor / -stage
   PROFILE=personal-dev-ro        # personal-ro / personal-stage-ro
   IMG=$(aws lambda get-function --function-name "$FN" \
-    --query Code.ImageUri --output text --profile "$PROFILE" --region us-east-1)
+    --query Code.ResolvedImageUri --output text --profile "$PROFILE" --region us-east-1)
   aws ecr describe-images --repository-name bgm-looper-lambda \
-    --image-ids imageTag="${IMG##*:}" --profile "$PROFILE" --region us-east-1
+    --image-ids imageDigest="${IMG##*@}" --profile "$PROFILE" --region us-east-1
   ```
 
   `ImageNotFoundException` means the image is gone: follow
   [stale-lambda-recovery.md](stale-lambda-recovery.md#fallback--workflow_dispatch)
-  to rebuild it. If `get-function` itself fails with
+  to copy it from GHCR again. If `get-function` itself fails with
   `ResourceNotFoundException`, the function is gone too, and the drift plan
   shows it as `will be created`; see the Fix section.
 
@@ -112,8 +112,8 @@ plan is what you expect. When CI cannot run, apply locally with
 `infra/<env>/app/main.tf`. ECR keeps only the latest image per
 branch, so that tag is usually gone too, and the apply fails. In that order:
 
-1. Push an image. `gh workflow run deploy.yml --ref <branch>` builds and pushes
-   it, then skips `update-function-code` because the function does not exist
+1. Push an image. `gh workflow run deploy.yml --ref <branch>` copies it from
+   GHCR, then skips `update-function-code` because the function does not exist
    (on `main` the dispatch also cuts a release; see
    [stale-lambda-recovery.md](stale-lambda-recovery.md#fallback--workflow_dispatch)).
 2. Set `bootstrap_image_tag` to the tag it pushed (`aws ecr describe-images

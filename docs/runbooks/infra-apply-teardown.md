@@ -285,7 +285,9 @@ A bare `terraform apply` will not work. The order:
    In any of the three, the first pass can stop at `SES identity … is not
    verified for sending yet` while DKIM verifies. Wait a few minutes and run
    the same pass again.
-3. Push each branch so CI builds and pushes an image into that account's ECR.
+3. Push each branch, `dev`, then `stage`, then `main`, so CI copies the image into
+   that account's ECR. GHCR keeps every image and signature through a teardown;
+   `dev` builds one only if this content has none.
 4. `infra/prod/app`, `infra/dev/app`, `infra/stage/app`.
 
 The step that catches people is `bootstrap_image_tag` in `infra/prod/app/main.tf`
