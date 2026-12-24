@@ -301,9 +301,12 @@ describe("AccessAdmin", () => {
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
 
     const loads = () => fetchMock.mock.calls.filter(([u]) => u === "/api/access/users").length;
-    const before = loads();
-    fireEvent(document, new Event("visibilitychange"));
-    expect(loads()).toBe(before);
+    // React drops the listener in an effect that can run just after the alert goes (#715).
+    await waitFor(() => {
+      const before = loads();
+      fireEvent(document, new Event("visibilitychange"));
+      expect(loads()).toBe(before);
+    });
   });
 
   it.each([
