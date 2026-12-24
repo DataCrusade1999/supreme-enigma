@@ -106,7 +106,8 @@
 /* A variable is worked out where it is declared, so a band with its own
  * --site-* colours needs these again. */
 .site-page:not(:has([data-plain-paper])),
-.band {
+.band,
+.site-footer {
   --rt-ground-surface: var(--site-ground);
   --rt-ground-text: var(--site-text);
   --rt-ground-link: var(--site-text);
@@ -156,6 +157,7 @@
 }
 
 :root.dark .site-header::before {
+  background: url(/paper/tooth.webp) 0 0 / 520px;
   opacity: 0.6;
 }
 
@@ -188,13 +190,21 @@
 
 /* Links and fields reached from the keyboard stop below the header. */
 :root:has(.site-header) {
-  scroll-padding-top: 6rem;
+  scroll-padding-top: 7rem;
 }
 
 @media (max-width: 899.98px) {
   .site-header:has(.site-header-name) {
-    top: -3.5rem;
+    top: -3.25rem;
   }
+}
+
+/* Blue in both modes, so it never runs into a white section above it. */
+.site-footer {
+  --site-ground: var(--site-blue);
+  --site-text: var(--site-paper);
+  --site-mark: var(--site-yellow);
+  position: relative;
 }
 
 /* The section a page is in is marked like the page itself: riso-tape 0.9.0
@@ -364,6 +374,7 @@ summary {
 }
 
 .band::before,
+.site-footer::before,
 .plot::before {
   content: "";
   position: absolute;
@@ -581,7 +592,7 @@ summary {
   .hero {
     display: flex;
     flex-direction: column;
-    height: clamp(540px, 100svh - 8.5rem, 860px);
+    height: clamp(530px, 100svh - 9.5rem, 860px);
   }
 
   .hero-words {

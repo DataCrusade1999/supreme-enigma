@@ -34,7 +34,7 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="site-header flex [reading-flow:flex-visual] flex-wrap items-center gap-x-4 px-(--site-gutter) py-2 text-lg font-bold md:gap-x-7">
+    <header className="site-header flex [reading-flow:flex-visual] flex-wrap items-center gap-x-4 px-(--site-gutter) py-3 text-lg font-bold md:gap-x-6 md:py-4 lg:gap-x-10">
       {pathname === "/" ? null : (
         <NextLink href="/" className="site-header-name inline-flex min-h-12 items-center text-xl font-extrabold">
           Ashutosh Pandey
@@ -46,7 +46,7 @@ export function SiteHeader() {
       <nav
         aria-label="Primary"
         ref={nav}
-        className={`relative flex gap-x-5 whitespace-nowrap max-md:[scrollbar-width:none] max-md:overflow-x-auto max-md:py-1 max-md:text-base md:gap-x-7 ${
+        className={`relative flex gap-x-5 whitespace-nowrap max-md:[scrollbar-width:none] max-md:overflow-x-auto max-md:py-1 max-md:text-base md:gap-x-5 lg:gap-x-9 ${
           pathname === "/" ? "min-w-0 flex-1" : "max-md:order-last max-md:w-full"
         }`}
       >

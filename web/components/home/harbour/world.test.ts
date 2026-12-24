@@ -1,4 +1,4 @@
-import { Matrix4, Mesh, type BufferGeometry } from "three";
+import { LineSegments, Matrix4, Mesh, type BufferGeometry } from "three";
 import { describe, expect, it } from "vitest";
 import { HarbourMaterial } from "./material";
 import { createWorld, fieldOfView, SHOTS, STOPS } from "./world";
@@ -6,9 +6,9 @@ import { projects } from "../../../content/projects";
 
 function drawn(world: ReturnType<typeof createWorld>, view: "harbour" | "voyage") {
   world.show(view);
-  const meshes: Mesh<BufferGeometry>[] = [];
+  const meshes: (Mesh<BufferGeometry> | LineSegments<BufferGeometry>)[] = [];
   world.scene.traverseVisible((object) => {
-    if (object instanceof Mesh) meshes.push(object);
+    if (object instanceof Mesh || object instanceof LineSegments) meshes.push(object);
   });
   return meshes;
 }

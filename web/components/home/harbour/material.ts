@@ -1,4 +1,4 @@
-import type { Matrix4 } from "three";
+import { Color, ShaderMaterial, type Matrix4 } from "three";
 import { RisoMaterial, type RisoMaterialParameters } from "@datacrusade1999/riso-tape/three";
 
 const POSITION = "vec4(position, 1.0)";
@@ -20,5 +20,37 @@ export class HarbourMaterial extends RisoMaterial {
     this.vertexShader = `attribute float part;\nuniform mat4 uParts[${parts.length}];\n${this.vertexShader
       .replace(POSITION, `uParts[int(part)] * ${POSITION}`)
       .replace(NORMAL, "normalMatrix * mat3(uParts[int(part)]) * normal")}`;
+  }
+}
+
+/**
+ * The key lines: every hard edge of the harbour, in one draw call. Each vertex
+ * knows its part and its ink, and each ink has a line colour.
+ */
+export class KeyLineMaterial extends ShaderMaterial {
+  constructor(parts: Matrix4[], colors: Color[]) {
+    super({
+      uniforms: { uParts: { value: parts }, uColors: { value: colors } },
+      vertexShader: `
+        attribute float part;
+        attribute float ink;
+        uniform mat4 uParts[${parts.length}];
+        uniform vec3 uColors[${colors.length}];
+        varying vec3 vColor;
+        void main() {
+          vColor = uColors[int(ink)];
+          gl_Position = projectionMatrix * modelViewMatrix * uParts[int(part)] * vec4(position, 1.0);
+          // In front of the faces it runs along.
+          gl_Position.z -= 0.0001 * gl_Position.w;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+        void main() {
+          gl_FragColor = vec4(vColor, 1.0);
+          #include <colorspace_fragment>
+        }
+      `,
+    });
   }
 }

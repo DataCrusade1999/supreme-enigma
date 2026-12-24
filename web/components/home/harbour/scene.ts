@@ -4,7 +4,7 @@ import { createWorld, fieldOfView, SHOTS, STOPS, WIDE, type Mode } from "./world
 
 /** Without mouse movement for this long, the picture stands still. */
 const IDLE_MS = 20_000;
-const MAX_RATIO = 1.5;
+const MAX_RATIO = 2;
 /** The lowest thing in the harbour: the bottom of the ship's near side. */
 const KEEL = new Vector3(0, -0.35, 6.1);
 

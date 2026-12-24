@@ -5,7 +5,7 @@ const REPO = "https://github.com/DataCrusade1999/supreme-enigma";
 
 export function SiteFooter() {
   return (
-    <footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 px-(--site-gutter) py-6">
+    <footer className="site-footer flex flex-wrap items-center justify-between gap-x-8 gap-y-2 px-(--site-gutter) py-8">
       <p>© {new Date().getFullYear()} Ashutosh Pandey</p>
       <p className="flex flex-wrap gap-x-6">
         <Link href={REPO}>Source</Link>

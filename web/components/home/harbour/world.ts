@@ -1,10 +1,13 @@
 import {
   BoxGeometry,
   BufferAttribute,
+  Color,
   ConeGeometry,
   CylinderGeometry,
+  EdgesGeometry,
   ExtrudeGeometry,
   Group,
+  LineSegments,
   MathUtils,
   Matrix4,
   Mesh,
@@ -18,7 +21,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RisoMaterial } from "@datacrusade1999/riso-tape/three";
-import { HarbourMaterial } from "./material";
+import { HarbourMaterial, KeyLineMaterial } from "./material";
 
 type Point = [number, number, number];
 type Pair = [ink: string, shade: string];
@@ -43,6 +46,22 @@ const INKS = {
 } satisfies Record<string, { day: Pair; night: Pair }>;
 
 type Ink = keyof typeof INKS;
+
+/** The line along each ink's edges, by day and by night. */
+const LINES: Record<Ink, [day: string, night: string]> = {
+  red: [INK, INK],
+  body: [PAPER, INK],
+  dark: [PAPER, PAPER],
+  steel: [PAPER, INK],
+  paper: [INK, BLUE],
+  accent: [PAPER, INK],
+  glass: [PAPER, INK],
+  quay: [INK, INK],
+};
+/** Edges flatter than this, in degrees, are the facets of something round. */
+const HARD_EDGE = 50;
+/** Finer than riso-tape's 2: the harbour is small, and coarse dots eat its shapes. */
+const DOT = 1;
 
 /** What moves, by its place in the list of matrices. */
 const FIXED = 0;
@@ -73,7 +92,10 @@ function bar(from: Point, to: Point, thickness: number) {
   at.position.copy(a).lerp(b, 0.5);
   at.lookAt(b);
   at.updateMatrix();
-  return new BoxGeometry(thickness, thickness, a.distanceTo(b)).applyMatrix4(at.matrix);
+  const made = new BoxGeometry(thickness, thickness, a.distanceTo(b)).applyMatrix4(at.matrix);
+  // Too thin to have lines along it.
+  made.userData.plain = true;
+  return made;
 }
 
 /** An outline given depth, centred on z. */
@@ -113,10 +135,21 @@ export function createWorld() {
     Ink,
     BufferGeometry[]
   >;
+  const inks = Object.keys(INKS) as Ink[];
+  const edges: BufferGeometry[] = [];
+  const mark = (geometry: BufferGeometry, name: string, value: number) => {
+    const { count } = geometry.attributes.position;
+    geometry.setAttribute(name, new BufferAttribute(new Float32Array(count).fill(value), 1));
+  };
   const add = (ink: Ink, part: number, ...list: BufferGeometry[]) => {
     for (const piece of list) {
-      const count = piece.attributes.position.count;
-      piece.setAttribute("part", new BufferAttribute(new Float32Array(count).fill(part), 1));
+      if (!piece.userData.plain) {
+        const lines = new EdgesGeometry(piece, HARD_EDGE);
+        mark(lines, "part", part);
+        mark(lines, "ink", inks.indexOf(ink));
+        if (lines.attributes.position.count > 0) edges.push(lines);
+      }
+      mark(piece, "part", part);
       pieces[ink].push(piece);
     }
   };
@@ -305,17 +338,21 @@ export function createWorld() {
     made.frustumCulled = false;
     return made;
   };
-  for (const ink of Object.keys(INKS) as Ink[]) {
-    materials[ink] = new HarbourMaterial(parts, { density: 1.15 });
+  for (const ink of inks) {
+    materials[ink] = new HarbourMaterial(parts, { density: 1.15, dot: DOT });
     scene.add(mesh(merge(pieces[ink]), materials[ink]));
   }
+  const lineColors = inks.map((ink) => new Color(LINES[ink][0]));
+  const keyLines = new LineSegments(mergeGeometries(edges), new KeyLineMaterial(parts, lineColors));
+  keyLines.frustumCulled = false;
+  scene.add(keyLines);
   materials.quay.density = 0.42;
   materials.paper.density = 0.6;
   materials.glass.tone = 0;
 
   // The sea ends behind the quay in the harbour view, and goes to the horizon
   // in the ship's.
-  const water = new RisoMaterial({ ink: "#00695c", shade: "#003f38", tone: 0.16 });
+  const water = new RisoMaterial({ ink: "#00695c", shade: "#003f38", tone: 0.16, dot: DOT });
   const near = mesh(new BoxGeometry(140, 1, 60).translate(20, -0.5, 16), water);
   const open = mesh(new BoxGeometry(900, 1, 900).translate(0, -0.52, 0), water);
   const waves: BufferGeometry[] = [];
@@ -362,7 +399,8 @@ export function createWorld() {
     ].map(([x, y, z]) => new Vector3(x, y, z)),
     setMode(mode: Mode) {
       night = mode === "night";
-      for (const ink of Object.keys(INKS) as Ink[]) {
+      inks.forEach((ink, i) => lineColors[i].set(LINES[ink][night ? 1 : 0]));
+      for (const ink of inks) {
         const [main, shade] = INKS[ink][mode];
         materials[ink].ink.set(main);
         materials[ink].shade = shade;
@@ -388,7 +426,7 @@ export function createWorld() {
     },
     dispose() {
       scene.traverse((object) => {
-        if (!(object instanceof Mesh)) return;
+        if (!(object instanceof Mesh || object instanceof LineSegments)) return;
         object.geometry.dispose();
         object.material.dispose();
       });
