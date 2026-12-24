@@ -106,8 +106,11 @@ red/green.
 A change to `lambda/` that is reverted within a day brings back an image that
 ECR still holds. ECR's lifecycle rule keeps the image pushed last, which is the
 reverted one, and would delete the other while the function runs it. The job
-stops instead of deploying. The function is still on the newest image, so the
-old one can go:
+stops instead of deploying.
+
+Compare the function's digest from Detect with the one tagged `$BRANCH-$KEY`.
+Usually they differ, and the function runs the newest image, so the old one can
+go:
 
 ```bash
 aws ecr batch-delete-image --repository-name bgm-looper-lambda \
@@ -116,6 +119,9 @@ aws ecr batch-delete-image --repository-name bgm-looper-lambda \
 
 `$BRANCH` and `$KEY` are the ones from Detect. Rerun the job: it copies the
 image from GHCR again, now as the newest.
+
+If they are the same, the newer image was copied but the function never moved to
+it. Delete the newer image's tag instead and rerun the job.
 
 ### Fallback — `workflow_dispatch`
 

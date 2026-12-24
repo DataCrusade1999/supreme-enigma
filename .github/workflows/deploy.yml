@@ -652,7 +652,7 @@ jobs:
             echo "wanted=true" >> "$GITHUB_OUTPUT"
           else
             echo "wanted=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Not deployed: $GITHUB_REF_NAME has moved on to build key $HEAD_KEY, which its own run deploys."
+            echo "::notice::Not deployed: $GITHUB_REF_NAME has moved on to build key $HEAD_KEY. That key's own run has to succeed for it to deploy."
           fi
 
       - name: Verify the image
