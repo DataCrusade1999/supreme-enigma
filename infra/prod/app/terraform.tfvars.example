@@ -1,3 +1,0 @@
-# Copy to terraform.tfvars (gitignored via *.tfvars). The app stacks need only the
-# Vercel token; every other secret belongs to infra/prod/account.
-vercel_api_token = "..."

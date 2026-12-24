@@ -13,8 +13,3 @@ variable "project_name" {
   type    = string
   default = "bgm-looper"
 }
-
-variable "vercel_api_token" {
-  type      = string
-  sensitive = true
-}

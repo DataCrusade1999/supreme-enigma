@@ -16,6 +16,9 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Changed
 
+- Terraform reads its secrets from each account's Parameter Store instead of GitHub
+  secrets and local files, and only the Terraform and administrator roles can
+  decrypt them (#666).
 - The Lambda image is built once, on `dev`, and signed. Stage and production check
   the signature and run the same image, byte for byte; each branch used to build
   its own (#670).

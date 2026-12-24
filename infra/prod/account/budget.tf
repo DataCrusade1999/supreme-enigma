@@ -7,7 +7,7 @@ resource "aws_sns_topic" "budget_alerts" {
 resource "aws_sns_topic_subscription" "budget_alerts_email" {
   topic_arn = aws_sns_topic.budget_alerts.arn
   protocol  = "email"
-  endpoint  = var.alert_email
+  endpoint  = data.aws_ssm_parameter.terraform["alert_email"].value
 }
 
 resource "aws_sns_topic_policy" "budget_alerts" {
