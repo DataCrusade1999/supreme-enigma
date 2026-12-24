@@ -369,7 +369,7 @@ def main() -> None:
                 "refused24h": sums[1],
                 "rateLimited24h": sums[2],
                 "distinctSources24h": int(stats["distinct-sources-24h"]),
-                "latencyAvgUs": round(float(stats["latency-avg1000"])),
+                "latencyAvgUs": round(float(stats["latency-dot-avg1000"])),
             }
             upstream = active_upstream(servers)
         except (KeyError, ValueError, TypeError) as e:

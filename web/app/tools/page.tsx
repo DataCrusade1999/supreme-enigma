@@ -1,12 +1,17 @@
-import Link from "next/link";
-import { CommandBar } from "../../components/site/CommandBar";
+import type { CSSProperties } from "react";
+import NextLink from "next/link";
+import { Link, ToolCard } from "@datacrusade1999/riso-tape/react";
+import { PageTitle } from "../../components/site/PageTitle";
+import { artStyle } from "../../components/tools/art";
+import { Band, Section } from "../../components/tools/Band";
+import { ToolFrame } from "../../components/tools/ToolFrame";
+import { ToolScene } from "../../components/tools/ToolScene";
+import type { ObjectId } from "../../components/tools/scene/objects";
+import { ToolIcon } from "../../components/tools/ToolIcon";
 import { ACCESS_EMAIL, requestAccessHref } from "../../lib/authz/access-request";
 import { describeGrant, myGrants } from "../../lib/authz/my-grants";
 import { visibleTools } from "../../lib/authz/visible-tools";
 
-// Outside the `(site)` route group like the tool pages themselves, so it gets
-// the root layout and no SiteHeader — the header's nav belongs to the public
-// portfolio, and this page is only ever seen from behind the gate.
 // The outcome /api/auth/callback passes on after Cognito's passkey page.
 const PASSKEY_MESSAGES: Record<string, string> = {
   added: "Passkey added. Use it the next time you sign in.",
@@ -24,117 +29,87 @@ export default async function ToolsPage({
   const grants = await myGrants();
 
   return (
-    <div className="flex min-h-screen flex-col font-ui">
-      <header className="flex items-center justify-between border-b-2 border-rule-heavy px-5 py-5 sm:px-10">
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-fg"
-        >
-          <span aria-hidden="true" className="block h-3.5 w-1 shrink-0 bg-accent" />
-          Ashutosh Pandey
-        </Link>
-        <span className="text-[0.6875rem] uppercase tracking-[0.16em] text-muted">
-          Tools
-        </span>
-      </header>
-
-      <main className="flex flex-1 flex-col px-5 py-14 sm:px-10">
-        <p className="text-xs uppercase tracking-[0.14em] text-muted">Private</p>
-        <h1 className="mt-3 font-display text-5xl leading-[0.95] sm:text-[5.25rem]">
-          Tools
-        </h1>
-        <div className="mt-5 border-b-2 border-rule-heavy" />
-
-        <p className="mt-[18px] max-w-[46ch] text-base leading-relaxed text-muted">
-          The tools this account can open.
-        </p>
-
+    <ToolFrame hub>
+      <div className="px-(--site-gutter) pt-5 pb-6 text-lg">
+        <PageTitle>Tools</PageTitle>
+        <p className="mt-5">The tools this account can open.</p>
         {passkeyMessage ? (
-          <p role="status" className="mt-6 text-sm text-fg">
+          <p role="status" className="mt-4 font-bold">
             {passkeyMessage}
           </p>
         ) : null}
-
         {tools.length === 0 ? (
-          <p className="mt-10 max-w-[52ch] text-base leading-relaxed text-muted">
+          <p className="mt-4 max-w-[52ch]">
             Nothing is open to this account yet. Write to{" "}
-            <a href={requestAccessHref("Access request")} className="text-accent hover:text-fg">
+            <Link inline href={requestAccessHref("Access request")}>
               {ACCESS_EMAIL}
-            </a>{" "}
+            </Link>{" "}
             to ask.
           </p>
         ) : null}
+      </div>
 
-        <ul className="mt-10 flex flex-col">
-          {tools.map((tool) => (
-            <li key={tool.href} className="border-b border-line">
-              <Link
-                href={tool.href}
-                className="group grid grid-cols-12 items-baseline gap-x-6 gap-y-2 py-7"
-              >
-                <span className="col-span-12 text-xs uppercase tracking-[0.14em] text-accent md:col-span-2">
-                  {tool.kind}
-                </span>
+      {tools.length > 0 ? (
+        <>
+          <div
+            aria-hidden="true"
+            className="tool-row"
+            style={{ "--tools": tools.length } as CSSProperties}
+          >
+            {tools.map((tool, i) => (
+              <span key={tool.id} className="tool-still" style={artStyle(tool.id)} data-look={i} />
+            ))}
+            <ToolScene view={{ tools: tools.map((tool) => tool.id as ObjectId) }} />
+          </div>
+          <div className="band tool-band tool-main tool-shelf" data-theme="light">
+            <ul className="tool-cards">
+              {tools.map((tool, i) => (
+                <li key={tool.href} data-look={i}>
+                  <ToolCard
+                    title={tool.name}
+                    description={tool.blurb}
+                    href={tool.href}
+                    linkComponent={NextLink}
+                    header={<ToolIcon tool={tool.id} kind={tool.kind} />}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </>
+      ) : null}
 
-                <span className="col-span-12 md:col-span-6 md:col-start-3">
-                  <span className="block text-base font-medium tracking-tight">
-                    {tool.name}
-                  </span>
-                  <span className="mt-1.5 block text-sm leading-relaxed text-muted">
-                    {tool.blurb}
-                  </span>
-                </span>
-
-                <span className="col-span-12 flex items-center gap-2.5 text-[0.6875rem] uppercase tracking-[0.16em] text-muted md:col-span-4 md:col-start-9 md:justify-end">
-                  {tool.href}
-                  {/* Same left-anchored nudge the site's other forward links
-                   * use, so a row reads as a destination rather than a card. */}
-                  <span
-                    aria-hidden="true"
-                    className="text-accent transition-transform duration-200 ease-out group-hover:translate-x-1.5 motion-reduce:transition-none"
-                  >
-                    →
-                  </span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-
-        {grants.length > 0 ? (
-          <section className="mt-9">
-            <h2 className="text-xs uppercase tracking-[0.14em] text-muted">Your grants</h2>
-            <ul className="mt-3 flex flex-col gap-1.5 text-sm">
+      {grants.length > 0 ? (
+        <Band kind="strong">
+          <Section label="Your grants">
+            <ul className="tool-list">
               {grants.map((grant) => (
                 <li key={grant.action}>{describeGrant(grant)}</li>
               ))}
             </ul>
-          </section>
-        ) : null}
+          </Section>
+        </Band>
+      ) : null}
 
-        <p className="mt-9 text-[0.8125rem] text-muted">
+      <div className="flex flex-wrap gap-x-10 gap-y-2 px-(--site-gutter) py-6 text-lg">
+        <p>
           {/* Through sign-in first: Cognito only adds a passkey for a user with
            * a live managed-login session, which outlasts ours by far less. The
            * owner entry, because /passkeys/add needs the native user's session,
            * not a Google one. */}
-          <a href="/api/auth/login?as=owner&next=%2Fapi%2Fauth%2Fpasskey" className="text-accent hover:text-fg">
+          <Link inline href="/api/auth/login?as=owner&next=%2Fapi%2Fauth%2Fpasskey">
             Add a passkey
-          </a>{" "}
+          </Link>{" "}
           for this device.
         </p>
-
-        <p className="mt-3 text-[0.8125rem] text-muted">
+        <p>
           Back to the{" "}
-          <Link href="/" className="text-accent hover:text-fg">
-            public site
+          <Link inline asChild>
+            <NextLink href="/">public site</NextLink>
           </Link>
           .
         </p>
-      </main>
-
-      {/* The tool pages each render their own, and this page is one more place
-        * the ⌘K rows are the fastest way across. */}
-      <CommandBar />
-    </div>
+      </div>
+    </ToolFrame>
   );
 }

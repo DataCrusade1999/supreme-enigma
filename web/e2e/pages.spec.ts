@@ -4,13 +4,16 @@ const PAGES = [
   { path: "/", heading: "Ashutosh Pandey" },
   { path: "/about", heading: "About" },
   { path: "/projects", heading: "Projects" },
+  { path: "/projects/this-website", heading: "This website" },
+  { path: "/projects/riso-tape", heading: "riso-tape" },
+  { path: "/projects/private-network", heading: "Private network" },
   { path: "/projects/bgm-looper", heading: "BGM Looper" },
   { path: "/resume", heading: "Resume" },
   { path: "/contact", heading: "Contact" },
   { path: "/blog", heading: "Blog" },
-  { path: "/blog/hello-world", heading: "Hello, World" },
+  { path: "/blog/everything-a-post-can-hold", heading: "Everything a post can hold" },
   { path: "/newsletter", heading: "Newsletter" },
-  { path: "/newsletter/hello-newsletter", heading: "Hello, newsletter" },
+  { path: "/newsletter/second-issue", heading: "The second issue" },
   { path: "/login", heading: "Sign in" },
 ];
 
@@ -20,6 +23,17 @@ for (const { path, heading } of PAGES) {
     await expect(
       page.getByRole("heading", { level: 1, name: heading }),
     ).toBeVisible();
+  });
+}
+
+for (const path of ["/no-such-page", "/projects/no-such-project"]) {
+  test(`${path} answers 404 with the menu and a way home`, async ({ page }) => {
+    const response = await page.goto(path);
+    expect(response!.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Primary" })).toHaveCount(1);
+    await page.getByRole("link", { name: "Go to the home page" }).click();
+    await expect(page).toHaveURL("/");
   });
 }
 

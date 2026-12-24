@@ -1,47 +1,54 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { usePathname } from "next/navigation";
 import { SiteHeader } from "./SiteHeader";
 
+vi.mock("next/navigation", () => ({ usePathname: vi.fn() }));
+
 describe("SiteHeader", () => {
-  it("renders nav links and the BGM Looper CTA", () => {
+  beforeEach(() => vi.mocked(usePathname).mockReturnValue("/about"));
+
+  it("lists the public pages, no tool, and no blog while it is empty", () => {
     render(<SiteHeader />);
-    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "About" })).toHaveAttribute("href", "/about");
-    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/projects");
-    expect(screen.getByRole("link", { name: "Resume" })).toHaveAttribute("href", "/resume");
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["Projects", "/projects"],
+      ["Newsletter", "/newsletter"],
+      ["Resume", "/resume"],
+      ["About", "/about"],
+      ["Contact", "/contact"],
+    ]);
+  });
+
+  it("lists the blog once it has a post", async () => {
+    vi.stubEnv("HAS_POSTS", "1");
+    vi.resetModules();
+    const { SiteHeader: WithPosts } = await import("./SiteHeader");
+    vi.unstubAllEnvs();
+    render(<WithPosts />);
     expect(screen.getByRole("link", { name: "Blog" })).toHaveAttribute("href", "/blog");
-    expect(screen.getByRole("link", { name: "Newsletter" })).toHaveAttribute(
-      "href",
-      "/newsletter",
-    );
-    expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "/contact");
-    expect(screen.getByRole("link", { name: "BGM Looper" })).toHaveAttribute(
-      "href",
-      "/tools/bgm-looper",
-    );
   });
 
-  // The command bar itself stays — Ctrl/Cmd+K still opens it everywhere. Only
-  // the header's visible affordance is gone, so the shortcut is unadvertised
-  // rather than removed.
-  it("advertises no command bar shortcut", () => {
-    render(<SiteHeader />);
-    expect(screen.queryByRole("button", { name: "Open command bar" })).toBeNull();
-    expect(screen.queryByText(/⌘K|Ctrl K/)).toBeNull();
+  it("starts with the name, linking home, except on the home page", () => {
+    const { rerender } = render(<SiteHeader />);
+    expect(screen.getByRole("link", { name: "Ashutosh Pandey" })).toHaveAttribute("href", "/");
+
+    vi.mocked(usePathname).mockReturnValue("/");
+    rerender(<SiteHeader />);
+    expect(screen.queryByRole("link", { name: "Ashutosh Pandey" })).not.toBeInTheDocument();
   });
 
-  it("gives every nav link a 44px hit target", () => {
+  it.each([
+    ["/projects", "page"],
+    ["/projects/riso-tape", "true"],
+  ])("marks the section %s is in", (path, current) => {
+    vi.mocked(usePathname).mockReturnValue(path);
     render(<SiteHeader />);
-    for (const label of [
-      "Home",
-      "About",
-      "Projects",
-      "Resume",
-      "Blog",
-      "Newsletter",
-      "Contact",
-    ]) {
-      expect(screen.getByRole("link", { name: label })).toHaveClass("min-h-11");
-    }
+    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", current);
+    expect(screen.getByRole("link", { name: "About" })).not.toHaveAttribute("aria-current");
   });
 });

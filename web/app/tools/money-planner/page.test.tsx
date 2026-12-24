@@ -134,7 +134,7 @@ describe("Money Planner page", () => {
       expect(screen.getByText(/spare a month, on average\./)).toBeInTheDocument(),
     );
 
-    fireEvent.change(screen.getByLabelText("Expense 1 repeats every"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Expense 1 repeats every (months)"), { target: { value: "" } });
 
     await waitFor(() =>
       expect(screen.queryByText(/spare a month, on average\./)).not.toBeInTheDocument(),

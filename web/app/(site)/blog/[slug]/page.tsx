@@ -1,30 +1,29 @@
 import { notFound } from "next/navigation";
-import { MDXRemote } from "next-mdx-remote/rsc";
 import { getReader } from "../../../../lib/keystatic-reader";
-import { PostBody } from "../../../../components/blog/PostBody";
+import { neighbours } from "../../../../lib/site/entries";
+import { EntryPage } from "../../../../components/reading/EntryPage";
+import { Markdown } from "../../../../components/reading/Markdown";
 
 export async function generateStaticParams() {
-  const reader = getReader();
-  const slugs = await reader.collections.blog.list();
+  const slugs = await getReader().collections.blog.list();
   return slugs.map((slug) => ({ slug }));
 }
 
-export default async function PostPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const reader = getReader();
-  const entry = await reader.collections.blog.read(slug);
-  if (!entry) {
-    notFound();
-  }
-  const mdxSource = await entry.content();
+  const { blog } = getReader().collections;
+  const entry = await blog.read(slug);
+  if (!entry) notFound();
 
   return (
-    <PostBody title={entry.title} date={entry.date ?? ""}>
-      <MDXRemote source={mdxSource} />
-    </PostBody>
+    <EntryPage
+      kind="post"
+      title={entry.title}
+      date={entry.date}
+      tags={entry.tags}
+      {...neighbours(await blog.all(), slug)}
+    >
+      <Markdown source={await entry.content()} />
+    </EntryPage>
   );
 }

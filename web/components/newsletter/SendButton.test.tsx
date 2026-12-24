@@ -29,6 +29,20 @@ describe("SendButton", () => {
     );
   });
 
+  it("says in words why a send was refused", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: "forbidden" }) }));
+    render(<SendButton slug="hello-newsletter" />);
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This account can't open that.");
+  });
+
+  it("offers to sign in again when the session has ended", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: "unauthorized" }) }));
+    render(<SendButton slug="hello-newsletter" />);
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("link", { name: "Sign in again" })).toBeInTheDocument();
+  });
+
   it("surfaces a rejected fetch instead of stranding the button", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
     render(<SendButton slug="hello-newsletter" />);
@@ -36,7 +50,18 @@ describe("SendButton", () => {
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent("Failed to fetch"),
     );
-    expect(screen.getByRole("button", { name: "Send" })).not.toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends once, however often it is pressed while sending", () => {
+    const fetchMock = vi.fn().mockReturnValue(new Promise(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<SendButton slug="hello-newsletter" />);
+    const button = screen.getByRole("button");
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("does not call fetch when the confirm dialog is declined", async () => {

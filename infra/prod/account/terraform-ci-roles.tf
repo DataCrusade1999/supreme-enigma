@@ -210,6 +210,12 @@ data "aws_iam_policy_document" "tf_apply_prod" {
     resources = ["arn:aws:events:${var.aws_region}:${local.account_id}:rule/${var.project_name}-*"]
   }
   statement {
+    # For the values infra/vpn will read from this stack (#668). The grant ships first.
+    sid       = "Parameters"
+    actions   = ["ssm:*"]
+    resources = ["arn:aws:ssm:${var.aws_region}:${local.account_id}:parameter/${var.project_name}/*"]
+  }
+  statement {
     sid     = "ProjectIam"
     actions = ["iam:*"]
     resources = [

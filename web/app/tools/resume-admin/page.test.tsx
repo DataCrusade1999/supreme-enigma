@@ -4,7 +4,7 @@ import ResumeAdminPage from "./page";
 
 // CommandBar (rendered here because the tool sits outside the (site) group)
 // calls useRouter, which has no app router mounted under jsdom.
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/tools/resume-admin" }));
 
 const VALID = {
   headline: { name: "A", title: "B", summary: "C" },
@@ -17,6 +17,14 @@ function choosePdf(name: string) {
   const input = screen.getByLabelText(/resume pdf/i, { selector: "input" });
   fireEvent.change(input, { target: { files: [file] } });
 }
+
+const drop = (name: string, type = "application/pdf") =>
+  fireEvent.drop(screen.getByRole("button", { name: /choose/i }).closest(".tool-drop")!, {
+    dataTransfer: { files: [new File(["%PDF"], name, { type })] },
+  });
+
+// riso-tape's buttons say they are disabled with aria-disabled, not `disabled`.
+const isOff = (button: HTMLElement | null) => button === null || button.getAttribute("aria-disabled") === "true";
 
 describe("Resume admin page", () => {
   beforeEach(() => {
@@ -49,7 +57,7 @@ describe("Resume admin page", () => {
 
     choosePdf("a.pdf");
     const save = await screen.findByRole("button", { name: /save draft/i });
-    await waitFor(() => expect(save).toBeEnabled());
+    await waitFor(() => expect(isOff(save)).toBe(false));
 
     choosePdf("b.pdf");
 
@@ -58,10 +66,11 @@ describe("Resume admin page", () => {
     // is nothing actionable until B's extraction returns.
     await waitFor(() => {
       const button = screen.queryByRole("button", { name: /save draft/i });
-      expect(button === null || (button as HTMLButtonElement).disabled).toBe(true);
+      expect(isOff(button)).toBe(true);
     });
     const publish = screen.queryByRole("button", { name: /^publish$/i });
-    expect(publish === null || (publish as HTMLButtonElement).disabled).toBe(true);
+    expect(isOff(publish)).toBe(true);
+    if (publish) fireEvent.click(publish);
     // Only the five calls above — no draft PUT slipped through.
     expect(fetchMock).toHaveBeenCalledTimes(5);
   });
@@ -96,17 +105,103 @@ describe("Resume admin page", () => {
 
     choosePdf("a.pdf");
     const save = await screen.findByRole("button", { name: /save draft/i });
-    await waitFor(() => expect(save).toBeEnabled());
+    await waitFor(() => expect(isOff(save)).toBe(false));
 
     choosePdf("b.pdf");
 
     await waitFor(() => expect(screen.getByText(/model was unreachable/i)).toBeInTheDocument());
     // Re-queried, not reused: clearing draftId unmounts the panel, so the
     // handle above is detached by now.
-    expect(screen.getByRole("button", { name: /save draft/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /^publish$/i })).toBeDisabled();
+    for (const name of [/save draft/i, /^publish$/i]) {
+      expect(isOff(screen.getByRole("button", { name }))).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name }));
+    }
     expect(screen.getByRole("textbox")).toHaveValue("");
     expect(fetchMock).toHaveBeenCalledTimes(6);
+  });
+
+  it("takes a dropped PDF, but not while another is being read", async () => {
+    const fetchMock = vi.fn().mockReturnValue(new Promise(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ResumeAdminPage />);
+
+    drop("a.pdf");
+    expect(await screen.findByText("a.pdf")).toBeInTheDocument();
+    drop("b.pdf");
+    expect(screen.queryByText("b.pdf")).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the draft and its edits when something other than a PDF is dropped", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", uploadUrl: "https://s3/A" }) })
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", resume: VALID }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ResumeAdminPage />);
+    choosePdf("a.pdf");
+    await screen.findByText("Read, check it");
+    const edited = JSON.stringify({ ...VALID, skills: [] });
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: edited } });
+
+    drop("picture.png", "image/png");
+    expect(screen.getByRole("alert")).toHaveTextContent("That file isn't a PDF.");
+    expect(screen.getByRole("textbox")).toHaveValue(edited);
+    expect(screen.getByText("a.pdf")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("takes no new file while a publish is running", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", uploadUrl: "https://s3/A" }) })
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", resume: VALID }) })
+      .mockReturnValue(new Promise(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ResumeAdminPage />);
+    choosePdf("a.pdf");
+    await screen.findByText("Read, check it");
+    fireEvent.click(screen.getByRole("button", { name: /^publish$/i }));
+    await screen.findByText("Publishing…");
+
+    drop("b.pdf");
+    expect(screen.queryByText("b.pdf")).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it("doesn't call a failed file read once something is typed", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", uploadUrl: "https://s3/A" }) })
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: false, status: 502, json: async () => ({ error: "the model was unreachable" }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ResumeAdminPage />);
+    choosePdf("a.pdf");
+    await screen.findByText(/model was unreachable/i);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "{" } });
+    expect(screen.queryByText("Read, check it")).not.toBeInTheDocument();
+    expect(screen.getByText(/model was unreachable/i)).toBeInTheDocument();
+  });
+
+  it("says what is wrong with an edit and keeps it from being saved", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", uploadUrl: "https://s3/A" }) })
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", resume: VALID }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ResumeAdminPage />);
+    choosePdf("a.pdf");
+    await screen.findByText("Read, check it");
+
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "{" } });
+    expect(screen.getByText("Not valid JSON")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /save draft/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^publish$/i }));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("surfaces a network failure during publish instead of wedging the page", async () => {
@@ -128,13 +223,13 @@ describe("Resume admin page", () => {
 
     choosePdf("a.pdf");
     const publish = await screen.findByRole("button", { name: /^publish$/i });
-    await waitFor(() => expect(publish).toBeEnabled());
+    await waitFor(() => expect(isOff(publish)).toBe(false));
 
     fireEvent.click(publish);
 
     await waitFor(() => expect(screen.getByText(/fetch failed/i)).toBeInTheDocument());
     expect(screen.queryByText(/publishing…/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^publish$/i })).toBeEnabled();
+    expect(isOff(screen.getByRole("button", { name: /^publish$/i }))).toBe(false);
   });
 
   it("shows the server's reason for a refused publish", async () => {
@@ -160,7 +255,7 @@ describe("Resume admin page", () => {
 
     choosePdf("a.pdf");
     const publish = await screen.findByRole("button", { name: /^publish$/i });
-    await waitFor(() => expect(publish).toBeEnabled());
+    await waitFor(() => expect(isOff(publish)).toBe(false));
 
     fireEvent.click(publish);
 
@@ -168,5 +263,51 @@ describe("Resume admin page", () => {
       expect(screen.getByText(/only available on deployed environments/i)).toBeInTheDocument(),
     );
     expect(screen.queryByText(/production deployment/i)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [false, 504],
+    [true, 200],
+  ])("says the extraction failed when the answer isn't JSON (ok: %s)", async (ok, status) => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", uploadUrl: "https://s3/A" }) })
+        .mockResolvedValueOnce({ ok: true })
+        .mockResolvedValueOnce({ ok, status, json: () => Promise.reject(new SyntaxError("Unexpected token")) }),
+    );
+    render(<ResumeAdminPage />);
+    choosePdf("a.pdf");
+    expect(await screen.findByText("Extraction failed.")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["the upload", 0],
+    ["reading it", 2],
+    ["saving the draft", 3],
+    ["publishing", 4],
+  ])("says in words why %s was refused", async (_, refusedAt) => {
+    const answers: unknown[] = [
+      { ok: true, json: async () => ({ draftId: "A", uploadUrl: "https://s3/A" }) },
+      { ok: true },
+      { ok: true, json: async () => ({ draftId: "A", resume: VALID }) },
+      { ok: true },
+      { ok: true },
+    ];
+    answers[refusedAt] = { ok: false, status: 401, json: async () => ({ error: "unauthorized" }) };
+    const fetchMock = vi.fn();
+    answers.forEach((answer) => fetchMock.mockResolvedValueOnce(answer));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<ResumeAdminPage />);
+    choosePdf("a.pdf");
+    if (refusedAt > 2) {
+      const publish = await screen.findByRole("button", { name: /^publish$/i });
+      await waitFor(() => expect(isOff(publish)).toBe(false));
+      fireEvent.click(publish);
+    }
+    expect(await screen.findByRole("alert")).toHaveTextContent("You've been signed out. Sign in again");
+    expect(screen.getByRole("link", { name: "Sign in again" })).toBeInTheDocument();
   });
 });

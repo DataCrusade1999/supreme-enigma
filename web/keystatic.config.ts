@@ -1,4 +1,5 @@
 import { config, fields, collection } from "@keystatic/core";
+import { pictures } from "./lib/site/pictures";
 
 export default config({
   storage: {
@@ -16,7 +17,7 @@ export default config({
         date: fields.date({ label: "Date" }),
         summary: fields.text({ label: "Summary" }),
         tags: fields.array(fields.text({ label: "Tag" }), { label: "Tags" }),
-        content: fields.mdx({ label: "Content" }),
+        content: fields.mdx({ label: "Content", options: { image: pictures("blog") } }),
       },
     }),
     newsletter: collection({
@@ -30,6 +31,7 @@ export default config({
         summary: fields.text({ label: "Summary" }),
         content: fields.mdx({
           label: "Content",
+          options: { image: pictures("newsletter") },
           description:
             "Plain Markdown only — no custom JSX components. This body is also sent as an email via Buttondown, which cannot render JSX.",
         }),

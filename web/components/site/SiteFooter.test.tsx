@@ -3,16 +3,17 @@ import { render, screen } from "@testing-library/react";
 import { SiteFooter } from "./SiteFooter";
 
 describe("SiteFooter", () => {
-  it("renders the copyright line and tech stack", () => {
+  it("has the copyright line and links to riso-tape, the source, the changelog and sign-in", () => {
     render(<SiteFooter />);
+    expect(screen.getByText(`© ${new Date().getFullYear()} Ashutosh Pandey`)).toBeInTheDocument();
+    expect(screen.getByText(/^Printed with/)).toHaveTextContent("Printed with riso-tape");
     expect(
-      screen.getByText(`© ${new Date().getFullYear()} Ashutosh Pandey`),
-    ).toBeInTheDocument();
-    // The stack is a wrapping list now, so each item is its own element rather
-    // than one interpunct-joined string.
-    for (const item of ["next", "vercel", "aws lambda", "python dsp"]) {
-      expect(screen.getByText(item)).toBeInTheDocument();
-    }
-    expect(screen.getAllByRole("listitem")).toHaveLength(4);
+      screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["riso-tape", "https://riso-tape.ashutosh-pandey.is-a.dev/"],
+      ["Source", "https://github.com/DataCrusade1999/supreme-enigma"],
+      ["Changelog", "https://github.com/DataCrusade1999/supreme-enigma/blob/main/CHANGELOG.md"],
+      ["Sign in", "/login"],
+    ]);
   });
 });

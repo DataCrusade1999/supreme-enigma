@@ -30,11 +30,10 @@ describe("COMMANDS", () => {
     ]);
   });
 
-  it("pins six commands for the empty command bar", () => {
+  it("pins five commands for the empty command bar, without the empty blog", () => {
     expect(COMMANDS.filter((command) => command.pinned).map((command) => command.id)).toEqual([
       "cd-projects",
       "cd-resume",
-      "cd-blog",
       "cd-contact",
       "cd-tools",
       "theme",

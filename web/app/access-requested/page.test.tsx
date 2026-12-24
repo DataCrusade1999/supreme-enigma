@@ -19,4 +19,9 @@ describe("AccessRequestedPage", () => {
   it.each(["/access-requested", "/access-denied"])("%s is not gated", (path) => {
     expect(isGatedPath(path)).toBe(false);
   });
+
+  it("shows the door on its chain", () => {
+    const { container } = render(<AccessRequestedPage />);
+    expect(container.querySelector("[data-door]")).toHaveAttribute("data-door", "chain");
+  });
 });

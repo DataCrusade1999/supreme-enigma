@@ -166,7 +166,7 @@ resource "vercel_project_environment_variable" "resume_bucket_name" {
 resource "vercel_project_environment_variable" "openrouter_api_key" {
   project_id = vercel_project.looper.id
   key        = "OPENROUTER_API_KEY"
-  value      = var.openrouter_api_key
+  value      = data.aws_ssm_parameter.terraform["openrouter_api_key"].value
   target     = ["production"]
   sensitive  = true
 }

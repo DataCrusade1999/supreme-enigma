@@ -7,6 +7,10 @@ export default defineConfig({
   reporter: [["list"], ["json", { outputFile: "playwright-results.json" }]],
   use: {
     baseURL: "http://localhost:3100",
+    // Whether the home page gets its 3D harbour depends on the machine, so the
+    // tests take the drawings, which reduced motion always does. harbour.spec.ts
+    // turns motion back on.
+    contextOptions: { reducedMotion: "reduce" },
   },
   webServer: {
     command: "npm run build && npm run start -- -p 3100",
@@ -21,6 +25,8 @@ export default defineConfig({
       // in-process; there is no Verified Permissions or Cognito under e2e.
       AUTHZ_MODE: "local",
       COOKIE_SECRET: "devsecret",
+      // Sample posts and issues: content/ may have none.
+      CONTENT_ROOT: "e2e/sample",
       // `next build` hard-fails without all three of these while collecting
       // page data for /api/keystatic/[...params] — dummy values are enough,
       // real ones are only needed to authenticate against GitHub.

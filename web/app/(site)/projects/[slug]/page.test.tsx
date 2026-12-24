@@ -14,8 +14,10 @@ vi.mock("../../../../content/projects", async (importOriginal) => {
       {
         slug: "with-gif",
         name: "With Gif",
-        description: "A fixture project that has a demo recording.",
-        href: "/tools/with-gif",
+        summary: "A fixture project that has a demo recording.",
+        about: ["It has a recording."],
+        links: [{ label: "Open the tool", href: "/tools/with-gif" }],
+        builtWith: ["Tape"],
         demoGif: "/demos/with-gif.gif",
       },
     ],
@@ -68,6 +70,28 @@ describe("ProjectDetailPage", () => {
       expect.stringContaining("Beat-aligned loop point"),
       expect.stringContaining("50 ms"),
     ]);
+  });
+
+  it.each(["this-website", "riso-tape", "private-network"])(
+    "shows none of BGM Looper's details on %s",
+    async (slug) => {
+      const { container } = render(
+        await ProjectDetailPage({ params: Promise.resolve({ slug }) }),
+      );
+      expect(container.textContent).not.toMatch(/LUFS|crossfade|top_db|Python 3\.12|Open the tool/i);
+    },
+  );
+
+  it("links to riso-tape's site in a way search engines follow", async () => {
+    render(await ProjectDetailPage({ params: Promise.resolve({ slug: "riso-tape" }) }));
+
+    const link = screen.getByRole("link", { name: "Open riso-tape's site" });
+    expect(link).toHaveAttribute("href", "https://riso-tape.ashutosh-pandey.is-a.dev/");
+    expect(link.getAttribute("rel") ?? "").not.toContain("nofollow");
+    expect(screen.getByRole("link", { name: "Read the source" })).toHaveAttribute(
+      "href",
+      "https://github.com/DataCrusade1999/riso-tape",
+    );
   });
 
   it("renders the demo GIF when the project sets one", async () => {

@@ -50,6 +50,22 @@ describe("/api/vpn", () => {
     expect(body.desired.version).toBe(1);
   });
 
+  // The client builds the config from this report, not its polled copy (#642).
+  it("add and reissue return the server report the write read", async () => {
+    const store = getVpnStore()!;
+    const before = (await store.read({ consistent: true })).server;
+    const added = await (
+      await POST(req("/api/vpn/peers", json({ name: "phone", publicKey: key(1) })))
+    ).json();
+    expect(added.server).toEqual(before);
+    // The fake server applies each write, so the reissue reads a newer report than the add did.
+    const current = (await store.read({ consistent: true })).server;
+    expect(current).not.toEqual(before);
+    const id = added.peer.id;
+    const res = await REISSUE(req(`/api/vpn/peers/${id}/reissue`, json({ publicKey: key(2) })), ctx(id));
+    expect((await res.json()).server).toEqual(current);
+  });
+
   it("POST /api/vpn/peers refuses a name with a newline", async () => {
     const res = await POST(
       req("/api/vpn/peers", json({ name: "a\nPostUp = rm -rf /", publicKey: key(1) })),

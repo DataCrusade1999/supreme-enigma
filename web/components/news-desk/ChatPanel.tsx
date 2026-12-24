@@ -1,10 +1,18 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { Button, TextField } from "@datacrusade1999/riso-tape/react";
 import type { AnswerEvent, AskEvent, ChartQuery } from "../../lib/news-desk/chat-types";
 import { readNdjson } from "../../lib/news-desk/ndjson";
 import type { IndicatorValue } from "../../lib/news-desk/types";
-import { LineChart } from "./LineChart";
+import { errorText, isRefusal } from "../../lib/refusals";
+import { Card } from "../tools/Band";
+import { ErrorText } from "../tools/ErrorText";
+import { SeriesChart } from "./SeriesChart";
+
+/** For ErrorText: a refusal keeps its code; any other failure says what it stopped. */
+const failure = (what: string, error: unknown, status: number) =>
+  isRefusal(error) ? error : `${what}: ${errorText(error) ?? `status ${status}`}`;
 
 type Entry = { id: number; question: string; steps: string[]; answer?: AnswerEvent; error?: string; done: boolean };
 
@@ -35,7 +43,7 @@ export function ChatPanel({ onPinned }: { onPinned: (row: IndicatorValue) => voi
       });
       if (!res.ok || !res.body) {
         const body = await res.json().catch(() => null);
-        update(id, (e) => ({ ...e, error: `Could not ask: ${body?.error ?? `status ${res.status}`}` }));
+        update(id, (e) => ({ ...e, error: failure("Could not ask", body?.error, res.status) }));
         return;
       }
       await readNdjson(res.body, (raw) => {
@@ -53,68 +61,53 @@ export function ChatPanel({ onPinned }: { onPinned: (row: IndicatorValue) => voi
 
   return (
     <>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="fixed right-6 bottom-6 z-20 rounded-md border border-rule bg-bg px-4 py-2 text-sm text-fg shadow"
-      >
+      <Button aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         Ask MoSPI
-      </button>
+      </Button>
       {open && (
-        <section
-          aria-label="Ask MoSPI"
-          className="fixed right-4 bottom-20 z-20 flex max-h-[70vh] w-[min(28rem,calc(100vw-2rem))] flex-col border border-rule bg-bg shadow-lg"
-        >
-          <div className="flex items-center justify-between border-b border-rule px-4 py-2">
-            <h2 className="text-sm font-semibold text-fg">Ask MoSPI</h2>
-            <button type="button" onClick={() => setOpen(false)} className="text-sm text-muted">
-              Close
-            </button>
-          </div>
-          <div className="flex-1 space-y-5 overflow-y-auto px-4 py-3">
-            {entries.length === 0 && (
-              <p className="text-sm text-muted">Ask about Indian official statistics: prices, output, jobs, national accounts.</p>
-            )}
-            {entries.map((e) => (
-              <article key={e.id}>
-                <p className="text-sm font-medium text-fg">{e.question}</p>
-                {e.steps.length > 0 && (
-                  <ul className="mt-1 text-xs text-muted">
-                    {e.steps.map((s, i) => (
-                      <li key={i}>{s}</li>
-                    ))}
-                  </ul>
-                )}
-                {e.answer && (
-                  <>
-                    <p className="mt-2 text-sm whitespace-pre-wrap text-fg">{e.answer.text}</p>
-                    {e.answer.chart && <LineChart {...e.answer.chart} />}
-                    {e.answer.pinnable && e.answer.query && <PinForm query={e.answer.query} onPinned={onPinned} />}
-                  </>
-                )}
-                {e.error && <p className="mt-2 text-sm text-accent">{e.error}</p>}
-              </article>
-            ))}
-          </div>
-          <form onSubmit={submit} className="flex gap-2 border-t border-rule px-4 py-3">
-            <input
-              aria-label="Question"
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Each question is answered on its own."
-              maxLength={500}
-              className="min-w-0 flex-1 rounded-md border border-rule bg-bg px-2 py-1.5 text-sm text-fg"
-            />
-            <button
-              type="submit"
-              disabled={busy}
-              className="rounded-md border border-rule px-3 py-1.5 text-sm text-fg disabled:opacity-50"
-            >
-              Ask
-            </button>
-          </form>
-        </section>
+        <Card className="tool-chat">
+          <section aria-label="Ask MoSPI" className="flex min-h-0 flex-1 flex-col gap-4">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="tool-heading">Ask MoSPI</h2>
+              <Button variant="ghost" onClick={() => setOpen(false)}>Close</Button>
+            </div>
+            <div className="tool-chat-answers">
+              {entries.length === 0 && (
+                <p>Ask about Indian official statistics: prices, output, jobs, national accounts.</p>
+              )}
+              {entries.map((e) => (
+                <article key={e.id} className="flex flex-col gap-3">
+                  <h3 className="text-xl">{e.question}</h3>
+                  {e.steps.length > 0 && (
+                    <ul className="tool-note">
+                      {e.steps.map((s, i) => (
+                        <li key={i}>{s}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {e.answer && (
+                    <>
+                      <p className="whitespace-pre-wrap">{e.answer.text}</p>
+                      {e.answer.chart && <SeriesChart {...e.answer.chart} />}
+                      {e.answer.pinnable && e.answer.query && <PinForm query={e.answer.query} onPinned={onPinned} />}
+                    </>
+                  )}
+                  {e.error && <p className="tool-error"><ErrorText error={e.error} /></p>}
+                </article>
+              ))}
+            </div>
+            <form onSubmit={submit} className="tool-chat-ask">
+              <TextField
+                label="Question"
+                helper="Each question is answered on its own."
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                maxLength={500}
+              />
+              <Button type="submit" variant="primary" disabled={busy}>Ask</Button>
+            </form>
+          </section>
+        </Card>
       )}
     </>
   );
@@ -126,6 +119,8 @@ function PinForm({ query, onPinned }: { query: ChartQuery; onPinned: (row: Indic
 
   async function pin(event: FormEvent) {
     event.preventDefault();
+    // Enter in the field submits even while the button is disabled.
+    if (status.saving || !label.trim()) return;
     setStatus({ saving: true });
     const { title: _title, ...rest } = query;
     void _title;
@@ -137,7 +132,7 @@ function PinForm({ query, onPinned }: { query: ChartQuery; onPinned: (row: Indic
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) {
-        setStatus({ saving: false, message: `Could not pin: ${body?.error ?? `status ${res.status}`}` });
+        setStatus({ saving: false, message: failure("Could not pin", body?.error, res.status) });
         return;
       }
       onPinned(body.indicator as IndicatorValue);
@@ -147,24 +142,14 @@ function PinForm({ query, onPinned }: { query: ChartQuery; onPinned: (row: Indic
     }
   }
 
-  if (status.done) return <p className="mt-2 text-xs text-muted">{status.message}</p>;
+  if (status.done) return <p className="font-bold">{status.message}</p>;
   return (
-    <form onSubmit={pin} className="mt-2 flex flex-wrap items-center gap-2">
-      <input
-        aria-label="Indicator name"
-        value={label}
-        onChange={(e) => setLabel(e.target.value)}
-        maxLength={80}
-        className="min-w-0 flex-1 rounded-md border border-rule bg-bg px-2 py-1 text-xs text-fg"
-      />
-      <button
-        type="submit"
-        disabled={status.saving || !label.trim()}
-        className="rounded-md border border-rule px-2 py-1 text-xs text-fg disabled:opacity-50"
-      >
-        Pin
-      </button>
-      {status.message && <p className="w-full text-xs text-accent">{status.message}</p>}
+    <form onSubmit={pin} className="flex flex-col gap-3">
+      <div className="tool-chat-pin">
+        <TextField label="Indicator name" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} />
+        <Button type="submit" disabled={status.saving || !label.trim()}>Pin</Button>
+      </div>
+      {status.message && <p className="tool-error"><ErrorText error={status.message} /></p>}
     </form>
   );
 }

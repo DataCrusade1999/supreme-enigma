@@ -48,20 +48,19 @@ test("the News Desk fits a phone screen without scrolling sideways", async ({ pa
   expect(scrollWidth).toBeLessThanOrEqual(390);
 });
 
-test("the indicator panel starts no higher than its column on desktop", async ({ page, baseURL }) => {
-  // With few headlines the grid row is only as tall as the panel, so a centring
-  // transform would lift the panel over the refresh bar above it.
-  await page.setViewportSize({ width: 1440, height: 900 });
+test("the indicators are beside the headlines on a wide screen and above them on a phone", async ({ page, baseURL }) => {
   await signIn(page, baseURL!);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/tools/news-desk");
-  const panel = page.getByText("Indicators load on the next Refresh.");
-  await expect(panel).toBeVisible();
+  const indicators = page.locator("aside");
+  const headlines = page.getByText(/Storage is not configured here/);
+  await expect(headlines).toBeVisible();
 
-  const panelTop = (await panel.boundingBox())!.y;
-  const refreshBottom = await page
-    .getByRole("button", { name: "Refresh" })
-    .evaluate((b) => b.parentElement!.getBoundingClientRect().bottom);
-  const columnTop = await page.locator("aside").evaluate((a) => a.getBoundingClientRect().top);
-  expect(panelTop).toBeGreaterThanOrEqual(columnTop);
-  expect(panelTop).toBeGreaterThan(refreshBottom);
+  const box = async (l: typeof headlines) => (await l.boundingBox())!;
+  expect((await box(indicators)).x).toBeGreaterThan((await box(headlines)).x + (await box(headlines)).width);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await box(indicators)).y + (await box(indicators)).height).toBeLessThan(
+    (await box(headlines)).y,
+  );
 });

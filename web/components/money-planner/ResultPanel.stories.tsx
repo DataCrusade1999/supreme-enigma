@@ -4,7 +4,7 @@ import { ResultPanel } from "./ResultPanel";
 const meta = {
   title: "MoneyPlanner/ResultPanel",
   component: ResultPanel,
-  args: { targetName: "Camera", today: "2026-09-19" },
+  args: { targetName: "Camera", price: 120000, net: 32000, today: "2026-09-19" },
 } satisfies Meta<typeof ResultPanel>;
 
 export default meta;

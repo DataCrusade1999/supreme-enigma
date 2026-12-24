@@ -220,7 +220,7 @@ def test_main_with_both_sources_up_writes_the_item_and_state(monkeypatch, tmp_pa
     assert len(item["pihole"]["topBlocked"]) == len(pihole[1]["domains"][:10])
     assert item["dot"]["queries24h"] == 0  # first run has no previous counters: delta 0
     assert item["dot"]["distinctSources24h"] == stats["distinct-sources-24h"]
-    assert item["dot"]["latencyAvgUs"] == round(stats["latency-avg1000"])
+    assert item["dot"]["latencyAvgUs"] == 14413  # latency-dot-avg1000, not the UDP latency-avg1000
     assert item["upstream"] == "unbound"
     assert item["history"]["tenMin"]["step"] == 600 and item["history"]["hourly"]["step"] == 3600
     assert state["counters"] == {k: stats[k] for k in ("dot-queries", "sni-refused", "rate-limited")}

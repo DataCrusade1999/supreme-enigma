@@ -912,27 +912,27 @@ ${A}╰────────────────────────�
    ${A} 8${N}  Pi-hole off ${D}(no ad blocking)${N}
    ${A} 9${N}  Pi-hole on
    ${A}10${N}  Install Pi-hole ${D}(copy and run setup)${N}
-   ${A}18${N}  Private DNS status
-   ${A}19${N}  Private DNS rotate hostname
-   ${A}20${N}  Install Private DNS ${D}(copy and run setup)${N}
+   ${A}11${N}  Private DNS status
+   ${A}12${N}  Private DNS rotate hostname
+   ${A}13${N}  Install Private DNS ${D}(copy and run setup)${N}
 
   ${C_B}SES test emails${N} ${D}(AWS dev and stage)${N}
-   ${A}11${N}  Whitelist an email
-   ${A}12${N}  Check an email's status
-   ${A}13${N}  List identities
-   ${A}14${N}  Remove an email
-   ${A}15${N}  Clear an email's suppression
+   ${A}14${N}  Whitelist an email
+   ${A}15${N}  Check an email's status
+   ${A}16${N}  List identities
+   ${A}17${N}  Remove an email
+   ${A}18${N}  Clear an email's suppression
 
   ${C_B}Setup${N}
-   ${A}16${N}  Doctor ${D}(tools, sessions, allowlist)${N}
-   ${A}17${N}  Sign in ${D}(AWS + Oracle)${N}
+   ${A}19${N}  Doctor ${D}(tools, sessions, allowlist)${N}
+   ${A}20${N}  Sign in ${D}(AWS + Oracle)${N}
    ${A} q${N}  Quit
 
 EOF
     read -r -p "${A}❯${N} " c || return 0
     ENV_ARG=both DEEP=0
     case "$c" in
-      11 | 12 | 14 | 15)
+      14 | 15 | 17 | 18)
         read -r -p "  AWS environment ${D}[both/dev/stage]${N} (both): " a
         ENV_ARG=${a:-both}
         ;;
@@ -948,16 +948,16 @@ EOF
       8) run cmd_pihole off ;;
       9) run cmd_pihole on ;;
       10) run cmd_pihole install ;;
-      18) run cmd_dns status ;;
-      19) run cmd_dns rotate ;;
-      20) run cmd_dns install ;;
-      11) run cmd_ses add ;;
-      12) run cmd_ses status ;;
-      13) run cmd_ses list ;;
-      14) run cmd_ses remove ;;
-      15) run cmd_ses unsuppress ;;
-      16) run cmd_doctor ;;
-      17) run cmd_login all ;;
+      11) run cmd_dns status ;;
+      12) run cmd_dns rotate ;;
+      13) run cmd_dns install ;;
+      14) run cmd_ses add ;;
+      15) run cmd_ses status ;;
+      16) run cmd_ses list ;;
+      17) run cmd_ses remove ;;
+      18) run cmd_ses unsuppress ;;
+      19) run cmd_doctor ;;
+      20) run cmd_login all ;;
       q | Q | "") return 0 ;;
       *) echo "unknown choice: $c" ;;
     esac
