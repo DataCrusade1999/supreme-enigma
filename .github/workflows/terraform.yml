@@ -5,7 +5,9 @@
 # One job per event: GitHub bills each job rounded up to a minute (#320). The one
 # exception is a PR's `comment` job, which keeps the PR-write token away from every
 # step that runs the PR's code (#400).
-# Secrets go only to the steps that run Terraform, never workflow-wide (#400).
+# The stacks read their secrets from Parameter Store (#666). TF_VAR_ALERT_EMAIL is no
+# Terraform input: it is here so Actions masks the owner's address in the public logs
+# and the comments can be redacted. Give it to those steps only, never workflow-wide (#400).
 # Never upload or print a plan's JSON — it holds sensitive values in plain text.
 name: Terraform
 
@@ -41,8 +43,8 @@ env:
 
 jobs:
   plan:
-    # Dependabot's runs get neither these secrets nor an OIDC token. Its Terraform
-    # bumps land through an owner-opened batch PR (merging-a-pr skill), which is planned.
+    # Dependabot's runs get no OIDC token. Its Terraform bumps land through an
+    # owner-opened batch PR (merging-a-pr skill), which is planned.
     if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -81,9 +83,6 @@ jobs:
         id: plan
         env:
           BASE: ${{ github.base_ref }}
-          TF_VAR_vercel_api_token: ${{ secrets.TF_VAR_VERCEL_API_TOKEN }}
-          TF_VAR_openrouter_api_key: ${{ secrets.TF_VAR_OPENROUTER_API_KEY }}
-          TF_VAR_google_client_secret: ${{ secrets.TF_VAR_GOOGLE_CLIENT_SECRET }}
           TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
         run: |
           mkdir -p plans
@@ -199,9 +198,6 @@ jobs:
         env:
           CONFIRM: ${{ inputs.confirm }}
           STACKS: ${{ steps.stacks.outputs.stacks }}
-          TF_VAR_vercel_api_token: ${{ secrets.TF_VAR_VERCEL_API_TOKEN }}
-          TF_VAR_openrouter_api_key: ${{ secrets.TF_VAR_OPENROUTER_API_KEY }}
-          TF_VAR_google_client_secret: ${{ secrets.TF_VAR_GOOGLE_CLIENT_SECRET }}
           TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
         run: |
           for s in $STACKS; do
@@ -244,9 +240,6 @@ jobs:
         env:
           CONFIRM: ${{ inputs.confirm }}
           STACKS: ${{ steps.stacks.outputs.stacks }}
-          TF_VAR_vercel_api_token: ${{ secrets.TF_VAR_VERCEL_API_TOKEN }}
-          TF_VAR_openrouter_api_key: ${{ secrets.TF_VAR_OPENROUTER_API_KEY }}
-          TF_VAR_google_client_secret: ${{ secrets.TF_VAR_GOOGLE_CLIENT_SECRET }}
           TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
         run: |
           for s in $STACKS; do
@@ -288,9 +281,6 @@ jobs:
           key: tf-plugins-${{ hashFiles('main/infra/**/.terraform.lock.hcl') }}
       - name: Plan every stack from the branch that applies it
         env:
-          TF_VAR_vercel_api_token: ${{ secrets.TF_VAR_VERCEL_API_TOKEN }}
-          TF_VAR_openrouter_api_key: ${{ secrets.TF_VAR_OPENROUTER_API_KEY }}
-          TF_VAR_google_client_secret: ${{ secrets.TF_VAR_GOOGLE_CLIENT_SECRET }}
           TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
         run: |
           mkdir -p "$TF_PLUGIN_CACHE_DIR" plans

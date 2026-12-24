@@ -7,6 +7,11 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Changed
+
+- The Terraform workflow no longer gets GitHub copies of the Vercel token, the
+  OpenRouter key and the Google client secret (#666).
+
 ## [1.19.0] - 2026-12-24
 
 ### Added

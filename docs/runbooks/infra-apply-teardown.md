@@ -62,11 +62,9 @@ not shown as you type, and the temporary file is deleted either way):
 )
 ```
 
-Set the repository secret to the same value too, for example
-`gh secret set TF_VAR_OPENROUTER_API_KEY`, for as long as `terraform.yml` passes
-it. `stage` and `main` apply with the repository secrets until #666 has reached
-them, and the workflow uses `TF_VAR_ALERT_EMAIL` to hide the owner's address in
-public logs and comments.
+If you change `alert_email`, set the repository secret to the same value too, with
+`gh secret set TF_VAR_ALERT_EMAIL`. Terraform doesn't read it: the workflow uses it
+to hide the owner's address in public logs and comments.
 
 A new value reaches Vercel or Cognito on the stack's next apply. Dispatch it for
 each affected stack: `gh workflow run terraform.yml --ref dev -f stack=dev/app`.
