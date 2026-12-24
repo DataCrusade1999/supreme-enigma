@@ -126,11 +126,14 @@ export default function Home() {
       }
       const { key, uploadUrl } = await urlRes.json();
 
-      await fetch(uploadUrl, {
+      const put = await fetch(uploadUrl, {
         method: "PUT",
         body: picked,
         headers: { "Content-Type": picked.type },
       });
+      // Processing uses up one of a member's grants, so it must not start
+      // without a file.
+      if (!put.ok) throw new Error("The upload was rejected by storage.");
 
       setStatus("processing");
       const processRes = await fetch("/api/looper/process", {

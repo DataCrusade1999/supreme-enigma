@@ -269,4 +269,82 @@ describe("AccessAdmin", () => {
     render(<AccessAdmin />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load users");
   });
+
+  it.each([
+    ["the request fails", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["the answer isn't JSON", async () => ({ ok: true, json: () => Promise.reject(new SyntaxError("Unexpected token")) })],
+  ])("stops loading and says so when %s", async (_, answer) => {
+    fetchMock.mockImplementationOnce(answer);
+    render(<AccessAdmin />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load users");
+    expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
+  });
+
+  it("ignores a reload that fails after a newer one started", async () => {
+    render(<AccessAdmin />);
+    await screen.findByText("pending@example.com");
+    let failReload = () => {};
+    fetchMock
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) })
+      .mockReturnValueOnce(new Promise((_, reject) => { failReload = () => reject(new TypeError("Failed to fetch")); }));
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss pending@example.com" }));
+    await waitFor(() => expect(screen.queryByText("pending@example.com")).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole("button", { name: "Remove other@example.com" }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => u === "/api/access/users")).toHaveLength(3));
+    failReload();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("says so when a change's request fails, and lets it be tried again", async () => {
+    render(<AccessAdmin />);
+    const approve = await screen.findByRole("button", { name: "Approve pending@example.com" });
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await userEvent.click(approve);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The change failed.");
+    expect(screen.queryByText("Approving…")).not.toBeInTheDocument();
+    await userEvent.click(approve);
+    expect(fetchMock.mock.calls.filter(([u]) => u === "/api/access/members")).toHaveLength(2);
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("reloads the list after a change whose answer was lost", async () => {
+    render(<AccessAdmin />);
+    const approve = await screen.findByRole("button", { name: "Approve pending@example.com" });
+    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ users: directory.users.map((u) => (u.sub === "p" ? { ...u, status: "member" } : u)) }),
+    });
+    await userEvent.click(approve);
+    const members = screen.getByRole("region", { name: "Members" });
+    expect(await within(members).findByText("pending@example.com")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("The change failed.");
+  });
+
+  it("keeps saying the change failed when the reload after it fails too", async () => {
+    render(<AccessAdmin />);
+    const approve = await screen.findByRole("button", { name: "Approve pending@example.com" });
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    await userEvent.click(approve);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The change failed.");
+  });
+
+  it("drops the loading error once a later reload succeeds", async () => {
+    let failReload = () => {};
+    let answerSecond = () => {};
+    render(<AccessAdmin />);
+    await screen.findByText("pending@example.com");
+    fetchMock
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) }) // dismiss
+      .mockReturnValueOnce(new Promise((_, reject) => { failReload = () => reject(new TypeError("Failed to fetch")); })) // its reload
+      .mockReturnValueOnce(new Promise((resolve) => { answerSecond = () => resolve({ ok: true, json: async () => ({ ok: true }) }); })) // remove
+      .mockResolvedValueOnce({ ok: true, json: async () => directory }); // its reload
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss pending@example.com" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove other@example.com" }));
+    failReload();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load users");
+    answerSecond();
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
 });

@@ -21,6 +21,8 @@ import { Band, Section } from "../tools/Band";
 
 type Row = AccessUser & { status: AccessStatus; grants: Grant[] };
 
+const LOAD_FAILED = "Couldn't load users.";
+
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 /** The two cells of a grant, and whether it still opens anything. */
@@ -46,16 +48,21 @@ export function AccessAdmin() {
 
   const load = useCallback(async () => {
     const n = ++latestLoad.current;
-    const res = await fetch("/api/access/users");
-    if (n !== latestLoad.current) return;
-    if (!res.ok) {
-      setError("Couldn't load users.");
-      return;
+    try {
+      const res = await fetch("/api/access/users");
+      if (n !== latestLoad.current) return;
+      if (!res.ok) {
+        setError((e) => e ?? LOAD_FAILED);
+        return;
+      }
+      const { users } = await res.json();
+      if (n !== latestLoad.current) return;
+      setUsers(users);
+      setError((e) => (e === LOAD_FAILED ? null : e));
+      setNow(Math.floor(Date.now() / 1000));
+    } catch {
+      if (n === latestLoad.current) setError((e) => e ?? LOAD_FAILED);
     }
-    const { users } = await res.json();
-    if (n !== latestLoad.current) return;
-    setUsers(users);
-    setNow(Math.floor(Date.now() / 1000));
   }, []);
 
   useEffect(() => {
@@ -88,6 +95,11 @@ export function AccessAdmin() {
       setUsers((rows) => (rows ? apply(rows, body) : rows));
       void load();
       return true;
+    } catch {
+      setError("The change failed.");
+      // The server may have saved it before the connection dropped.
+      void load();
+      return false;
     } finally {
       setBusy((b) => {
         const rest = { ...b };

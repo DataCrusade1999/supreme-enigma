@@ -56,6 +56,10 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Fixed
 
+- BGM Looper stops and says so when storage refuses the upload. It went on to
+  the processing step, which used up one of a member's grants and showed the
+  wrong error. Access shows an error when its list or a change fails to reach
+  the server; it said "Loading…" for ever, or nothing (#700).
 - A picture added to a post or an issue in the content editor shows on the page
   and in the email. It was saved where the site doesn't serve it, and an email
   needs the full address, which links to the site's own pages now get too (#703).
