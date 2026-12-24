@@ -141,7 +141,8 @@ The scene lives in `web/components/home/`, not in riso-tape.
 ## Every other page
 
 - **Header, footer, about, projects, contact, resume and newsletter pages:** the home page's header, footer, paper and colours, with riso-tape components and no 3D (call).
-- **Blog posts and `/resume.pdf`:** plain Overprint, in riso-tape's own light and dark, without creases or grain (call). Long reading needs a calm background. riso-tape's dark is navy. An earlier suggestion of black is dropped, because riso-tape bans a near-black page with one accent.
+- **Blog posts and newsletter issues:** changed by the owner on 2026-12-24 (#701). The site's header, colours and a drawing at the top; the text on plain ground without texture, white by day and pale blue by night. Dark blue is only for the header at night and the footer.
+- **`/resume.pdf`:** plain Overprint, in riso-tape's own light and dark, without creases or grain (call). Long reading needs a calm background. riso-tape's dark is navy. An earlier suggestion of black is dropped, because riso-tape bans a near-black page with one accent.
 - **Tool pages:** see below.
 - `/projects/[slug]` stops hard-coding BGM Looper's details. #677 is done as part of this.
 

@@ -9,8 +9,13 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Changed
 
-- The site uses the riso-tape design system's colours, fonts and breakpoints.
-  Blog posts keep their layout for now (#680, #672).
+- The site uses the riso-tape design system's colours, fonts and breakpoints
+  (#680, #672).
+- Blog posts and newsletter issues have the site's look: a drawing beside the
+  title, plain ground under the text, and a style for everything a post can hold,
+  tables included. Posts link the newer and the older one and have the email
+  sign-up beside them, as issues did. The lists show the newest entry on its own
+  above the others, and dates are written out (#701).
 - New tools list, sign-in page and DNS, VPN, News Desk and Money Planner pages.
   Each tool opens with a banner of its own, and the sign-in page is a door:
   ajar before signing in, shut after a failed sign-in, on its chain while

@@ -1,5 +1,5 @@
 /** The creases, grain and worn ink of the page, behind its text. Styled in
- * globals.css, where a page with data-plain-paper goes without. */
+ * globals.css. */
 export function Paper() {
   return (
     <div aria-hidden="true" className="paper">

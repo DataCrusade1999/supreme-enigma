@@ -12,7 +12,10 @@ const PATHS = [
   "/resume",
   "/contact",
   "/blog",
+  "/blog/everything-a-post-can-hold",
+  "/blog/a-long-title",
   "/newsletter",
+  "/newsletter/second-issue",
   "/no-such-page",
   "/login",
 ];

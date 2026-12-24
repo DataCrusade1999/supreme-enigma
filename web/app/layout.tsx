@@ -20,7 +20,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-screen bg-bg font-ui text-fg">
+      <body className="min-h-screen">
         {children}
         {/* In the root layout rather than the (site) group, so the gated /tools
           * routes are counted too. Analytics is cookie-free — a visitor is a

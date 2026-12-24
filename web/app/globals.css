@@ -31,26 +31,7 @@
   --site-pale: #dde1ff;
 }
 
-/*
- * The names the pages used before riso-tape, pointing at its colour roles so
- * they follow data-theme. New code uses riso-tape's names. These go when the
- * last page is rebuilt (#672).
- */
-@theme inline {
-  --color-bg: var(--rt-color-surface-page);
-  --color-surface: var(--rt-color-surface-raised);
-  --color-fg: var(--rt-color-text-primary);
-  --color-muted: var(--rt-color-text-secondary);
-  --color-line: color-mix(in srgb, var(--rt-color-text-primary) 15%, transparent);
-  --color-rule-heavy: var(--rt-color-border-strong);
-  --color-accent: var(--rt-color-link-default);
-  --color-peak: var(--site-error-text);
-
-  --font-display: var(--rt-font-family-text);
-  --font-ui: var(--rt-font-family-text);
-}
-
-/* riso-tape has no red for text, so error messages in the old pages use these. */
+/* riso-tape has no red for text. */
 :root {
   --site-error-text: var(--site-red-deep);
 }
@@ -59,28 +40,11 @@
   --site-error-text: #ff9aa2;
 }
 
-/* Headings in the old display face take riso-tape's heading cut. */
-@layer components {
-  .font-display {
-    font-weight: 800;
-    font-stretch: 75%;
-  }
-
-  /* riso-tape gives links and secondary text the same ink, so a link in a
-   * muted sentence needs its underline. */
-  a.text-accent {
-    text-decoration-line: underline;
-    text-underline-offset: 4px;
-  }
-}
-
 /*
  * The public pages: white paper by day, pale blue by night. The header at
  * night (not at the door) and the footer are the only dark blue behind text. riso-tape's
  * components read these variables, so everything inside .site-page takes the
- * site's colours without styling of its own. A page that sets data-plain-paper
- * (long reading) keeps riso-tape's own colours and has no texture, except in
- * the header, which is the same on every page.
+ * site's colours without styling of its own.
  */
 .site-page {
   /* Content is 1280px wide at most, in the middle; colours go to the edges. */
@@ -89,7 +53,7 @@
   isolation: isolate;
 }
 
-.site-page:not(:has([data-plain-paper])),
+.site-page,
 .site-header {
   --site-ground: var(--site-paper);
   --site-text: var(--site-ink);
@@ -100,7 +64,7 @@
   background-color: var(--site-ground);
 }
 
-:root.dark .site-page:not(:has([data-plain-paper])) {
+:root.dark .site-page {
   --site-ground: var(--site-pale);
   --site-mark: var(--site-red-text);
   --site-title: var(--site-blue);
@@ -123,10 +87,11 @@
 
 /* A variable is worked out where it is declared, so a band with its own
  * --site-* colours needs these again. */
-.site-page:not(:has([data-plain-paper])),
+.site-page,
 .site-header,
 .band,
 .tool-dialog,
+.signup,
 .site-footer {
   --rt-ground-surface: var(--site-ground);
   --rt-ground-text: var(--site-text);
@@ -241,10 +206,6 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-}
-
-.site-page:has([data-plain-paper]) .paper {
-  display: none;
 }
 
 .paper-wear {

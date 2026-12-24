@@ -7,13 +7,12 @@ import { Bottle } from "../../components/newsletter/Bottle";
 import { SubscribeForm } from "../../components/newsletter/SubscribeForm";
 import { projects } from "../../content/projects";
 import { getReader } from "../../lib/keystatic-reader";
+import { longDate } from "../../lib/site/entries";
 import { releaseLine } from "../../lib/site/latest-release";
 
 // The release line is an hour old at most. When GitHub fails, the page says
 // something plainer and asks again within the hour.
 export const revalidate = 3600;
-
-const longDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
 
 function BandTitle({ id, children }: { id: string; children: string }) {
   return (
@@ -114,7 +113,7 @@ export default async function HomePage() {
                       <NextLink href={`/blog/${slug}`}>{entry.title}</NextLink>
                     </Link>
                   </h3>
-                  <p>{longDate.format(new Date(entry.date!))}</p>
+                  <p>{longDate(entry.date!)}</p>
                 </li>
               ))}
             </ul>

@@ -25,7 +25,7 @@ const preview: Preview = {
     // without this — the story renders nothing and snapshots a blank frame.
     // Global rather than per-story: every component here is rendered from app/.
     nextjs: { appDirectory: true },
-    // globals.css sets html { background-color: var(--color-bg) }, so the
+    // globals.css sets the page's background, so the
     // canvas already tracks the theme. Storybook's own backgrounds addon would
     // paint over it.
     backgrounds: { disable: true },
@@ -45,7 +45,7 @@ const preview: Preview = {
     withSiteTheme,
     // Presentation padding and the base text colour.
     (Story) => (
-      <div className="bg-bg p-8 font-ui text-fg">
+      <div className="bg-surface-page p-8 text-text-primary">
         <Story />
       </div>
     ),

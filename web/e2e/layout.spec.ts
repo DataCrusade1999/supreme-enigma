@@ -12,7 +12,10 @@ const PATHS = [
   "/resume",
   "/contact",
   "/blog",
+  "/blog/everything-a-post-can-hold",
+  "/blog/a-long-title",
   "/newsletter",
+  "/newsletter/second-issue",
   "/no-such-page",
   "/login",
 ];
@@ -108,7 +111,7 @@ for (const width of [390, 1280]) {
   });
 }
 
-const INNER_PATHS = ["/projects", "/projects/this-website", "/projects/private-network", "/about", "/contact", "/resume", "/newsletter", "/blog"];
+const INNER_PATHS = ["/projects", "/projects/this-website", "/projects/private-network", "/about", "/contact", "/resume", "/newsletter", "/newsletter/second-issue", "/blog", "/blog/everything-a-post-can-hold"];
 
 for (const width of [390, 899, 900, 1440]) {
   test(`every inner page opens beside a drawing and is coloured down to the footer, at ${width}px`, async ({ page }) => {
@@ -150,9 +153,15 @@ for (const width of [390, 899, 900, 1440]) {
 test("the home page ends in the sea, right above the footer", async ({ page }) => {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 800 });
+    // As the page is with no posts: the sample ones stand where the bottle floats.
+    await page.goto("/newsletter");
+    const drawing = await page.locator(".page-drawing").evaluate((el) => el.outerHTML);
     await page.goto("/");
-    // Posts stand there once there are some.
-    test.skip((await page.locator(".shore").count()) === 0, "there are posts");
+    await page.locator(".band-sheet").evaluate((band, html) => {
+      band.classList.add("shore");
+      band.firstElementChild!.remove();
+      band.insertAdjacentHTML("beforeend", html);
+    }, drawing);
     const [shore, bottle, footer] = await Promise.all(
       [".shore", ".shore .bottle", ".site-footer"].map((selector) => page.locator(selector).boundingBox()),
     );

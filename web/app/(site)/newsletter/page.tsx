@@ -1,36 +1,27 @@
 import { getReader } from "../../../lib/keystatic-reader";
+import { newestFirst } from "../../../lib/site/entries";
 import { Bottle } from "../../../components/newsletter/Bottle";
-import { IssueList } from "../../../components/newsletter/IssueList";
 import { SubscribeForm } from "../../../components/newsletter/SubscribeForm";
-import { PageBand, PageBands, PageTop } from "../../../components/site/PageTop";
+import { EntryList } from "../../../components/reading/EntryList";
+import { PageBands, PageTop } from "../../../components/site/PageTop";
 
 export default async function NewsletterPage() {
-  const reader = getReader();
-  const issues = await reader.collections.newsletter.all();
-  const sorted = [...issues].sort((a, b) =>
-    (b.entry.date ?? "").localeCompare(a.entry.date ?? ""),
-  );
+  const issues = newestFirst(await getReader().collections.newsletter.all());
 
   return (
     <PageBands>
       <PageTop title="Newsletter" afloat drawing={<Bottle />}>
-        {sorted.length === 0 ? (
-          <p className="page-lead">No issues yet. The first one goes to everyone on the list.</p>
-        ) : null}
+        <p className="page-lead">
+          {issues.length === 0
+            ? "No issues yet. The first one goes to everyone on the list."
+            : "What I built, broke and fixed since the last one."}
+        </p>
         <SubscribeForm />
       </PageTop>
-      {sorted.length > 0 ? (
-        <PageBand>
-          <IssueList
-            issues={sorted.map(({ slug, entry }) => ({
-              slug,
-              title: entry.title,
-              date: entry.date ?? "",
-              summary: entry.summary,
-            }))}
-          />
-        </PageBand>
-      ) : null}
+      <EntryList
+        path="/newsletter"
+        entries={issues.map(({ slug, entry: { title, date, summary } }) => ({ slug, title, date, summary }))}
+      />
     </PageBands>
   );
 }

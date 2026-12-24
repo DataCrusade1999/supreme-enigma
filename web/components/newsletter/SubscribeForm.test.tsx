@@ -15,11 +15,11 @@ describe("SubscribeForm", () => {
     expect(screen.getByRole("button", { name: "Subscribe" })).toBeInTheDocument();
   });
 
-  // The rail variant is the same form in a narrower column — same action, same
+  // The card variant is the same form in a narrower column — same action, same
   // labelled input, same button. Only the spacing differs, which is why this is
   // one component with a prop rather than two components that can drift apart.
-  it("renders the same form in the rail variant", () => {
-    render(<SubscribeForm variant="rail" />);
+  it("renders the same form in the card variant", () => {
+    render(<SubscribeForm variant="card" />);
     const form = screen.getByRole("form", { name: "Subscribe to the newsletter" });
     expect(form).toHaveAttribute(
       "action",

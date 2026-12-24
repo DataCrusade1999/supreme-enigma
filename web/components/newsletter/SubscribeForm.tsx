@@ -4,14 +4,14 @@ const BUTTONDOWN_USERNAME = "DataCrusade1999";
 
 const CLASS = {
   page: "flex w-full max-w-xl flex-wrap items-end gap-4",
-  rail: "mt-6 grid gap-4 border-t border-line pt-5",
+  card: "mt-3 grid gap-4",
   home: "mt-4 flex max-w-xl flex-wrap items-end gap-4",
 };
 
 export function SubscribeForm({
   variant = "page",
 }: {
-  variant?: "page" | "rail" | "home";
+  variant?: "page" | "card" | "home";
 }) {
   return (
     <form
@@ -22,14 +22,14 @@ export function SubscribeForm({
       className={CLASS[variant]}
     >
       <TextField
-        label={variant === "home" ? "Email" : "Get new issues by email"}
+        label={variant === "page" ? "Get new issues by email" : "Email"}
         type="email"
         name="email"
         placeholder="you@example.com"
         autoComplete="email"
         required
         className="min-w-0 flex-[1_1_16rem]"
-        inputClassName="bg-transparent"
+        inputClassName={variant === "card" ? undefined : "bg-transparent"}
       />
       <Button type="submit" variant="primary">
         Subscribe

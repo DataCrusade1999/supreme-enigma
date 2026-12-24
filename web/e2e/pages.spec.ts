@@ -11,7 +11,9 @@ const PAGES = [
   { path: "/resume", heading: "Resume" },
   { path: "/contact", heading: "Contact" },
   { path: "/blog", heading: "Blog" },
+  { path: "/blog/everything-a-post-can-hold", heading: "Everything a post can hold" },
   { path: "/newsletter", heading: "Newsletter" },
+  { path: "/newsletter/second-issue", heading: "The second issue" },
   { path: "/login", heading: "Sign in" },
 ];
 
