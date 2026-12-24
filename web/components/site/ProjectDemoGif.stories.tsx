@@ -16,8 +16,8 @@ const PLACEHOLDER =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360">' +
-      '<rect width="640" height="360" fill="#146b64"/>' +
-      '<text x="320" y="190" font-family="monospace" font-size="28" fill="#eceae5" text-anchor="middle">demo.gif</text>' +
+      '<rect width="640" height="360" fill="#1a0be0"/>' +
+      '<text x="320" y="190" font-family="monospace" font-size="28" fill="#ffffff" text-anchor="middle">demo.gif</text>' +
       "</svg>",
   );
 

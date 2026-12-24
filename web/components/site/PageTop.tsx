@@ -11,22 +11,24 @@ export function PageBands({ children }: { children: ReactNode }) {
 }
 
 /** The title and the first words, beside a drawing on the quay, or in the sea
- * with `afloat`. */
+ * with `afloat`. `low` is for a page to read, where the text comes sooner. */
 export function PageTop({
   title,
   drawing,
   afloat = false,
+  low = false,
   back,
   children,
 }: {
   title: string;
   drawing: ReactNode;
   afloat?: boolean;
+  low?: boolean;
   back?: { href: string; label: string };
   children?: ReactNode;
 }) {
   return (
-    <div className="page-top" data-afloat={afloat || undefined}>
+    <div className="page-top" data-afloat={afloat || undefined} data-low={low || undefined}>
       <div className="page-words">
         {back ? (
           <Link asChild nav>

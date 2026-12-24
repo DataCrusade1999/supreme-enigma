@@ -25,6 +25,8 @@ export default defineConfig({
       // in-process; there is no Verified Permissions or Cognito under e2e.
       AUTHZ_MODE: "local",
       COOKIE_SECRET: "devsecret",
+      // Sample posts and issues: content/ may have none.
+      CONTENT_ROOT: "e2e/sample",
       // `next build` hard-fails without all three of these while collecting
       // page data for /api/keystatic/[...params] — dummy values are enough,
       // real ones are only needed to authenticate against GitHub.

@@ -148,6 +148,11 @@ main:has(> .page-bands) {
   max-width: 500px;
 }
 
+/* Its cork stays below the words. */
+.page-drawing:has(> .bottle) {
+  min-height: calc(240px + var(--sea));
+}
+
 .page-drawing > .bottle-sun {
   right: 4%;
   bottom: calc(var(--sea) + 60px);
@@ -160,6 +165,42 @@ main:has(> .page-bands) {
   z-index: -1;
   bottom: 4px;
   max-width: 500px;
+}
+
+/* A page to read. */
+.page-top[data-low] .site-title {
+  font-size: clamp(42px, 4.6vw, 68px);
+  overflow-wrap: anywhere;
+}
+
+.page-top[data-low] .page-words {
+  gap: 16px;
+}
+
+.page-top[data-low][data-afloat] {
+  --sea: 70px;
+}
+
+.page-top[data-low] .page-drawing {
+  min-height: calc(170px + var(--sea));
+}
+
+.page-top[data-low][data-afloat] .page-drawing {
+  min-height: calc(105px + var(--sea));
+}
+
+.page-top[data-low] .page-drawing > svg {
+  max-height: 165px;
+}
+
+.page-top[data-low] .page-drawing > .bottle {
+  bottom: 14px;
+  width: 270px;
+  max-height: none;
+}
+
+.page-top[data-low] .page-drawing > :is(.bottle-sun, .bottle-waves) {
+  display: none;
 }
 
 @media (min-width: 900px) {
@@ -188,6 +229,32 @@ main:has(> .page-bands) {
 
   .page-drawing > svg {
     max-height: 380px;
+  }
+
+  .page-top[data-low] {
+    min-height: 340px;
+  }
+
+  .page-top[data-low][data-afloat] {
+    --sea: 90px;
+  }
+
+  .page-top[data-low] .page-words {
+    min-width: 0;
+  }
+
+  .page-top[data-low] .page-drawing {
+    flex-basis: min(400px, 34%);
+  }
+
+  .page-top[data-low] .page-drawing > svg {
+    max-height: 270px;
+  }
+
+  .page-top[data-low] .page-drawing > .bottle {
+    bottom: 26px;
+    width: min(360px, 100%);
+    max-height: none;
   }
 
   .page-drawing > .draw-ship {

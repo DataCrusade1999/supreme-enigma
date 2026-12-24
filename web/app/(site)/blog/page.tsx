@@ -1,33 +1,23 @@
 import { getReader } from "../../../lib/keystatic-reader";
-import { BlogList } from "../../../components/blog/BlogList";
+import { newestFirst } from "../../../lib/site/entries";
+import { EntryList } from "../../../components/reading/EntryList";
 import { NoticeBoard } from "../../../components/site/drawings";
-import { PageBand, PageBands, PageTop } from "../../../components/site/PageTop";
+import { PageBands, PageTop } from "../../../components/site/PageTop";
 
 export default async function BlogPage() {
-  const reader = getReader();
-  const posts = await reader.collections.blog.all();
-  const sorted = [...posts].sort((a, b) =>
-    (b.entry.date ?? "").localeCompare(a.entry.date ?? ""),
-  );
+  const posts = newestFirst(await getReader().collections.blog.all());
 
   return (
     <PageBands>
       <PageTop title="Blog" drawing={<NoticeBoard />}>
-        {sorted.length === 0 ? <p className="page-lead">Nothing here yet.</p> : null}
+        <p className="page-lead">
+          {posts.length === 0 ? "Nothing here yet." : "Notes on testing, releases and keeping things running."}
+        </p>
       </PageTop>
-      {sorted.length > 0 ? (
-        <PageBand>
-          <BlogList
-            posts={sorted.map(({ slug, entry }) => ({
-              slug,
-              title: entry.title,
-              date: entry.date ?? "",
-              summary: entry.summary,
-              tags: entry.tags,
-            }))}
-          />
-        </PageBand>
-      ) : null}
+      <EntryList
+        path="/blog"
+        entries={posts.map(({ slug, entry: { title, date, summary, tags } }) => ({ slug, title, date, summary, tags }))}
+      />
     </PageBands>
   );
 }

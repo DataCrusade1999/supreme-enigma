@@ -5,7 +5,7 @@ type TerminalWindowProps = {
 
 export function TerminalWindow({ title, children }: TerminalWindowProps) {
   return (
-    <div className="overflow-hidden rounded-lg border border-line">
+    <div className="overflow-hidden rounded-lg border border-text-primary/15">
       <div className="flex items-center gap-1.5 bg-[var(--color-terminal-bg)] px-3 py-2">
         <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-white/15" />
         <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-white/15" />

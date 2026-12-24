@@ -1,0 +1,48 @@
+---
+title: Everything a post can hold
+date: 2026-12-24
+summary: >-
+  Each element once, so that the tests can look at all of them on one page.
+tags:
+  - testing
+  - sample
+---
+The first paragraph is larger than the others. It has a [link](https://example.com), some `inline code`, **strong words**, *slanted ones* and ~~struck-out ones~~.
+
+# A heading that thinks it is the title
+
+A long address wraps: https://example.com/a/very/long/address/that/has/no/spaces/in/it/and/would/otherwise/push/the/page/sideways/on/a/phone and so does `an_inline_name_that_is_long_enough_to_need_more_than_one_line_on_a_phone`.
+
+## A second-level heading
+
+> If the last step is the one people see, a half-finished run looks like no run at all.
+
+1. First, only if it hasn't been done.
+2. Second:
+   - with a list inside it;
+   - and another line.
+3. Third.
+
+### A third-level heading
+
+```yaml
+- name: Tag and release
+  if: steps.sync.outcome == 'success' && steps.changelog.outputs.version != ''
+  run: gh release create "v$VERSION" --notes-file notes.md --title "v$VERSION" --verify-tag
+```
+
+#### A fourth-level heading
+
+##### A fifth-level heading
+
+| Branch | Address | What it is for | Tested by |
+| --- | --- | --- | --- |
+| `dev` | dev.example.com | Every change, as soon as it is merged | The checks |
+| `stage` | stage.example.com | A release, before it goes out | The checks and a person |
+
+---
+
+![A yellow rectangle](data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%221200%22%20height=%22300%22%3E%3Crect%20width=%221200%22%20height=%22300%22%20fill=%22%23ffc400%22/%3E%3C/svg%3E)
+
+- A list
+- with two lines

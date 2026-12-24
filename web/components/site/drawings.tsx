@@ -72,6 +72,31 @@ export function LetterBox() {
   );
 }
 
+/** A lamp on the quay, lit over a bench with something to read on it. */
+export function Lamp() {
+  return (
+    <svg viewBox="0 0 500 300" preserveAspectRatio="xMidYMax meet">
+      <path d="M196 74L70 300h302L262 74z" fill="var(--site-yellow)" opacity="0.55" />
+      <path d="M398 300V62q0-34-34-34H250" fill="none" stroke="var(--draw-body)" strokeWidth="14" />
+      <path d="M372 288h52v12h-52z" fill="var(--site-ink)" />
+      <path d="M229 16v18" stroke="var(--site-ink)" strokeWidth="8" />
+      <path d="M196 74q0-44 33-44t33 44z" fill="var(--site-red)" />
+      <path
+        d="M212 74h34q0 14-17 14t-17-14z"
+        fill="var(--site-paper)"
+        stroke="var(--site-ink)"
+        strokeWidth="4"
+      />
+      <path d="M112 232h220v14H112zM130 246h14v54h-14zM300 246h14v54h-14z" fill="var(--draw-body)" />
+      <g transform="rotate(-7 220 200)">
+        <path d="M168 154h100v74H168z" fill="var(--site-paper)" stroke="var(--site-ink)" strokeWidth="5" />
+        <path d="M182 172h46M182 188h70M182 204h58" stroke="var(--site-ink)" strokeWidth="6" />
+        <path d="M238 164h18v14h-18z" fill="var(--site-red)" />
+      </g>
+    </svg>
+  );
+}
+
 export function NoticeBoard() {
   return (
     <svg {...stand} className="draw-board">
