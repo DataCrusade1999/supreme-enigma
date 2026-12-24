@@ -129,7 +129,7 @@ Caddy gets certificates from Let's Encrypt with the TLS-ALPN-01 challenge on 443
 - Each instance authenticates to its own AWS account with IAM Roles Anywhere: a trust anchor in each account (dev and stage have none today), a role and a profile, using a certificate signed by the owner's offline CA, the VPN's: its public certificate is `infra/prod/account/vpn-ca.pem`. Its signer, `infra/vpn/scripts/sign-vm-cert.sh`, refuses any CSR whose subject is not exactly `CN=vpn-vm`, so phase 1 extends it: the caller names the expected subject, which must be one of a fixed list (`vpn-vm`, `cms-dev`, `cms-stage`, `cms-prod`), and the CSR must match it exactly, as today. Each instance's CSR uses its own subject. AWS Private CA is not used. Certificates are valid for 365 days, as the VPN's are, so renewal is a yearly manual step. Each role's trust is pinned to its certificate's subject, so the VPN's certificate cannot assume a CMS role and no instance can assume another's.
 - Certificate expiry is reported through Roles Anywhere's own expiry notifications, routed by EventBridge to the account's alerts topic, not a CloudWatch alarm (the free 10 are nearly used).
 - Where the AWS pieces live (call): trust anchor, profile and role in each account stack (`infra/prod/account`, and `infra/modules/nonprod-account` for dev and stage), next to the VPN's; the media bucket, CloudFront, the `cms-backups/` lifecycle rule and the Vercel variables in each app stack (`infra/modules/app`), next to the data bucket. The stacks find each other's resources by fixed names, as `prod/account` and `prod/app` already do. Names start with `bgm-looper-cms-`. Production's apply role is scoped to named services and resources, so its grants for CloudFront and the new names ship in `infra/prod/account/terraform-ci-roles.tf` and apply before the resources that need them. Dev's and stage's apply roles already have administrator access within their account.
-- Each role can read its account's `/cms/*` parameters, write to its account's media bucket, and (prod only) write `cms-backups/` in the prod data bucket. Nothing else.
+- Each role can read its account's `/cms/*` parameters, write to its account's media bucket, and (prod only) write and read `cms-backups/` in the prod data bucket: `s3:PutObject` and `s3:GetObject` on `cms-backups/*`, and `s3:ListBucket` limited to that prefix by `s3:prefix`. The restore after a rebuild needs both reads: the list to find the latest backup, the get to download it. Nothing else.
 - Strapi's secrets (`APP_KEYS`, `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `JWT_SECRET`, `ENCRYPTION_KEY`) are generated once by the owner and stored by hand with the AWS CLI as standard-tier `SecureString` parameters under `/cms/` in each account, using the AWS-managed `aws/ssm` key. They never enter Terraform state. The instance reads them at start.
 - The site's API token, the draft token, the webhook secret and the preview secret are created after first boot (tokens are made in the Strapi admin), stored the same way, and passed to Vercel as sensitive variables: through `git_branch`-scoped variables for dev and stage, as `S3_BUCKET_NAME` is, with feature-branch previews getting dev's values, and through `infra/prod/app` for production. The app stacks read them from Parameter Store, so they apply in a second pass, after the instances are up and the tokens exist. Those values do pass through Terraform state, as the OpenRouter key does today.
 - #669 (an email on every Parameter Store change) covers these once it lands.
@@ -165,20 +165,29 @@ This is a new workflow (call), separate from `deploy.yml`, triggered by changes 
 
 1. Build the image on `ubuntu-24.04-arm`. The admin panel is built here, never on the VM.
 2. Trivy scans it (vulnerabilities and secrets); a fixable high or critical finding fails the run.
-3. Push to GHCR, tagged with the build key and with a moving `dev` tag. The build key is a hash of everything that shapes the image: the `cms/` tree hash (`git rev-parse HEAD:cms`) and the workflow file's blob hash. Both are identical on every branch when their contents are, so the key survives `--merge` promotions, and a workflow-only change still produces a new key. A rerun whose key already has an image skips the build, so a key never points at two digests.
+3. Push to GHCR, tagged with the build key. The build key is a hash of everything that shapes the image: the `cms/` tree hash (`git rev-parse HEAD:cms`) and the workflow file's blob hash. Both are identical on every branch when their contents are, so the key survives `--merge` promotions, and a workflow-only change still produces a new key. A rerun whose key already has an image skips the build, so a key never points at two digests.
 4. Sign the digest with cosign keyless (GitHub OIDC). cosign stores the signature in GHCR next to the image, so this needs `packages: write`.
+5. Move the `dev` tag, as described under "Moving a branch tag".
 
 **On a push to `stage` or `main`**:
 
 1. Compute the build key.
 2. Wait, retrying for up to 30 minutes, until the image tagged with the key exists and its digest passes verification for the signature this branch requires: the `dev` build signature for stage, the `stage` promotion signature for main. The wait covers both, because the `dev` build may still be running, its tag is pushed before its signature, and a `main` push can arrive before the stage promotion finishes. If the time runs out, fail.
-3. If the branch tag already points at that digest, stop: nothing to promote. The comparison is by digest, not by key, so nothing that differs is skipped.
-4. Otherwise sign the same digest as promoted for this branch and move the branch tag.
+3. Sign the same digest as promoted for this branch, unless it already carries that signature.
+4. Move the branch tag, as described next.
 
 Stage and main never build.
 
+**Moving a branch tag** is a job of its own, the last one on every branch. Two pushes to one branch can be in progress together and finish out of order, and an older run must not put the tag back on an older image (#676).
+
+- The job has a `concurrency` group per branch with `cancel-in-progress: false`, so two moves never overlap and none is stopped halfway. Only this job is in the group. Building, waiting and signing stay outside it, because GitHub keeps one waiting job per group and cancels the others, and a later promotion may be waiting for the image or the signature of a cancelled run.
+- It does not move the tag to its own run's image. It reads the branch's head from GitHub, computes that commit's build key, and moves the tag to that key's digest if the digest carries this branch's signature. If the digest isn't there or isn't signed yet, it leaves the tag alone, since the run that is building or signing it moves the tag when it gets there. Whichever run comes last, the tag ends on the head's image.
+- It compares build keys, not commits: a later push that doesn't touch `cms/` moves the head but starts no run, and a run that stopped because it was no longer the head would leave its image undeployed.
+- If the tag already points at that digest, there is nothing to do. The comparison is by digest, so nothing that differs is skipped.
+
 **Token permissions**: the workflow sets `permissions: {}` at the top, and each job lists exactly what it needs, since a job-level block sets everything it leaves out to `none`.
-- The `dev` build job and the `stage` and `main` promotion jobs: `contents: read`, `packages: write` (pushing a signature and moving a tag are registry writes; public visibility allows anonymous pulls, not writes) and `id-token: write` (cosign's keyless signing gets its identity from GitHub's OIDC token). Each runs only on a push to its own branch.
+- The `dev` build job and the `stage` and `main` signing jobs: `contents: read`, `packages: write` (pushing an image or a signature is a registry write; public visibility allows anonymous pulls, not writes) and `id-token: write` (cosign's keyless signing gets its identity from GitHub's OIDC token). Each runs only on a push to its own branch.
+- The job that moves a branch tag: `contents: read` and `packages: write`. It signs nothing, so it has no `id-token`.
 - Pull-request jobs: `contents: read` only.
 - The rollout check: `contents: read` only; it reads a public URL.
 
@@ -189,7 +198,7 @@ Stage and main never build.
 3. Prod only: back up the database.
 4. Point the instance at the new digest and restart it. If Strapi's health check fails, return to the previous digest.
 
-**Rollout check**: the timers run every 5 minutes. The workflow polls the instance's public `/api/version` until it reports the new build key, and fails after 15 minutes, so a rollout that never happened turns the run red. It is a signal, not a gate: nothing waits on it.
+**Rollout check**: the timers run every 5 minutes. The workflow polls the instance's public `/api/version` until it reports the build key of the branch's head, read again on each poll so that a newer push doesn't fail an older run, and fails after 15 minutes, so a rollout that never happened turns the run red. It is a signal, not a gate: nothing waits on it.
 
 ### The site
 
@@ -276,6 +285,7 @@ Made while writing; the owner can override any of them:
 - `infra/cms/` takes the AWS ARNs as input variables rather than reading other stacks' state.
 - The CMS's AWS roles in the account stacks, its bucket, CloudFront and Vercel variables in the app stacks, all named `bgm-looper-cms-*`.
 - A new workflow for `cms/`, separate from `deploy.yml`, whose rollout check never gates a release.
+- Branch tags are moved one at a time per branch, always to the image of the branch's head.
 - A Debian-based image.
 
 ## Left to the builder
