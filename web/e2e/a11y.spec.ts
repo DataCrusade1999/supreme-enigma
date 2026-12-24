@@ -15,12 +15,19 @@ const PATHS = [
   "/login",
 ];
 
-for (const path of PATHS) {
-  test(`${path} has no automatically detectable accessibility violations`, async ({
-    page,
-  }) => {
-    await page.goto(path);
-    const results = await new AxeBuilder({ page }).analyze();
-    expect(results.violations).toEqual([]);
+for (const colorScheme of ["light", "dark"] as const) {
+  test.describe(`${colorScheme} mode`, () => {
+    test.use({ colorScheme });
+
+    for (const path of PATHS) {
+      test(`${path} has no automatically detectable accessibility violations`, async ({
+        page,
+      }) => {
+        await page.goto(path);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+        const results = await new AxeBuilder({ page }).analyze();
+        expect(results.violations).toEqual([]);
+      });
+    }
   });
 }

@@ -8,6 +8,7 @@ export const THEME_CHANGE_EVENT = "theme:change";
 
 export function setTheme(theme: "dark" | "light") {
   document.documentElement.classList.toggle("dark", theme === "dark");
+  document.documentElement.setAttribute("data-theme", theme);
   localStorage.setItem("theme", theme);
   window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
 }

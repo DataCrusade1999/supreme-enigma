@@ -62,7 +62,8 @@ AWS — Lambda + S3, personal account, us-east-1, all Terraform-managed
 route group; the tools live outside it under `app/tools/`, so they don't
 inherit the site header or command bar. Styling is Tailwind CSS v4,
 configured CSS-first in `web/app/globals.css` (no `tailwind.config.js`) —
-dark by default, with the theme applied pre-hydration to avoid a flash.
+light or dark from the device's setting until the visitor picks one, with the
+theme applied pre-hydration to avoid a flash.
 Portfolio content is hand-written data (`web/content/projects.ts`,
 `resume.ts`); blog posts are MDX in the repo-root `content/` directory,
 git-backed and edited through Keystatic.
