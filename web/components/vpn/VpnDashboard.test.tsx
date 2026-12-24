@@ -84,8 +84,9 @@ describe("VpnDashboard", () => {
     const priv = /PrivateKey = (\S+)/.exec(text)![1];
     expect(container.textContent).not.toContain(priv);
 
-    // A stray click beside the dialog must not lose a key that can't be shown again.
+    // A stray click beside the dialog, or Escape, must not lose a key that can't be shown again.
     await user.click(document.querySelector(".rt-dialog__scrim")!);
+    await user.keyboard("{Escape}");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Close" }));

@@ -7,9 +7,11 @@ export type NamedPeer = { name: string; address: string; publicKey: string };
 
 /** The devices the server has seen. One that never connected has no numbers. */
 export function trafficRows(peers: NamedPeer[], server: ServerReport | null) {
-  return peers.flatMap(({ name, publicKey }) => {
+  return peers.flatMap(({ name, address, publicKey }) => {
     const seen = server?.peers?.[publicKey];
-    return seen ? [{ label: name, slot: "plain" as const, before: seen.rxBytes, after: seen.txBytes }] : [];
+    // The chart tells its rows apart by label, and two devices may share a name.
+    const label = peers.filter((p) => p.name === name).length > 1 ? `${name} (${address})` : name;
+    return seen ? [{ label, slot: "plain" as const, before: seen.rxBytes, after: seen.txBytes }] : [];
   });
 }
 

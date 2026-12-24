@@ -11,7 +11,7 @@ import {
   TableRow,
   TimeSeries,
 } from "@datacrusade1999/riso-tape/react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { AffordResult } from "../../lib/money-planner";
 import { parseIso, type IsoDate } from "../../lib/money-planner-dates";
 import { Card } from "../tools/Band";
@@ -129,45 +129,49 @@ function BalanceChart({ timeline, price, today }: { timeline: Timeline; price: n
 }
 
 function Breakdown({ timeline }: { timeline: Timeline }) {
+  // Ten years of rows are not redrawn at every key press while nobody sees them.
+  const [open, setOpen] = useState(false);
   return (
     <Card className="tool-sums-box">
-      <Disclosure look="link" summary="How this adds up">
+      <Disclosure look="link" summary="How this adds up" onToggle={(e) => setOpen(e.currentTarget.open)}>
         {/* Scrolls inside the panel: ten years of monthly events is hundreds of
           * rows, and the answer above should stay in reach. The header sticks to
           * the top of this box, not the page. */}
-        <div className="tool-sums" role="group" aria-label="How this adds up" tabIndex={0}>
-          <Table>
-            <TableCaption visuallyHidden>How the balance reaches the price, event by event</TableCaption>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Date</TableHeaderCell>
-                <TableHeaderCell>Item</TableHeaderCell>
-                <TableHeaderCell align="end">Amount</TableHeaderCell>
-                <TableHeaderCell align="end">Balance</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {timeline.map((event, index) => {
-                // Several events share a day (every bill due on the 1st). The
-                // date is shown once, on the first of them, with a rule above
-                // it; the rest keep it for screen readers only.
-                const firstOfDay = index === 0 || timeline[index - 1].date !== event.date;
-                return (
-                  <TableRow key={`${event.date}-${event.label}-${index}`} data-day={firstOfDay ? "" : undefined}>
-                    <TableCell>
-                      <span className={firstOfDay ? undefined : "sr-only"}>{formatShortDate(event.date)}</span>
-                    </TableCell>
-                    <TableCell>{event.label}</TableCell>
-                    <TableCell align="end" className={event.delta < 0 ? undefined : "font-bold"}>
-                      {formatInr(event.delta)}
-                    </TableCell>
-                    <TableCell align="end">{formatInr(event.balanceAfter)}</TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
+        {open ? (
+          <div className="tool-sums" role="group" aria-label="How this adds up" tabIndex={0}>
+            <Table>
+              <TableCaption visuallyHidden>How the balance reaches the price, event by event</TableCaption>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Date</TableHeaderCell>
+                  <TableHeaderCell>Item</TableHeaderCell>
+                  <TableHeaderCell align="end">Amount</TableHeaderCell>
+                  <TableHeaderCell align="end">Balance</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {timeline.map((event, index) => {
+                  // Several events share a day (every bill due on the 1st). The
+                  // date is shown once, on the first of them, with a rule above
+                  // it; the rest keep it for screen readers only.
+                  const firstOfDay = index === 0 || timeline[index - 1].date !== event.date;
+                  return (
+                    <TableRow key={`${event.date}-${event.label}-${index}`} data-day={firstOfDay ? "" : undefined}>
+                      <TableCell>
+                        <span className={firstOfDay ? undefined : "sr-only"}>{formatShortDate(event.date)}</span>
+                      </TableCell>
+                      <TableCell>{event.label}</TableCell>
+                      <TableCell align="end" className={event.delta < 0 ? undefined : "font-bold"}>
+                        {formatInr(event.delta)}
+                      </TableCell>
+                      <TableCell align="end">{formatInr(event.balanceAfter)}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        ) : null}
       </Disclosure>
     </Card>
   );

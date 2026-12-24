@@ -72,8 +72,8 @@ describe("the note that opens the door", () => {
     expect(arrive("/tools", Date.now() - 11 * 60_000)).toEqual({ opened: false, left: false });
   });
 
-  it("leaves the note alone on any other page", () => {
-    expect(arrive("/login", Date.now())).toEqual({ opened: false, left: true });
-    expect(arrive("/toolsmith", Date.now())).toEqual({ opened: false, left: true });
+  it("drops the note on any other page, so no later visit opens the door", () => {
+    expect(arrive("/login", Date.now())).toEqual({ opened: false, left: false });
+    expect(arrive("/toolsmith", Date.now())).toEqual({ opened: false, left: false });
   });
 });

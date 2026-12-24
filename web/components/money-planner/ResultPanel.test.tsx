@@ -9,7 +9,10 @@ function panel(result: AffordResult, net = Number.NaN) {
   render(<ResultPanel result={result} targetName="Camera" price={120_000} net={net} today={TODAY} />);
 }
 
-const openBreakdown = () => fireEvent.click(screen.getByText("How this adds up"));
+async function openBreakdown() {
+  fireEvent.click(screen.getByText("How this adds up"));
+  await screen.findByRole("group", { name: "How this adds up" });
+}
 const breakdown = () => within(screen.getByRole("group", { name: "How this adds up" }));
 
 describe("ResultPanel", () => {
@@ -25,7 +28,7 @@ describe("ResultPanel", () => {
     expect(screen.getByText(/Camera/)).toBeInTheDocument();
   });
 
-  it("lists the events behind the answer", () => {
+  it("lists the events behind the answer", async () => {
     // The answer date differs from every timeline date on purpose: the heading
     // renders a long date too, and a shared one would match twice.
     panel({
@@ -37,12 +40,12 @@ describe("ResultPanel", () => {
         { date: "2026-10-04", label: "Wifi", delta: -1_800, balanceAfter: 78_200 },
       ],
     });
-    openBreakdown();
+    await openBreakdown();
     expect(breakdown().getByText("1 Oct 2026")).toBeInTheDocument();
     expect(breakdown().getByText("Wifi")).toBeInTheDocument();
   });
 
-  it("lays the events out as a table with a header per column", () => {
+  it("lays the events out as a table with a header per column", async () => {
     panel({
       kind: "date",
       date: "2026-11-01",
@@ -52,7 +55,7 @@ describe("ResultPanel", () => {
         { date: "2026-10-04", label: "Wifi", delta: -1_800, balanceAfter: 78_200 },
       ],
     });
-    openBreakdown();
+    await openBreakdown();
     const table = breakdown().getByRole("table");
     expect(
       within(table)
@@ -69,7 +72,7 @@ describe("ResultPanel", () => {
     expect(within(salary).getAllByText("₹80,000")[0]).toHaveClass("font-bold");
   });
 
-  it("shows a shared date once, but keeps it on every row for screen readers", () => {
+  it("shows a shared date once, but keeps it on every row for screen readers", async () => {
     panel({
       kind: "date",
       date: "2026-11-01",
@@ -79,7 +82,7 @@ describe("ResultPanel", () => {
         { date: "2026-10-01", label: "Apple", delta: -99, balanceAfter: 39_702 },
       ],
     });
-    openBreakdown();
+    await openBreakdown();
     const [first, second] = breakdown().getAllByText("1 Oct 2026");
     expect(first).not.toHaveClass("sr-only");
     expect(second).toHaveClass("sr-only");
@@ -101,7 +104,7 @@ describe("ResultPanel", () => {
     expect(rows).toEqual(["DateBalance", "19 Sep 2026₹10,000", "1 Oct 2026₹70,000", "1 Nov 2026₹1,60,000"]);
   });
 
-  it("leaves the chart out when the balance goes below zero, which it can't draw", () => {
+  it("leaves the chart out when the balance goes below zero, which it can't draw", async () => {
     panel({
       kind: "date",
       date: "2026-11-01",
@@ -112,7 +115,7 @@ describe("ResultPanel", () => {
       ],
     });
     expect(screen.queryByRole("figure")).not.toBeInTheDocument();
-    openBreakdown();
+    await openBreakdown();
     expect(breakdown().getByText("-₹5,000")).toBeInTheDocument();
   });
 

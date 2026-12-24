@@ -21,6 +21,10 @@ const points = [
 
 export const Monthly: Story = { args: { title: "IIP growth, General", unit: "%", points } };
 
+export const Index: Story = {
+  args: { title: "CPI, all items", unit: "", points: points.map((p) => ({ ...p, value: 190 + p.value })) },
+};
+
 export const SinglePoint: Story = {
   args: { title: "GDP growth (real)", unit: "%", points: [{ period: "Q1 2026-27", value: 7.8 }] },
 };

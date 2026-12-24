@@ -22,6 +22,15 @@ describe("SeriesChart", () => {
     expect(container.innerHTML).not.toContain("NaN");
   });
 
+  it("starts the axis near an index that moves little, and still prints its real values", () => {
+    const points = [190.3, 193.7, 196].map((value, i) => ({ period: `${["Jan", "Feb", "Mar"][i]} 2026`, value }));
+    const { container } = render(<SeriesChart title="CPI" unit="" points={points} />);
+    expect(Array.from(container.querySelectorAll(".rt-time__y span"), (tick) => tick.textContent)).toContain("190");
+    expect(container.querySelector(".rt-time__y")).not.toHaveTextContent(/(^|\D)0(\D|$)/);
+    const cells = within(screen.getByRole("figure", { name: "CPI" })).getAllByRole("cell", { hidden: true });
+    expect(cells.map((cell) => cell.textContent)).toEqual(expect.arrayContaining(["190.3", "193.7", "196"]));
+  });
+
   it("lists the values when one is below zero, which the chart can't draw", () => {
     render(<SeriesChart title="WPI inflation" unit="%" points={[...POINTS, { period: "Aug 2026", value: -0.5 }]} />);
     expect(screen.queryByRole("figure")).not.toBeInTheDocument();

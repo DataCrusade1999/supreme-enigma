@@ -7,8 +7,8 @@ export const SIGN_IN_NOTE = "signing-in";
 // script on the /tools pages by hash, so any change to this text changes the
 // hash with it.
 //
-// It also marks <html> when this is the first tool page after pressing "Sign
-// in", for components/tools/DoorOpening.tsx. Any later and the page would show
+// It also marks <html> when the first page after pressing "Sign in" is a tool's,
+// for components/tools/DoorOpening.tsx. Any later and the page would show
 // before the door does.
 export const THEME_INIT_SCRIPT = `
 (function () {
@@ -24,10 +24,10 @@ export const THEME_INIT_SCRIPT = `
   html.classList.toggle("dark", dark);
   html.setAttribute("data-theme", dark ? "dark" : "light");
   try {
-    if (/^\\/tools(\\/|$)/.test(location.pathname)) {
-      var note = sessionStorage.getItem("${SIGN_IN_NOTE}");
-      sessionStorage.removeItem("${SIGN_IN_NOTE}");
-      if (note && Date.now() - note < 600000) html.setAttribute("data-arrived", "");
+    var note = sessionStorage.getItem("${SIGN_IN_NOTE}");
+    sessionStorage.removeItem("${SIGN_IN_NOTE}");
+    if (note && Date.now() - note < 600000 && /^\\/tools(\\/|$)/.test(location.pathname)) {
+      html.setAttribute("data-arrived", "");
     }
   } catch (e) {}
 })();

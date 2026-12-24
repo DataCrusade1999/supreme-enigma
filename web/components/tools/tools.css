@@ -292,7 +292,8 @@
   bottom: 16px;
   display: flex;
   width: min(30rem, calc(100vw - 32px));
-  max-height: min(80vh, 760px);
+  /* On a low screen it stops below the header, which is drawn above it. */
+  max-height: min(80vh, 760px, calc(100dvh - 112px));
   padding: 20px;
 }
 

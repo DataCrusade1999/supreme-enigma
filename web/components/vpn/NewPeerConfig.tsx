@@ -13,8 +13,9 @@ export function NewPeerConfig({ config, filename, onClose }: { config: string; f
         data-theme="light"
         title="New device config"
         description="This is the only time this key is shown."
-        // The key can't be shown again, so a click beside the dialog doesn't lose it.
+        // The key can't be shown again, so only the Close button closes this.
         onInteractOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
         footer={
           <>
             <Button onClick={onClose}>Close</Button>
