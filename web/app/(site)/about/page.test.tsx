@@ -4,6 +4,7 @@ import { render, screen } from "@testing-library/react";
 vi.mock("@/lib/resume-content", () => ({ getPublishedResume: vi.fn() }));
 
 import AboutPage from "./page";
+import { placeholderResume } from "@/content/resume";
 import { getPublishedResume } from "@/lib/resume-content";
 
 const RESUME = {
@@ -39,6 +40,19 @@ describe("AboutPage", () => {
 
     render(await AboutPage());
 
-    expect(screen.getByText("About")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "About" })).toBeInTheDocument();
+    expect(screen.queryByText("QA Engineer & DevOps Operator")).not.toBeInTheDocument();
+  });
+
+  it("has no bracketed placeholder", async () => {
+    vi.mocked(getPublishedResume).mockResolvedValue({
+      resume: placeholderResume,
+      published: false,
+      pdfPublished: false,
+    });
+
+    const { container } = render(await AboutPage());
+
+    expect(container.textContent).not.toMatch(/\[/);
   });
 });

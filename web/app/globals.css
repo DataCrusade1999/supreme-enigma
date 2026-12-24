@@ -74,6 +74,99 @@
 }
 
 /*
+ * The public pages: white paper by day, blue paper by night. riso-tape's
+ * components read these variables, so everything inside .site-page takes the
+ * site's colours without styling of its own. A page that sets data-plain-paper
+ * (long reading) keeps riso-tape's own colours and has no texture.
+ */
+.site-page {
+  --site-gutter: clamp(16px, 3.5vw, 64px);
+  position: relative;
+  isolation: isolate;
+}
+
+.site-page:not(:has([data-plain-paper])) {
+  --site-ground: var(--site-paper);
+  --site-text: var(--site-ink);
+  --site-title: var(--site-red-text);
+  --site-title-2: var(--site-ink);
+
+  --rt-ground-surface: var(--site-ground);
+  --rt-ground-text: var(--site-text);
+  --rt-ground-link: var(--site-text);
+  --rt-ground-border: var(--site-text);
+  --rt-ground-shadow: var(--site-text);
+  --rt-color-surface-page: var(--site-ground);
+  --rt-color-surface-raised: var(--site-ground);
+  --rt-color-text-primary: var(--site-text);
+  --rt-color-text-secondary: var(--site-text);
+  --rt-color-link-default: var(--site-text);
+  --rt-color-link-hover: var(--site-text);
+  --rt-color-link-underline-hover: var(--site-red);
+  --rt-color-border-strong: var(--site-text);
+  --rt-color-border-rule: var(--site-text);
+  --rt-color-focus-ring: var(--site-text);
+  --rt-color-fill-primary: var(--site-red);
+  --rt-color-fill-on-primary: var(--site-ink);
+  --rt-color-shadow-primary: var(--site-text);
+  --rt-color-shadow-secondary: var(--site-text);
+  --rt-component-nav-current-underline-color: var(--site-red);
+
+  background-color: var(--site-ground);
+  color: var(--site-text);
+}
+
+:root.dark .site-page:not(:has([data-plain-paper])) {
+  --site-ground: var(--site-blue);
+  --site-text: var(--site-paper);
+  --site-title: var(--site-paper);
+  --site-title-2: var(--site-ink);
+  --rt-component-nav-current-underline-color: var(--site-yellow);
+}
+
+/* The two inks behind a page's title, as on the home page's name. */
+.site-title {
+  color: var(--site-title, var(--rt-color-text-primary));
+  text-shadow:
+    0.042em 0.042em 0 var(--site-yellow),
+    0.084em 0.084em 0 var(--site-title-2, transparent);
+}
+
+.paper,
+.paper > * {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.site-page:has([data-plain-paper]) .paper {
+  display: none;
+}
+
+.paper-wear {
+  opacity: 0.7;
+  background: url(/paper/wear.webp) center top / max(100%, 900px) auto repeat-y;
+}
+
+.paper-tooth {
+  background: url(/paper/tooth.webp) 0 0 / 520px;
+}
+
+.paper-crease {
+  background: url(/paper/crease.webp) center top / max(100%, 900px) auto repeat-y;
+}
+
+.paper-grain {
+  background: url(/paper/grain.webp) 0 0 / 520px;
+}
+
+:root.dark .theme-light-only,
+:root:not(.dark) .theme-dark-only {
+  display: none;
+}
+
+/*
  * Terminal chrome is intentionally fixed-dark regardless of site theme:
  * that's what makes it read as a terminal rather than just a bordered box.
  */

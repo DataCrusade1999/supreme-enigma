@@ -10,7 +10,7 @@ export function IssueBody({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-12 gap-6">
+    <div data-plain-paper className="grid grid-cols-12 gap-6">
       {/* Reading column. The measure is still capped at max-w-xl (576px) — that
         * is the right length for 15px text, and widening it to fill the page
         * would make the issue harder to read, not easier. What changed is that

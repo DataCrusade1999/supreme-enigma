@@ -1,55 +1,34 @@
-import { LoopRing } from "../../../components/site/LoopRing";
-import { PageMasthead } from "../../../components/site/PageMasthead";
+import NextLink from "next/link";
+import { Button, Link } from "@datacrusade1999/riso-tape/react";
+import { PageTitle } from "../../../components/site/PageTitle";
 import { getPublishedResume } from "../../../lib/resume-content";
 
-// Bracketed placeholders, deliberately: the repo's own About copy is still the
-// scaffold's, and writing it is separate work. See the design spec §8.
-const META = [
-  { label: "Based in", value: "[City, Country]" },
-  { label: "Currently", value: "[What you are working on]" },
-  { label: "Working with", value: "[Your stack]" },
-];
-
 export default async function AboutPage() {
-  const { resume } = await getPublishedResume();
+  const { resume, published } = await getPublishedResume();
 
   return (
-    <section>
-      <PageMasthead eyebrow="Background" title="About" />
+    <>
+      <PageTitle>About</PageTitle>
+      <p className="mt-8 max-w-[24ch] text-[clamp(1.75rem,4vw,3rem)] font-extrabold leading-[1.1]">
+        I build small tools, check every change and keep them running.
+      </p>
 
-      <div className="mt-14 grid grid-cols-12 gap-6">
-        <div className="col-span-12 md:col-span-6">
-          <p className="font-display text-3xl leading-[1.15] md:text-[2.5rem]">
-            {resume.headline.title}
-          </p>
-          <p className="mt-8 text-base leading-relaxed text-fg/80">
-            {resume.headline.summary}
-          </p>
-          <p className="mt-5 text-base leading-relaxed text-fg/80">
-            [A second paragraph: how you got here, and what you are looking for
-            next.]
-          </p>
+      {/* The placeholder resume is bracketed copy, so it waits for a real one. */}
+      {published ? (
+        <div className="mt-8 max-w-[60ch] text-lg">
+          <p className="font-bold">{resume.headline.title}</p>
+          <p className="mt-2">{resume.headline.summary}</p>
         </div>
+      ) : null}
 
-        {/* The right-hand column is the mark, not a portrait: the home page's
-         * own envelope wrapped into a circle. */}
-        <div className="col-span-12 md:col-span-5 md:col-start-8">
-          <LoopRing />
-          <dl className="mt-10 border-t border-line text-sm">
-            {META.map((item) => (
-              <div
-                key={item.label}
-                className="flex items-baseline justify-between gap-6 border-b border-line py-3"
-              >
-                <dt className="text-xs uppercase tracking-[0.14em] text-muted">
-                  {item.label}
-                </dt>
-                <dd className="text-right">{item.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </div>
-    </section>
+      <p className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4">
+        <Button asChild variant="primary">
+          <NextLink href="/projects">See the projects</NextLink>
+        </Button>
+        <Link asChild>
+          <NextLink href="/resume">Read the resume</NextLink>
+        </Link>
+      </p>
+    </>
   );
 }
