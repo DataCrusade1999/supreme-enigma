@@ -168,16 +168,12 @@ needs them.
 ## Infrastructure setup
 
 Requires Terraform ≥1.10, three AWS accounts (production, dev, stage), a
-Vercel account + API token, and a gitignored `terraform.tfvars` in each of
-`infra/prod/account`, `infra/prod/app` and `infra/{dev,stage}/{account,app}`.
-Copy each directory's `terraform.tfvars.example` across and fill it in —
-`infra/prod/account` needs all six inputs (`vercel_api_token`, `github_repo`,
-`alert_email`, `openrouter_api_key`, `google_client_id`,
-`google_client_secret`), each nonprod `account` stack `vercel_api_token`,
-`alert_email`, `google_client_id` and `google_client_secret`, `infra/prod/app`
-only `vercel_api_token`, and each env stack `vercel_api_token` and
-`openrouter_api_key`. `terraform plan` fails with `No value for required
-variable` until each is set. Export the stack's profile first
+Vercel account + API token, an OpenRouter key and a Google OAuth client. The
+secrets are read from each account's Parameter Store: store them first, as in
+[Store the secrets](docs/runbooks/infra-apply-teardown.md#store-the-secrets).
+The three `account` stacks also need a gitignored `terraform.tfvars`: copy each
+directory's `terraform.tfvars.example` across and fill it in. Export the stack's
+profile first
 (`AWS_PROFILE=personal` for production's stacks, `personal-dev` or
 `personal-stage` for the nonprod ones); no backend block names a profile. The
 Lambda container image is built by GitHub Actions on `dev`, never locally,
@@ -199,13 +195,13 @@ order in their own accounts, with the steps in
    ```bash
    cd infra/prod/account
    terraform init
-   terraform apply -target=aws_ecr_repository.looper -var-file=terraform.tfvars
+   terraform apply -target=aws_ecr_repository.looper
    ```
 
 3. **The rest of `infra/prod/account`** — the Lambda execution role, the two OIDC
    providers and their roles, and the Vercel project:
    ```bash
-   terraform apply -var-file=terraform.tfvars
+   terraform apply
    ```
    Nothing to copy anywhere. CI and the app both authenticate by assuming a
    role through OIDC, so there is no access key to distribute and no GitHub
@@ -219,7 +215,7 @@ order in their own accounts, with the steps in
 5. **Apply the environment stack** — main's Lambda function, bucket and env
    vars, now that the image exists:
    ```bash
-   cd ../prod/app && terraform init && terraform apply -var-file=terraform.tfvars
+   cd ../prod/app && terraform init && terraform apply
    ```
    Vercel's git integration (created in step 3) deploys the app on every
    push from then on, independently of GitHub Actions.
@@ -238,7 +234,7 @@ for s in dev/app:personal-dev dev/account:personal-dev \
          stage/app:personal-stage stage/account:personal-stage \
          prod/app:personal prod/account:personal; do
   d=${s%%:*}; p=${s##*:}
-  (cd infra/$d && AWS_PROFILE=$p terraform destroy -var-file=terraform.tfvars)
+  (cd infra/$d && AWS_PROFILE=$p terraform destroy)
 done
 ```
 

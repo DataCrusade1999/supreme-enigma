@@ -25,8 +25,8 @@ module "auth" {
   ses_verified         = aws_sesv2_email_identity.domain.verified_for_sending_status
   from_email_address   = "Sign-in <no-reply@${aws_sesv2_email_identity.domain.email_identity}>"
   google_client_id     = var.google_client_id
-  google_client_secret = var.google_client_secret
-  owner_email          = var.alert_email
+  google_client_secret = data.aws_ssm_parameter.terraform["google_client_secret"].value
+  owner_email          = data.aws_ssm_parameter.terraform["alert_email"].value
   account_id           = data.aws_caller_identity.current.account_id
   region               = var.aws_region
   webauthn_enabled     = var.webauthn_enabled
