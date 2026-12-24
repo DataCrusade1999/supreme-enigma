@@ -8,7 +8,7 @@ const posts = "../content/blog";
 const nextConfig = {
   // The menu is a client component and can't read content/. A new post is a new
   // build, so asking here is enough. Empty means none.
-  env: { HAS_POSTS: existsSync(posts) && readdirSync(posts).length > 0 ? "1" : "" },
+  env: { HAS_POSTS: existsSync(posts) && readdirSync(posts).some((file) => file.endsWith(".mdx")) ? "1" : "" },
   // The local authorizer (e2e only) loads Cedar's WASM build at runtime; bundling
   // it breaks the .wasm file lookup.
   serverExternalPackages: ["@cedar-policy/cedar-wasm"],
