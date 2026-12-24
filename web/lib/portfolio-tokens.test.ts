@@ -34,20 +34,38 @@ describe("the site's own colours", () => {
   });
 });
 
-describe("the old names, on riso-tape's colours", () => {
-  const { light, dark } = tokens.color;
+/** What an old name resolves to in one mode, followed through globals.css. */
+function alias(name: string, mode: "light" | "dark"): string {
+  const declarations = [...css.matchAll(new RegExp(`${name}:\\s*([^;]+);`, "g"))].map((m) => m[1]);
+  // A name declared twice has its dark value second, in `:root.dark`.
+  const value = (mode === "dark" ? declarations.at(-1) : declarations[0]) ?? "";
+  if (value.startsWith("#")) return value;
+  const variable = value.match(/^var\((--[\w-]+)\)$/)?.[1];
+  if (!variable) throw new Error(`${name} is ${value || "missing"}`);
+  if (!variable.startsWith("--rt-color-")) return alias(variable, mode);
+  // "--rt-color-text-primary" is tokens.color[mode].text.primary.
+  const [group, ...role] = variable.slice("--rt-color-".length).split("-");
+  const roles = tokens.color[mode] as unknown as Record<string, Record<string, string>>;
+  return roles[group][role.join("-")];
+}
 
-  it.each([
-    ["light", light, declared("--site-red-deep")],
-    ["dark", dark, declared("--site-error-text")],
-  ])("%s: text, muted, accent and error text on the page and raised surfaces", (_, mode, error) => {
-    for (const ground of [mode.surface.page, mode.surface.raised]) {
-      for (const text of [mode.text.primary, mode.text.secondary, mode.link.default, error]) {
-        expect(contrastRatio(text, ground)).toBeGreaterThanOrEqual(TEXT);
-      }
+describe.each(["light", "dark"] as const)("the old names in %s mode", (mode) => {
+  const grounds = ["--color-bg", "--color-surface"];
+
+  it.each(["--color-fg", "--color-muted", "--color-accent", "--color-peak"])("%s as text", (name) => {
+    for (const ground of grounds) {
+      expect(contrastRatio(alias(name, mode), alias(ground, mode))).toBeGreaterThanOrEqual(TEXT);
     }
   });
 
+  it("the heavy rule", () => {
+    expect(
+      contrastRatio(alias("--color-rule-heavy", mode), alias("--color-bg", mode)),
+    ).toBeGreaterThanOrEqual(LARGE);
+  });
+});
+
+describe("the terminal", () => {
   it("text in the terminal", () => {
     const ground = declared("--color-terminal-bg");
     expect(contrastRatio(declared("--color-terminal-fg"), ground)).toBeGreaterThanOrEqual(TEXT);

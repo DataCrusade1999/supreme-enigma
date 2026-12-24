@@ -1,5 +1,7 @@
 /* riso-tape sits between Tailwind's reset and its utilities, so the reset can't
- * undo riso-tape and a utility class still wins over it. */
+ * undo riso-tape and a utility class still wins over it. grounds.css is the
+ * exception: it has no layer, so data-rt-ground's colours beat utilities on the
+ * same element. */
 @layer theme, base, riso-tape, components, utilities;
 
 @import "tailwindcss";
@@ -61,6 +63,13 @@
   .font-display {
     font-weight: 800;
     font-stretch: 75%;
+  }
+
+  /* riso-tape gives links and secondary text the same ink, so a link in a
+   * muted sentence needs its underline. */
+  a.text-accent {
+    text-decoration-line: underline;
+    text-underline-offset: 4px;
   }
 }
 

@@ -14,4 +14,20 @@ describe("setTheme", () => {
     expect(localStorage.getItem("theme")).toBe(theme);
     expect(changed).toHaveBeenCalledOnce();
   });
+
+  it("still switches, and still tells the toggle, when storage is blocked", () => {
+    const changed = vi.fn();
+    window.addEventListener(THEME_CHANGE_EVENT, changed);
+    vi.stubGlobal("localStorage", {
+      setItem: () => {
+        throw new Error("blocked");
+      },
+    });
+    expect(() => setTheme("light")).not.toThrow();
+    vi.unstubAllGlobals();
+    window.removeEventListener(THEME_CHANGE_EVENT, changed);
+
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(changed).toHaveBeenCalledOnce();
+  });
 });

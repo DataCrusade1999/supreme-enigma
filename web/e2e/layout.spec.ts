@@ -12,8 +12,17 @@ const PATHS = [
   "/login",
 ];
 
-// 899 is the last width before riso-tape's `md`.
-const WIDTHS = [320, 390, 768, 899, 1440, 1920];
+// Each of riso-tape's breakpoints (600, 900, 1120), where its layout is
+// tightest, and the last width before `md`.
+const WIDTHS = [320, 390, 600, 768, 899, 900, 1120, 1440, 1920];
+
+test("a link inside a sentence is underlined", async ({ page }) => {
+  await page.goto("/access-denied");
+  await expect(page.getByRole("main").locator('a[href^="mailto:"]')).toHaveCSS(
+    "text-decoration-line",
+    "underline",
+  );
+});
 
 for (const path of PATHS) {
   test(`${path} never scrolls sideways`, async ({ page }) => {
