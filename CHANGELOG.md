@@ -7,6 +7,14 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Changed
+
+- The site uses the riso-tape design system's colours, fonts and breakpoints.
+  Pages keep their layout for now and are rebuilt one group at a time (#680,
+  #672).
+- A first visit follows the device's light or dark setting; it was always
+  dark. A saved choice still wins (#680).
+
 ### Fixed
 
 - The `ops.sh` menu numbers run 1 to 20 in the order shown; the Private DNS

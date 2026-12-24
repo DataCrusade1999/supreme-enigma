@@ -1,34 +1,6 @@
 import type { Preview } from "@storybook/nextjs-vite";
-import { IBM_Plex_Sans, Instrument_Serif } from "next/font/google";
-import { makeHtmlClassDecorator, withSiteTheme } from "./decorators";
+import { withSiteTheme } from "./decorators";
 import "../app/globals.css";
-
-// Same two faces, same weights and fallbacks as app/layout.tsx. Declared here
-// too because a story never renders the root layout, and globals.css points
-// --font-display/--font-ui at the variables these write.
-const instrumentSerif = Instrument_Serif({
-  weight: "400",
-  style: ["normal", "italic"],
-  subsets: ["latin"],
-  variable: "--font-instrument-serif",
-  fallback: ["Georgia", "Times New Roman", "serif"],
-});
-
-const ibmPlexSans = IBM_Plex_Sans({
-  weight: ["400", "500", "600"],
-  subsets: ["latin"],
-  variable: "--font-ibm-plex-sans",
-  fallback: [
-    "ui-sans-serif",
-    "system-ui",
-    "-apple-system",
-    "Segoe UI",
-    "Roboto",
-    "Helvetica Neue",
-    "Arial",
-    "sans-serif",
-  ],
-});
 
 const preview: Preview = {
   // The toolbar switcher. Chromatic's modes below set this same global, so one
@@ -44,7 +16,7 @@ const preview: Preview = {
       },
     },
   },
-  // The site default, per app/layout.tsx.
+  // What a visitor without JavaScript gets, per app/layout.tsx.
   initialGlobals: { theme: "dark" },
   parameters: {
     // Mounts the App Router context. The framework mocks both Next routers but
@@ -68,13 +40,10 @@ const preview: Preview = {
     },
   },
   decorators: [
-    // Font variables on <html> — see decorators.tsx for why the target matters.
-    makeHtmlClassDecorator([instrumentSerif.variable, ibmPlexSans.variable]),
     // `dark` on <html> via lib/site/theme.ts's setTheme — see decorators.tsx
     // for why this is not @storybook/addon-themes.
     withSiteTheme,
-    // Presentation padding and the base text colour. Safe on a wrapper — only
-    // the custom-property *declarations* above have to be on :root.
+    // Presentation padding and the base text colour.
     (Story) => (
       <div className="bg-bg p-8 font-ui text-fg">
         <Story />

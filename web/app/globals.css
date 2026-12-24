@@ -1,61 +1,86 @@
+/* riso-tape sits between Tailwind's reset and its utilities, so the reset can't
+ * undo riso-tape and a utility class still wins over it. grounds.css is the
+ * exception: it has no layer, so data-rt-ground's colours beat utilities on the
+ * same element. */
+@layer theme, base, riso-tape, components, utilities;
+
 @import "tailwindcss";
+@import "@datacrusade1999/riso-tape/css/fonts/bricolage-grotesque.css";
+@import "@datacrusade1999/riso-tape/css/fonts/shrikhand.css";
+@import "@datacrusade1999/riso-tape/css/tokens.css";
+@import "@datacrusade1999/riso-tape/css/theme.css";
+@import "@datacrusade1999/riso-tape/css/page.css";
+@import "@datacrusade1999/riso-tape/css/grounds.css";
+@import "@datacrusade1999/riso-tape/react/styles.css";
 
 /*
- * Palette: a warm paper ground with near-black ink, a teal accent, and a
- * peak-hold red reserved for signal that crosses the threshold. Every token
- * below is declared in BOTH blocks (light default in @theme, dark override in
- * :root.dark) so neither mode can silently fall back to the other's value.
+ * The site's own colours, on top of riso-tape's Overprint theme. The green is a
+ * deliberate exception to riso-tape's rules. Every pair in use is checked in
+ * lib/portfolio-tokens.test.ts, which reads the values from this block. See
+ * docs/superpowers/specs/2026-12-24-riso-tape-harbour-design.md.
  */
-@theme {
-  --color-bg: #eceae5;
-  --color-surface: #ffffff;
-  --color-fg: #111110;
-  --color-muted: #5f5d57;
-  --color-line: rgba(17, 17, 16, 0.14);
-  /* The 2px rules. Full-strength ink on paper; dialled back on the dark ground,
-   * where a 2px rule at full strength vibrates. See lib/portfolio-tokens.test.ts. */
-  --color-rule-heavy: #111110;
-  --color-accent: #146b64;
-  --color-peak: #a8362a;
+:root {
+  --site-paper: #ffffff;
+  --site-blue: #1a0be0;
+  --site-ink: #0a0a0f;
+  --site-red: #ff4326;
+  --site-red-text: #d91e00;
+  --site-red-deep: #c21a00;
+  --site-yellow: #ffc400;
+  --site-green: #00695c;
+}
 
-  /* Both faces are loaded by next/font/google in app/layout.tsx, which owns the
-   * fallback stacks and writes these two variables onto <html>. */
-  --font-display: var(--font-instrument-serif), serif;
-  --font-ui: var(--font-ibm-plex-sans), sans-serif;
+/*
+ * The names the pages used before riso-tape, pointing at its colour roles so
+ * they follow data-theme. New code uses riso-tape's names. These go when the
+ * last page is rebuilt (#672).
+ */
+@theme inline {
+  --color-bg: var(--rt-color-surface-page);
+  --color-surface: var(--rt-color-surface-raised);
+  --color-fg: var(--rt-color-text-primary);
+  --color-muted: var(--rt-color-text-secondary);
+  --color-line: color-mix(in srgb, var(--rt-color-text-primary) 15%, transparent);
+  --color-rule-heavy: var(--rt-color-border-strong);
+  --color-accent: var(--rt-color-link-default);
+  --color-peak: var(--site-error-text);
+
+  --font-display: var(--rt-font-family-text);
+  --font-ui: var(--rt-font-family-text);
+}
+
+/* riso-tape has no red for text, so error messages in the old pages use these. */
+:root {
+  --site-error-text: var(--site-red-deep);
 }
 
 :root.dark {
-  --color-bg: #131311;
-  --color-surface: #131317;
-  --color-fg: #eceae5;
-  --color-muted: #9a968c;
-  --color-line: rgba(236, 234, 229, 0.16);
-  --color-rule-heavy: rgba(236, 234, 229, 0.72);
-  --color-accent: #5ec8c0;
-  --color-peak: #e2574c;
+  --site-error-text: #ff9aa2;
+}
+
+/* Headings in the old display face take riso-tape's heading cut. */
+@layer components {
+  .font-display {
+    font-weight: 800;
+    font-stretch: 75%;
+  }
+
+  /* riso-tape gives links and secondary text the same ink, so a link in a
+   * muted sentence needs its underline. */
+  a.text-accent {
+    text-decoration-line: underline;
+    text-underline-offset: 4px;
+  }
 }
 
 /*
- * Terminal chrome is intentionally fixed-dark regardless of site theme —
+ * Terminal chrome is intentionally fixed-dark regardless of site theme:
  * that's what makes it read as a terminal rather than just a bordered box.
- * Not declared inside @theme/:root.dark, so the theme toggle doesn't touch it.
  */
 :root {
-  --color-terminal-bg: #0e1420;
-  --color-terminal-fg: #d7deec;
-  /* The dark-mode teal, not var(--color-accent): this chrome is fixed-dark in
-   * both themes, and light mode's #187a73 only reaches ~3.6:1 on the terminal
-   * background. Asserted in lib/portfolio-tokens.test.ts. */
-  --color-terminal-accent: #5ec8c0;
-}
-
-html {
-  background-color: var(--color-bg);
-  color-scheme: light dark;
-}
-
-html.dark {
-  color-scheme: dark;
+  --color-terminal-bg: #0c2269;
+  --color-terminal-fg: #f1f2ee;
+  --color-terminal-accent: #91c1db;
 }
 
 body {
@@ -79,12 +104,12 @@ summary {
 }
 
 ::selection {
-  background-color: var(--color-accent);
-  color: var(--color-bg);
+  background-color: var(--rt-color-link-default);
+  color: var(--rt-color-surface-page);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--rt-color-link-default);
   outline-offset: 2px;
 }
 
