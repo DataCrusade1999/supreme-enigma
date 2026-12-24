@@ -1,8 +1,8 @@
 import { existsSync, readdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
-// Git doesn't keep an empty folder, so with no posts there is none.
-const posts = fileURLToPath(new URL("../content/blog", import.meta.url));
+// From web/, like lib/keystatic-reader.ts. Git doesn't keep an empty folder, so
+// with no posts there is none.
+const posts = "../content/blog";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

@@ -266,6 +266,16 @@
   opacity: 0.4;
 }
 
+.site-page:not(:has(.home)) .site-header::before {
+  background:
+    url(/paper/grain.webp) 0 0 / 520px,
+    url(/paper/tooth.webp) 0 0 / 520px;
+}
+
+:root.dark .site-page:not(:has(.home)) .site-header::before {
+  background: url(/paper/tooth.webp) 0 0 / 520px;
+}
+
 /* White flecks behind white text: softer, so 99.9% of the ground stays above
  * 5.5:1. */
 :root.dark .paper-wear {

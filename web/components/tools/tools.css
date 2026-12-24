@@ -4,19 +4,6 @@
  * and a band may open a stacking context.
  */
 
-.tool-page .site-header::before {
-  background:
-    url(/paper/grain.webp) 0 0 / 520px,
-    url(/paper/crease.webp) center top / max(215%, 1900px) auto,
-    url(/paper/tooth.webp) 0 0 / 520px;
-}
-
-:root.dark .tool-page .site-header::before {
-  background:
-    url(/paper/crease.webp) center top / max(215%, 1900px) auto,
-    url(/paper/tooth.webp) 0 0 / 520px;
-}
-
 /* ---- Sections ---- */
 
 /* The last one reaches the bottom of the window, so a page with little on it
