@@ -75,24 +75,26 @@ test("the paper reaches the bottom of the sign-in pages on a low window", async 
   }
 });
 
-test("the light from the open door carries on across the header, in line with the page's", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 700 });
-  await page.goto("/access-denied");
-  await expect(page.locator(".tool-header-light")).toBeHidden();
-  await page.goto("/login");
-  await expect(page.locator(".tool-header-light")).toBeVisible();
-  const doorways = () =>
-    page.locator(".tool-light").evaluateAll((lights) =>
-      lights.map((light) => light.getBoundingClientRect().top + parseFloat(getComputedStyle(light).getPropertyValue("--y"))),
-    );
-  for (const y of [0, 100]) {
-    await page.evaluate((top) => window.scrollTo(0, top), y);
-    await expect.poll(async () => {
-      const [header, door] = await doorways();
-      return Math.abs(header - door);
-    }).toBeLessThan(1);
-  }
-});
+for (const width of [390, 1280]) {
+  test(`the light from the open door carries on across the header, in line with the page's, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 600 });
+    await page.goto("/access-denied");
+    await expect(page.locator(".tool-header-light")).toBeHidden();
+    await page.goto("/login");
+    await expect(page.locator(".tool-header-light")).toBeVisible();
+    const doorways = () =>
+      page.locator(".tool-light").evaluateAll((lights) =>
+        lights.map((light) => light.getBoundingClientRect().top + parseFloat(getComputedStyle(light).getPropertyValue("--y"))),
+      );
+    for (const y of [0, 100]) {
+      await page.evaluate((top) => window.scrollTo(0, top), y);
+      await expect.poll(async () => {
+        const [header, door] = await doorways();
+        return Math.abs(header - door);
+      }).toBeLessThan(1);
+    }
+  });
+}
 
 test("the header's rule waits for the page to scroll", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1400 });
