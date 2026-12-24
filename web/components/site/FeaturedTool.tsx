@@ -17,16 +17,16 @@ export function FeaturedTool({ project }: { project: Project }) {
       </div>
 
       <h2 className="mt-3 font-display text-[2.5rem] leading-none md:text-[3.5rem]">
-        <Link href={project.href}>{project.name}</Link>
+        <Link href={project.links[0].href}>{project.name}</Link>
       </h2>
 
       <p className="mt-4 max-w-[46ch] text-base leading-relaxed text-fg/80">
-        {project.description}
+        {project.about[0]}
       </p>
 
       <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-[0.6875rem] uppercase tracking-[0.16em]">
         <Link
-          href={project.href}
+          href={project.links[0].href}
           className="group inline-flex min-h-11 items-center gap-2 bg-fg px-3 font-semibold text-bg transition-colors duration-200 ease-out hover:bg-accent motion-reduce:transition-none"
         >
           Open the tool

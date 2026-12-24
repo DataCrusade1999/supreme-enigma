@@ -1,25 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import { projects } from "../../../content/projects";
 import ProjectsPage from "./page";
 
 describe("ProjectsPage", () => {
-  it("lists the BGM Looper project linking to its detail page", () => {
+  it("links every project to its page, with its summary", () => {
     render(<ProjectsPage />);
-    expect(screen.getByRole("link", { name: "BGM Looper" })).toHaveAttribute(
-      "href",
-      "/projects/bgm-looper",
-    );
+    const rows = within(screen.getByRole("list", { name: "Projects" })).getAllByRole("listitem");
+    expect(rows).toHaveLength(projects.length);
+    projects.forEach((project, index) => {
+      expect(within(rows[index]).getByRole("link", { name: project.name })).toHaveAttribute(
+        "href",
+        `/projects/${project.slug}`,
+      );
+      expect(rows[index]).toHaveTextContent(project.summary);
+    });
   });
 
-  it("numbers the rows and marks each with a chevron", () => {
-    const { container } = render(<ProjectsPage />);
-    expect(screen.getByText("01")).toBeInTheDocument();
-    expect(container.querySelectorAll("[data-row-chevron]")).toHaveLength(1);
-  });
-
-  it("draws each row on the same gutter as the column rules", () => {
-    const { container } = render(<ProjectsPage />);
-    const rowGrid = container.querySelector("[data-row-chevron]")!.parentElement!;
-    expect(rowGrid).toHaveClass("grid-cols-12", "gap-6");
+  it("does not number a list that has no order", () => {
+    render(<ProjectsPage />);
+    expect(screen.queryByText("01")).not.toBeInTheDocument();
   });
 });
