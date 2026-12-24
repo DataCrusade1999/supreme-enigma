@@ -48,17 +48,25 @@ is the Cognito owner user. After an account's first apply, confirm the SNS
 subscription from its inbox, and on dev and stage the SES identity too.
 
 To store or rotate one, in each account that uses it (Git Bash; the value is
-not shown as you type):
+not shown as you type, and the temporary file is deleted either way):
 
 ```bash
-name=openrouter_api_key; profile=personal-dev
-read -rsp "Value: " value; echo
-jq -n --arg n "/bgm-looper/terraform/$name" --arg v "$value" \
-  '{Name: $n, Value: $v, Type: "SecureString", Overwrite: true}' > param.json
-aws ssm put-parameter --cli-input-json file://param.json \
-  --profile "$profile" --region us-east-1
-rm param.json; unset value
+(
+  name=openrouter_api_key; profile=personal-dev
+  read -rsp "Value: " value; echo
+  file=$(cygpath -m "$(mktemp)"); trap 'rm -f "$file"' EXIT
+  jq -n --arg n "$name" --arg v "$value" \
+    '{Name: ("/bgm-looper/terraform/" + $n), Value: $v, Type: "SecureString", Overwrite: true}' > "$file"
+  aws ssm put-parameter --cli-input-json "file://$file" \
+    --profile "$profile" --region us-east-1
+)
 ```
+
+Set the repository secret to the same value too, for example
+`gh secret set TF_VAR_OPENROUTER_API_KEY`, for as long as `terraform.yml` passes
+it. `stage` and `main` apply with the repository secrets until #666 has reached
+them, and the workflow uses `TF_VAR_ALERT_EMAIL` to hide the owner's address in
+public logs and comments.
 
 A new value reaches Vercel or Cognito on the stack's next apply. Dispatch it for
 each affected stack: `gh workflow run terraform.yml --ref dev -f stack=dev/app`.
