@@ -1,5 +1,6 @@
 import { LineSegments, Matrix4, Mesh, type BufferGeometry } from "three";
 import { describe, expect, it } from "vitest";
+import { RisoMaterial } from "@datacrusade1999/riso-tape/three";
 import { HarbourMaterial } from "./material";
 import { createWorld, fieldOfView, SHOTS, STOPS } from "./world";
 import { projects } from "../../../content/projects";
@@ -47,6 +48,16 @@ describe("the harbour", () => {
     ]);
     expect(SHOTS).toHaveLength(projects.length);
     expect(STOPS).toHaveLength(3);
+  });
+
+  it.each([1, 1.25, 1.5, 2])("prints whole device pixels at a ratio of %d", (ratio) => {
+    const world = createWorld();
+    world.setMode("night");
+    world.setRatio(ratio);
+    for (const { material } of drawn(world, "harbour")) {
+      // A tone of 0 prints no dots.
+      if (material instanceof RisoMaterial && material.tone !== 0) expect((material.dot * ratio) % 1).toBeCloseTo(0);
+    }
   });
 
   it("widens the view on a narrower picture", () => {

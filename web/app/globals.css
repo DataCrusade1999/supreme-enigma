@@ -151,13 +151,16 @@
   inset: 0;
   background:
     url(/paper/grain.webp) 0 0 / 520px,
+    url(/paper/crease.webp) center top / max(100%, 900px) auto,
     url(/paper/tooth.webp) 0 0 / 520px,
     url(/paper/wear.webp) center top / max(100%, 900px) auto;
   pointer-events: none;
 }
 
 :root.dark .site-header::before {
-  background: url(/paper/tooth.webp) 0 0 / 520px;
+  background:
+    url(/paper/crease.webp) center top / max(100%, 900px) auto,
+    url(/paper/tooth.webp) 0 0 / 520px;
   opacity: 0.6;
 }
 

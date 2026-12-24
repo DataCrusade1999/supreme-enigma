@@ -130,6 +130,7 @@ export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: 
   function fit() {
     ratio = soft ? 1 : Math.min(window.devicePixelRatio || 1, MAX_RATIO);
     renderer.setPixelRatio(ratio);
+    world.setRatio(ratio);
     renderer.setSize(
       Math.max(harbour.clientWidth, voyage.clientWidth, 1),
       Math.max(harbour.clientHeight, voyage.clientHeight, 1),
@@ -161,8 +162,9 @@ export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: 
     target.lerp(shot.target, ease);
     harbourCamera.position.set(position.x + eased.x * 2.6, position.y - eased.y * 1.1, position.z);
     harbourCamera.lookAt(target);
+    world.face(Math.atan2(harbourCamera.position.x - target.x, harbourCamera.position.z - target.z));
     voyageCamera.position.set(-9.5 + eased.x * 0.8, 3.1, 12.2);
-    voyageCamera.lookAt(3.4, 1.2 - eased.y * 0.2, 2.4);
+    voyageCamera.lookAt(3.4, 0.8 - eased.y * 0.2, 2.4);
 
     boost += ((look === 3 ? 1 : 0) - boost) * ease;
     spin += step * (0.1 + boost * 0.7);

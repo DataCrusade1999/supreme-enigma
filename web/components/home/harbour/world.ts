@@ -60,8 +60,10 @@ const LINES: Record<Ink, [day: string, night: string]> = {
 };
 /** Edges flatter than this, in degrees, are the facets of something round. */
 const HARD_EDGE = 50;
-/** Finer than riso-tape's 2: the harbour is small, and coarse dots eat its shapes. */
+/** In CSS pixels. Finer than riso-tape's 2: the harbour is small, and coarse
+ * dots eat its shapes. */
 const DOT = 1;
+const BEAM_DOT = 2;
 
 /** What moves, by its place in the list of matrices. */
 const FIXED = 0;
@@ -339,7 +341,7 @@ export function createWorld() {
     return made;
   };
   for (const ink of inks) {
-    materials[ink] = new HarbourMaterial(parts, { density: 1.15, dot: DOT });
+    materials[ink] = new HarbourMaterial(parts, { density: 1.15 });
     scene.add(mesh(merge(pieces[ink]), materials[ink]));
   }
   const lineColors = inks.map((ink) => new Color(LINES[ink][0]));
@@ -352,7 +354,7 @@ export function createWorld() {
 
   // The sea ends behind the quay in the harbour view, and goes to the horizon
   // in the ship's.
-  const water = new RisoMaterial({ ink: "#00695c", shade: "#003f38", tone: 0.16, dot: DOT });
+  const water = new RisoMaterial({ ink: "#00695c", shade: "#003f38", tone: 0.16 });
   const near = mesh(new BoxGeometry(140, 1, 60).translate(20, -0.5, 16), water);
   const open = mesh(new BoxGeometry(900, 1, 900).translate(0, -0.52, 0), water);
   const waves: BufferGeometry[] = [];
@@ -411,6 +413,17 @@ export function createWorld() {
       near.visible = view === "harbour";
       open.visible = view === "voyage";
       beam.visible = night && view === "harbour";
+    },
+    /** Whole device pixels to a dot: at a screen scale such as 125%, anything
+     * else lands unevenly and shows as a plaid. */
+    setRatio(ratio: number) {
+      const whole = (dot: number) => Math.max(1, Math.round(dot * ratio)) / ratio;
+      for (const material of [...Object.values(materials), water]) material.dot = whole(DOT);
+      ray.dot = whole(BEAM_DOT);
+    },
+    /** Turns the harbour's sea with the camera, so its far edge stays level. */
+    face(yaw: number) {
+      near.rotation.y = yaw;
     },
     pose({ time, spin, shipX, calling }: Pose) {
       place(WHEEL, wx, wy, wz, 0, -spin);
