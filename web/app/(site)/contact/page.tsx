@@ -1,37 +1,37 @@
 import { Link } from "@datacrusade1999/riso-tape/react";
-import { PageTitle } from "../../../components/site/PageTitle";
+import { LetterBox } from "../../../components/site/drawings";
+import { PageBand, PageBands, PageTop } from "../../../components/site/PageTop";
 
 const CHANNELS = [
   {
     label: "Email",
     href: "mailto:ashutosh.pandeyhlr007@gmail.com",
     text: "ashutosh.pandeyhlr007@gmail.com",
+    kind: "yellow",
   },
   {
     label: "GitHub",
     href: "https://github.com/DataCrusade1999",
     text: "github.com/DataCrusade1999",
+    kind: "sheet",
   },
-];
+] as const;
 
 export default function ContactPage() {
   return (
-    <>
-      <PageTitle>Contact</PageTitle>
-      <p className="mt-8 text-lg">Email is the fastest way to reach me.</p>
-
-      <dl className="mt-10 grid gap-8">
-        {CHANNELS.map(({ label, href, text }) => (
-          <div key={label}>
-            <dt className="font-bold">{label}</dt>
-            <dd className="text-[clamp(1.25rem,3vw,2rem)] font-extrabold leading-tight">
-              <Link href={href} nav className="[overflow-wrap:anywhere]">
-                {text}
-              </Link>
-            </dd>
-          </div>
+    <PageBands>
+      <PageTop title="Contact" drawing={<LetterBox />}>
+        <p className="page-lead">Email is the fastest way to reach me.</p>
+      </PageTop>
+      <div className="channels">
+        {CHANNELS.map(({ label, href, text, kind }) => (
+          <PageBand key={label} kind={kind} title={label}>
+            <Link href={href} nav>
+              {text}
+            </Link>
+          </PageBand>
         ))}
-      </dl>
-    </>
+      </div>
+    </PageBands>
   );
 }

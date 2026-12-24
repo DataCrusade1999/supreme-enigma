@@ -27,6 +27,9 @@ git tags / GitHub Releases cut automatically by the `release` job in
 - The bar at the top is white in light mode and blue in dark mode on every page
   with the new look, and all of it stays in view while the page scrolls (#692).
   On the pages with the door it is pale blue in dark mode (#694).
+- The project, about, contact, resume, newsletter and blog pages open with a
+  drawing on the harbour's quay or in its sea, and have sections in the site's
+  colours. The sign-up at the end of the home page stands by the same sea (#696).
 - Pages are 1280px wide at most, and the home page's first screen fits the
   window it is in (#688).
 - New header, footer and project, about, contact, resume and newsletter pages:

@@ -1,25 +1,36 @@
 import NextLink from "next/link";
-import { Link } from "@datacrusade1999/riso-tape/react";
+import { BUILDINGS } from "../../../components/home/Buildings";
+import { Crane } from "../../../components/site/drawings";
+import { PageBand, PageBands, PageTop } from "../../../components/site/PageTop";
 import { projects } from "../../../content/projects";
-import { PageTitle } from "../../../components/site/PageTitle";
 
 export default function ProjectsPage() {
   return (
-    <>
-      <PageTitle>Projects</PageTitle>
-
-      <ul aria-label="Projects" className="mt-10 grid gap-x-12 gap-y-10 md:grid-cols-2">
-        {projects.map((project) => (
-          <li key={project.slug}>
-            <h2 className="text-[1.75rem] font-extrabold leading-tight">
-              <Link asChild nav>
-                <NextLink href={`/projects/${project.slug}`}>{project.name}</NextLink>
-              </Link>
-            </h2>
-            <p className="mt-2 max-w-[46ch]">{project.summary}</p>
-          </li>
-        ))}
-      </ul>
-    </>
+    <PageBands>
+      <PageTop title="Projects" drawing={<Crane />}>
+        <p className="page-lead">Four things I built and keep running.</p>
+      </PageTop>
+      <PageBand kind="sheet">
+        <ul aria-label="Projects" className="project-cards">
+          {projects.map((project) => {
+            const Building = BUILDINGS[project.slug];
+            return (
+              <li key={project.slug}>
+                <div aria-hidden="true" className="project-plot">
+                  <Building />
+                </div>
+                <div className="project-words">
+                  <h2>
+                    <NextLink href={`/projects/${project.slug}`}>{project.name}</NextLink>
+                  </h2>
+                  <p>{project.summary}</p>
+                  <p className="project-with">{project.builtWith.slice(0, 4).join(", ")}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </PageBand>
+    </PageBands>
   );
 }

@@ -102,7 +102,7 @@ export default async function HomePage() {
         </ol>
       </section>
 
-      <div className="band band-sheet">
+      <div className={`band band-sheet ${newest.length > 0 ? "" : "shore"}`}>
         {newest.length > 0 ? (
           <section aria-labelledby="writing">
             <BandTitle id="writing">Writing</BandTitle>
@@ -124,7 +124,11 @@ export default async function HomePage() {
           <BandTitle id="by-email">New posts by email</BandTitle>
           <SubscribeForm variant="home" />
         </section>
-        {newest.length > 0 ? null : <Bottle />}
+        {newest.length > 0 ? null : (
+          <div aria-hidden="true" className="page-drawing">
+            <Bottle />
+          </div>
+        )}
       </div>
     </HarbourStage>
   );

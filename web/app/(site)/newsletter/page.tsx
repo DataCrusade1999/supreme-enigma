@@ -2,7 +2,7 @@ import { getReader } from "../../../lib/keystatic-reader";
 import { Bottle } from "../../../components/newsletter/Bottle";
 import { IssueList } from "../../../components/newsletter/IssueList";
 import { SubscribeForm } from "../../../components/newsletter/SubscribeForm";
-import { PageTitle } from "../../../components/site/PageTitle";
+import { PageBand, PageBands, PageTop } from "../../../components/site/PageTop";
 
 export default async function NewsletterPage() {
   const reader = getReader();
@@ -12,26 +12,25 @@ export default async function NewsletterPage() {
   );
 
   return (
-    <section>
-      <PageTitle>Newsletter</PageTitle>
-      <div className="flex flex-wrap gap-x-16">
-        <div className="min-w-0 flex-[1_1_20rem]">
-          {sorted.length === 0 ? (
-            <p className="mt-10 text-xl">No issues yet.</p>
-          ) : (
-            <IssueList
-              issues={sorted.map(({ slug, entry }) => ({
-                slug,
-                title: entry.title,
-                date: entry.date ?? "",
-                summary: entry.summary,
-              }))}
-            />
-          )}
-          <SubscribeForm />
-        </div>
-        <Bottle />
-      </div>
-    </section>
+    <PageBands>
+      <PageTop title="Newsletter" afloat drawing={<Bottle />}>
+        {sorted.length === 0 ? (
+          <p className="page-lead">No issues yet. The first one goes to everyone on the list.</p>
+        ) : null}
+        <SubscribeForm />
+      </PageTop>
+      {sorted.length > 0 ? (
+        <PageBand>
+          <IssueList
+            issues={sorted.map(({ slug, entry }) => ({
+              slug,
+              title: entry.title,
+              date: entry.date ?? "",
+              summary: entry.summary,
+            }))}
+          />
+        </PageBand>
+      ) : null}
+    </PageBands>
   );
 }

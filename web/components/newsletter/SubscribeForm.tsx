@@ -3,7 +3,7 @@ import { Button, TextField } from "@datacrusade1999/riso-tape/react";
 const BUTTONDOWN_USERNAME = "DataCrusade1999";
 
 const CLASS = {
-  page: "mt-16 flex max-w-xl flex-wrap items-end gap-4",
+  page: "flex w-full max-w-xl flex-wrap items-end gap-4",
   rail: "mt-6 grid gap-4 border-t border-line pt-5",
   home: "mt-4 flex max-w-xl flex-wrap items-end gap-4",
 };

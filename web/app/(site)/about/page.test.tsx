@@ -44,6 +44,19 @@ describe("AboutPage", () => {
     expect(screen.queryByText("QA Engineer & DevOps Operator")).not.toBeInTheDocument();
   });
 
+  it("links to the projects and the resume, published or not", async () => {
+    vi.mocked(getPublishedResume).mockResolvedValue({
+      resume: RESUME,
+      published: false,
+      pdfPublished: false,
+    });
+
+    render(await AboutPage());
+
+    expect(screen.getByRole("link", { name: "See the projects" })).toHaveAttribute("href", "/projects");
+    expect(screen.getByRole("link", { name: "Read the resume" })).toHaveAttribute("href", "/resume");
+  });
+
   it("has no bracketed placeholder", async () => {
     vi.mocked(getPublishedResume).mockResolvedValue({
       resume: placeholderResume,
