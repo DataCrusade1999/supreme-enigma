@@ -287,7 +287,9 @@ A bare `terraform apply` will not work. The order:
    the same pass again.
 3. Push each branch, `dev`, then `stage`, then `main`, so CI copies the image into
    that account's ECR. GHCR keeps every image and signature through a teardown;
-   `dev` builds one only if this content has none.
+   `dev` builds one only if this content has none. `main` needs the signature
+   `stage` gives after updating its function: if this content never ran on
+   `stage`, apply `infra/stage/app` (step 4) and rerun `stage`'s `deploy` first.
 4. `infra/prod/app`, `infra/dev/app`, `infra/stage/app`.
 
 The step that catches people is `bootstrap_image_tag` in `infra/prod/app/main.tf`

@@ -536,6 +536,13 @@ jobs:
   deploy:
     needs: [test, changes]
     runs-on: ubuntu-24.04
+    # One deploy at a time per branch: two would build one key twice, or let the
+    # older image finish last. `queue: max` because the default cancels a waiting
+    # job when another arrives, and the cancelled one can be the newer.
+    concurrency:
+      group: deploy-${{ github.ref_name }}
+      cancel-in-progress: false
+      queue: max
     # Required for OIDC: id-token: write is what lets the job mint the token
     # aws-actions/configure-aws-credentials exchanges for the role, and the one
     # cosign signs with. packages: write is for the image and its signatures in
@@ -606,14 +613,14 @@ jobs:
             echo "Build key $KEY already has an image: nothing to build."
             exit 0
           fi
-          # GHCR says "denied" while the package doesn't exist yet. If it means a
-          # missing permission, the push below fails on it.
-          if ! grep -qE "manifest unknown|name unknown|denied" <<<"$ERR"; then
+          if ! grep -qE "manifest unknown|name unknown" <<<"$ERR"; then
             echo "::error::Can't tell whether build key $KEY has an image, so not building a second one: $ERR"
             exit 1
           fi
           # Lambda refuses an image index, which attestations would turn this into.
+          # The key is a label too, so the signature covers which key this is for.
           docker build --provenance=false --sbom=false \
+            --label "build-key=$KEY" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             -t "$IMAGE:unsigned-$KEY" lambda
           docker push "$IMAGE:unsigned-$KEY"
@@ -625,8 +632,7 @@ jobs:
 
       # Two pushes can finish out of order, and a rerun can be of an old commit.
       # Compares keys, not commits: a later push that touches neither lambda/ nor
-      # deploy.yml moves the head but has no deploy of its own. A newer deploy
-      # can't overtake this one after the check, since it waits for its own tests.
+      # deploy.yml moves the head but has no deploy of its own.
       - name: Check that the branch still wants this image
         id: head
         env:
@@ -654,6 +660,12 @@ jobs:
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/deploy.yml@refs/heads/$SIGNED_ON" >/dev/null \
             || { echo "::error::$DIGEST has no signature from $SIGNED_ON's deploy, so it doesn't run on $GITHUB_REF_NAME. Get $SIGNED_ON's deploy green, then rerun this job."; exit 1; }
+          # A tag can be moved to an older signed image; the label can't.
+          BUILT_FOR=$(skopeo inspect --config "docker://$IMAGE@$DIGEST" | jq -r '.config.Labels["build-key"]')
+          if [ "$BUILT_FOR" != "$KEY" ]; then
+            echo "::error::The image tagged $KEY was built for $BUILT_FOR."
+            exit 1
+          fi
           echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
 
       - name: Configure AWS credentials
@@ -708,24 +720,29 @@ jobs:
           fi
 
       - name: Update Lambda function code
+        id: update
         if: steps.head.outputs.wanted == 'true'
         env:
           DIGEST: ${{ steps.image.outputs.digest }}
           REGISTRY: ${{ steps.ecr-login.outputs.registry }}
           FUNCTION_NAME: ${{ steps.env.outputs.function_name }}
         run: |
-          if aws lambda get-function --function-name "$FUNCTION_NAME" >/dev/null 2>&1; then
+          if OUT=$(aws lambda get-function --function-name "$FUNCTION_NAME" 2>&1); then
             aws lambda update-function-code \
               --function-name "$FUNCTION_NAME" \
               --image-uri "$REGISTRY/$ECR_REPOSITORY@$DIGEST"
             aws lambda wait function-updated-v2 --function-name "$FUNCTION_NAME"
+            echo "deployed=true" >> "$GITHUB_OUTPUT"
+          elif ! grep -q "ResourceNotFoundException" <<<"$OUT"; then
+            echo "::error::get-function failed for a reason other than a missing function: $OUT"
+            exit 1
           else
             echo "Lambda function $FUNCTION_NAME does not exist yet — skipping update-function-code (expected before its terraform apply has run)."
           fi
 
-      # Last, so an image that failed to deploy on stage can't reach main.
+      # Last, so an image that never deployed on stage can't reach main.
       - name: Sign the image as promoted
-        if: steps.head.outputs.wanted == 'true' && github.ref_name != 'dev'
+        if: steps.update.outputs.deployed == 'true' && github.ref_name != 'dev'
         env:
           DIGEST: ${{ steps.image.outputs.digest }}
         run: cosign sign --yes "$IMAGE@$DIGEST"

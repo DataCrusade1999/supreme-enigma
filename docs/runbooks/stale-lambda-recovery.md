@@ -11,7 +11,8 @@ deployed, indefinitely and silently.
 
 Only `dev` builds the image, in GHCR (#670). `stage` and `main` check that the
 branch before them signed it, copy it into their own account's ECR and deploy
-it by digest. So a failure on one branch also stops the next.
+it by digest. So `stage` stops if `dev` never built the image, and `main` stops
+if `stage` never deployed it.
 
 Also use it after any `deploy` job failure, before assuming the next push
 will fix it. It will not.
