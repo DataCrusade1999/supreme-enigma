@@ -18,6 +18,11 @@ git tags / GitHub Releases cut automatically by the `release` job in
   server key and endpoint; the config was built from the dashboard's last
   poll, up to 15 seconds old (#642).
 
+### Security
+
+- `semver` is updated to 6.3.2 and 7.8.6, which fix slow parsing of crafted
+  version ranges (GHSA-rfgr-cjwv-66j6, #682).
+
 ## [1.18.0] - 2026-12-07
 
 ### Added
