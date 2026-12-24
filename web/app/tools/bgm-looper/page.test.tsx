@@ -273,6 +273,24 @@ describe("BGM Looper page", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/deleted within 24 hours/i);
   });
 
+  it("stops at an upload that storage refuses, without using up a grant", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ key: "uploads/abc.mp3", uploadUrl: "https://s3/upload" }),
+      })
+      .mockResolvedValueOnce({ ok: false, status: 403 })
+      .mockResolvedValueOnce({ ok: true, json: async () => RESULT });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<Home />);
+    chooseFile();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The upload was rejected by storage.");
+    expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain("/api/looper/process");
+  });
+
   it("offers the failed file again after an error", async () => {
     vi.stubGlobal(
       "fetch",

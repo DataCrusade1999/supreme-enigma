@@ -46,16 +46,20 @@ export function AccessAdmin() {
 
   const load = useCallback(async () => {
     const n = ++latestLoad.current;
-    const res = await fetch("/api/access/users");
-    if (n !== latestLoad.current) return;
-    if (!res.ok) {
-      setError("Couldn't load users.");
-      return;
+    try {
+      const res = await fetch("/api/access/users");
+      if (n !== latestLoad.current) return;
+      if (!res.ok) {
+        setError("Couldn't load users.");
+        return;
+      }
+      const { users } = await res.json();
+      if (n !== latestLoad.current) return;
+      setUsers(users);
+      setNow(Math.floor(Date.now() / 1000));
+    } catch {
+      if (n === latestLoad.current) setError("Couldn't load users.");
     }
-    const { users } = await res.json();
-    if (n !== latestLoad.current) return;
-    setUsers(users);
-    setNow(Math.floor(Date.now() / 1000));
   }, []);
 
   useEffect(() => {
@@ -88,6 +92,9 @@ export function AccessAdmin() {
       setUsers((rows) => (rows ? apply(rows, body) : rows));
       void load();
       return true;
+    } catch {
+      setError("The change failed.");
+      return false;
     } finally {
       setBusy((b) => {
         const rest = { ...b };
