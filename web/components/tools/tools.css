@@ -678,13 +678,54 @@
   --turn: 12deg;
 }
 
-.tool-gate-words:has([data-look]:is(:hover, :focus-visible)) .tool-light {
+.tool-page:has(.tool-gate-words [data-look]:is(:hover, :focus-visible)) .tool-light {
   opacity: 1;
 }
 
 /* On its chain the door lets less out. */
-.tool-light[data-door="chain"] {
+.tool-page:has([data-door="chain"]) .tool-light {
   opacity: 0.4;
+}
+
+/* The same rays carried on across the header, which covers the page's own. The
+ * header stays put while the page scrolls, so these move up with the page. */
+.tool-header-light {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  display: none;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.tool-page:has(.tool-gate .tool-light) .tool-header-light {
+  display: block;
+}
+
+.tool-header-light .tool-light {
+  /* The page's, and the 72px of the header. */
+  --y: 269px;
+  bottom: auto;
+  height: 1200px;
+}
+
+/* White words on blue: on a phone they are close to the door. */
+:root.dark .tool-page .tool-header-light .tool-light {
+  opacity: 0.4;
+}
+
+@supports (animation-timeline: scroll()) {
+  .tool-header-light .tool-light {
+    animation: tool-header-light linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 1000px;
+  }
+}
+
+@keyframes tool-header-light {
+  to {
+    transform: translateY(-1000px);
+  }
 }
 
 /* For a quarter of a minute, like the 3D view with nobody at the mouse. */
@@ -738,6 +779,14 @@
     --x: calc(100% - max(0px, (100vw - 1440px) / 2) - min(880px, 61vw) / 2 - 17px);
     --y: 450px;
     mask-image: radial-gradient(circle at var(--x) var(--y), #000 300px, rgb(0 0 0 / 0.3) 1100px);
+  }
+
+  .tool-header-light .tool-light {
+    --y: 530px;
+  }
+
+  :root.dark .tool-page:not(:has([data-door="chain"])) .tool-header-light .tool-light {
+    opacity: 0.6;
   }
 
   .tool-door {

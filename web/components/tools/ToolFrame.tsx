@@ -29,6 +29,11 @@ export function ToolFrame({
         <SkipLink targetId="content" />
         <Paper />
         <header className="site-header flex items-center gap-x-4 px-(--site-gutter) py-3 text-lg font-bold md:gap-x-10 md:py-4">
+          {bare ? (
+            <div aria-hidden="true" className="tool-header-light">
+              <div className="tool-light" />
+            </div>
+          ) : null}
           <NextLink href="/" className="inline-flex min-h-12 items-center text-xl leading-tight font-extrabold">
             Ashutosh Pandey
           </NextLink>

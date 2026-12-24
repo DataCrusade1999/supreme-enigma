@@ -17,7 +17,7 @@ git tags / GitHub Releases cut automatically by the `release` job in
   ajar before signing in, shut after a failed sign-in, on its chain while
   access is being decided, locked without it, and opening once signed in.
   Desktops that can run it get the door and the tools' objects in 3D (#690),
-  and the light from the open door spreads over the whole page (#694).
+  and the light from the open door spreads over the whole page and the bar at the top (#694).
 - DNS, VPN, Ask MoSPI and Money Planner draw their numbers with riso-tape's
   charts. The planner has a new one, the balance until the day the money is
   there (#690).
