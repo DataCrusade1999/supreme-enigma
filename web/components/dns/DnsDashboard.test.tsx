@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { DnsDashboard } from "./DnsDashboard";
@@ -26,6 +26,8 @@ function server(over: Partial<ServerReport> = {}): ServerReport {
 const json = (body: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
 
+const section = (name: string) => within(screen.getByRole("region", { name }));
+
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   fetchMock = vi.fn();
@@ -45,12 +47,32 @@ describe("DnsDashboard", () => {
     expect(await screen.findByText(HOST)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith("/api/dns");
     // 1134 of 4200.
-    expect(screen.getByText("27%")).toBeInTheDocument();
+    expect(section("Last 24 hours").getByText("27%")).toBeInTheDocument();
     expect(screen.getByText(/Pi-hole on/)).toBeInTheDocument();
-    expect(screen.getByText("ads.example.com")).toBeInTheDocument();
+    expect(screen.getByRole("rowheader", { name: "ads.example.com" })).toBeInTheDocument();
     expect(screen.getByText("8.2 ms")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /Queries and blocked/ })).toBeInTheDocument();
+    expect(screen.getByRole("figure", { name: "Queries and blocked, last 24 hours" })).toBeInTheDocument();
     expect(screen.queryByText(/old/)).not.toBeInTheDocument();
+  });
+
+  it("splits the queries into blocked, cached and looked up", async () => {
+    const dns = await sample();
+    fetchMock.mockImplementation(() => json({ dns, server: server() }));
+    render(<DnsDashboard />);
+    const share = within(await screen.findByRole("region", { name: "Where the answers came from" }));
+    const row = (name: string) => share.getByRole("rowheader", { name, hidden: true }).closest("tr")!;
+    expect(row("Blocked")).toHaveTextContent("1,134");
+    expect(row("From cache")).toHaveTextContent("1,500");
+    // 4200 less the other two.
+    expect(row("Looked up")).toHaveTextContent("1,566");
+  });
+
+  it("draws no share of a day without queries", async () => {
+    const base = await sample();
+    const pihole = { ...base.pihole!, queries24h: 0, blocked24h: 0, cached24h: 0, topBlocked: [] };
+    fetchMock.mockImplementation(() => json({ dns: { ...base, pihole }, server: server() }));
+    render(<DnsDashboard />);
+    expect(await screen.findByText("Nothing asked in the last 24 hours.")).toBeInTheDocument();
   });
 
   it("lists VPN devices by name and address, as /tools/vpn does", async () => {
@@ -61,12 +83,16 @@ describe("DnsDashboard", () => {
     ];
     fetchMock.mockImplementation(() => json({ dns, server: server(), peers }));
     render(<DnsDashboard />);
-    const pixel = (await screen.findByText("Pixel")).closest("li")!;
-    expect(pixel).toHaveTextContent("10.66.66.2");
+    const vpn = within(await screen.findByRole("region", { name: "VPN" }));
+    // The chart has its own list of names, so the row is found by its address.
+    const pixel = vpn.getByText(/10\.66\.66\.2/).closest("li")!;
+    expect(pixel).toHaveTextContent("Pixel");
     expect(pixel).toHaveTextContent("2 min ago");
-    expect(pixel).toHaveTextContent("received 2.0 KB");
-    expect(pixel).toHaveTextContent("sent 4.0 KB");
-    const laptop = screen.getByText("Laptop").closest("li")!;
+    const traffic = vpn.getByRole("rowheader", { name: "Pixel", hidden: true }).closest("tr")!;
+    expect(traffic).toHaveTextContent("2.0 KB");
+    expect(traffic).toHaveTextContent("4.0 KB");
+    // Never connected, so not in the chart.
+    const laptop = vpn.getByText("Laptop").closest("li")!;
     expect(laptop).toHaveTextContent("10.66.66.3");
     expect(laptop).toHaveTextContent("never");
   });
@@ -161,7 +187,7 @@ describe("DnsDashboard", () => {
     render(<DnsDashboard />);
     await user.click(await screen.findByRole("button", { name: "Copy hostname" }));
     expect(writeText).toHaveBeenCalledWith(HOST);
-    expect(await screen.findByText("Copied")).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent("Copied");
   });
 
   it("shows no chart axis for an empty history, and switches to 7 days", async () => {
@@ -172,11 +198,9 @@ describe("DnsDashboard", () => {
     render(<DnsDashboard />);
     expect(await screen.findByText("No query history yet.")).toBeInTheDocument();
     expect(screen.queryByText(/1970/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "7 days" }));
-    const chart = screen.getByRole("img", { name: /Queries and blocked, last 7 days/ });
-    // A vertical swipe over the full-width chart must still scroll the page on a phone.
-    expect(chart).toHaveClass("touch-pan-y");
-    expect(chart).not.toHaveClass("touch-none");
+    await user.click(screen.getByRole("radio", { name: "7 days" }));
+    expect(screen.getByRole("radio", { name: "7 days" })).toBeChecked();
+    expect(screen.getByRole("figure", { name: "Queries and blocked, last 7 days" })).toBeInTheDocument();
   });
 
   it("shows an error when DNS isn't configured", async () => {

@@ -27,7 +27,7 @@ describe("ChatPanel", () => {
 
   it("opens and closes", () => {
     open();
-    expect(screen.getByRole("textbox", { name: "Question" })).toHaveAttribute("placeholder", "Each question is answered on its own.");
+    expect(screen.getByRole("textbox", { name: "Question" })).toHaveAccessibleDescription("Each question is answered on its own.");
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("textbox", { name: "Question" })).not.toBeInTheDocument();
   });
@@ -38,7 +38,7 @@ describe("ChatPanel", () => {
     askQuestion("How is industrial output doing?");
     expect(await screen.findByText("IIP grew 6.7% in July 2026.")).toBeInTheDocument();
     expect(screen.getByText("Reading IIP filters…")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /IIP growth/ })).toBeInTheDocument();
+    expect(screen.getByRole("figure", { name: "IIP growth" })).toBeInTheDocument();
     const [, init] = vi.mocked(fetch).mock.calls[0] as unknown as [string, RequestInit];
     expect(JSON.parse(init.body as string)).toEqual({ question: "How is industrial output doing?" });
   });

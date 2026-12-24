@@ -1,5 +1,6 @@
 "use client";
 
+import { Button, TextField } from "@datacrusade1999/riso-tape/react";
 import type { Expense } from "../../lib/money-planner";
 import type { IsoDate } from "../../lib/money-planner-dates";
 
@@ -34,55 +35,42 @@ export function ExpenseTable({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <>
       {expenses.length === 0 ? (
-        <p className="text-sm text-muted">No expenses yet.</p>
+        <p>No expenses yet.</p>
       ) : (
-        <ul className="flex flex-col gap-4">
+        <ul className="tool-list">
           {expenses.map((expense, index) => (
-            <li key={expense.id} className="grid grid-cols-2 gap-3 border-b border-line pb-4">
-              <label className="col-span-2 flex flex-col gap-1 text-xs uppercase tracking-[0.14em] text-muted">
-                Name
-                <input
+            <li key={expense.id} className="flex flex-col gap-4">
+              <div className="grid grid-cols-2 items-end gap-4 sm:grid-cols-[1.2fr_1fr_1fr_1.25fr]">
+                <TextField
+                  label="Name"
                   aria-label={`Expense ${index + 1} name`}
-                  className="border border-line bg-transparent px-3 py-2 text-base normal-case tracking-normal text-fg"
                   value={expense.name}
                   onChange={(event) => replace(index, { name: event.target.value })}
                 />
-              </label>
-
-              <label className="flex flex-col gap-1 text-xs uppercase tracking-[0.14em] text-muted">
-                Amount
-                <input
+                <TextField
+                  label="Amount"
                   aria-label={`Expense ${index + 1} amount`}
                   type="number"
                   placeholder="0"
                   inputMode="numeric"
-                  className="border border-line bg-transparent px-3 py-2 text-base tracking-normal text-fg"
                   value={Number.isNaN(expense.amount) ? "" : expense.amount}
                   onChange={(event) => replace(index, { amount: toNumber(event.target.value) })}
                 />
-              </label>
-
-              <label className="flex flex-col gap-1 text-xs uppercase tracking-[0.14em] text-muted">
-                Repeats every … months
-                <input
-                  aria-label={`Expense ${index + 1} repeats every`}
+                <TextField
+                  label="Every (months)"
+                  aria-label={`Expense ${index + 1} repeats every (months)`}
                   type="number"
                   inputMode="numeric"
                   min={1}
-                  className="border border-line bg-transparent px-3 py-2 text-base tracking-normal text-fg"
                   value={Number.isNaN(expense.everyMonths) ? "" : expense.everyMonths}
                   onChange={(event) => replace(index, { everyMonths: toNumber(event.target.value) })}
                 />
-              </label>
-
-              <label className="flex flex-col gap-1 text-xs uppercase tracking-[0.14em] text-muted">
-                Next due
-                <input
+                <TextField
+                  label="Next due"
                   aria-label={`Expense ${index + 1} next due`}
                   type="date"
-                  className="border border-line bg-transparent px-3 py-2 text-base tracking-normal text-fg"
                   value={expense.nextDue}
                   onChange={(event) => {
                     const nextDue = event.target.value;
@@ -94,41 +82,41 @@ export function ExpenseTable({
                     replace(index, { nextDue, anchorDay });
                   }}
                 />
-              </label>
-
-              <button
-                type="button"
-                aria-label={`Remove ${expense.name.trim() || `expense ${index + 1}`}`}
-                className="justify-self-start text-[0.6875rem] uppercase tracking-[0.16em] text-muted hover:text-accent"
-                onClick={() => onChange(expenses.filter((_, i) => i !== index))}
-              >
-                Remove
-              </button>
+              </div>
+              <div>
+                <Button
+                  variant="quiet-danger"
+                  aria-label={`Remove ${expense.name.trim() || `expense ${index + 1}`}`}
+                  onClick={() => onChange(expenses.filter((_, i) => i !== index))}
+                >
+                  Remove
+                </Button>
+              </div>
             </li>
           ))}
         </ul>
       )}
 
-      <button
-        type="button"
-        className="self-start border border-line px-4 py-2 text-[0.6875rem] uppercase tracking-[0.16em] text-fg hover:border-accent hover:text-accent"
-        onClick={() =>
-          onChange([
-            ...expenses,
-            {
-              id: newId(),
-              name: "",
-              // Blank rather than 0, for the same reason as the page's fields.
-              amount: Number.NaN,
-              everyMonths: 1,
-              nextDue: today,
-              anchorDay: Number(today.slice(8, 10)),
-            },
-          ])
-        }
-      >
-        Add expense
-      </button>
-    </div>
+      <div>
+        <Button
+          onClick={() =>
+            onChange([
+              ...expenses,
+              {
+                id: newId(),
+                name: "",
+                // Blank rather than 0, for the same reason as the page's fields.
+                amount: Number.NaN,
+                everyMonths: 1,
+                nextDue: today,
+                anchorDay: Number(today.slice(8, 10)),
+              },
+            ])
+          }
+        >
+          Add expense
+        </Button>
+      </div>
+    </>
   );
 }

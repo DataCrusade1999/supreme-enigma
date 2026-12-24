@@ -83,7 +83,7 @@ describe("NewsDesk", () => {
     expect(links[1]).toHaveAttribute("target", "_blank");
     expect(links[1]).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getByText("New template aims to ease dispute settlement.")).toBeInTheDocument();
-    expect(screen.getByText("Reuters · 3h ago")).toBeInTheDocument();
+    expect(screen.getByText("Reuters, 3h ago")).toBeInTheDocument();
   });
 
   it("says when it last refreshed and which sources failed", () => {
@@ -110,12 +110,12 @@ describe("NewsDesk", () => {
 
     const button = screen.getByRole("button", { name: "Refresh" });
     fireEvent.click(button);
-    expect(screen.getByRole("button", { name: "Refreshing…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Refreshing…" })).toHaveAttribute("aria-disabled", "true");
     expect(fetch).toHaveBeenCalledWith("/api/news-desk/refresh", { method: "POST" });
 
     resolve(new Response(JSON.stringify(SNAPSHOT), { status: 200 }));
     await waitFor(() => expect(screen.getAllByRole("link")).toHaveLength(3));
-    expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Refresh" })).not.toHaveAttribute("aria-disabled", "true");
   });
 
   it("keeps the current list and says why when a refresh fails", async () => {
@@ -161,6 +161,14 @@ describe("NewsDesk", () => {
     expect(items[0]).toHaveTextContent(/^Economy/);
     expect(items[1]).toHaveTextContent(/^Legislation/);
     expect(items[2]).not.toHaveTextContent(/Untagged/);
+  });
+
+  it("keeps a topic chosen when it is pressed again", () => {
+    render(<NewsDesk initial={SNAPSHOT} problem={null} nowIso={NOW} />);
+    fireEvent.click(screen.getByRole("button", { name: "Economy 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Economy 1" }));
+    expect(screen.getByRole("button", { name: "Economy 1" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
   it("lists the headlines tagged off-topic under Hidden", () => {
@@ -225,15 +233,15 @@ describe("NewsDesk", () => {
       headlines: SNAPSHOT.headlines.map((h) => (h.id === "a" ? { ...h, region: "international" } : { ...h, region: "local" })),
     };
     render(<NewsDesk initial={withRegions} problem={null} nowIso={NOW} />);
-    expect(within(screen.getByRole("group", { name: "Regions" })).getAllByRole("button").map((t) => t.textContent)).toEqual([
+    expect(within(screen.getByRole("radiogroup", { name: "Regions" })).getAllByRole("radio").map((t) => t.textContent)).toEqual([
       "Local 2",
       "International 1",
     ]);
-    expect(screen.getByRole("button", { name: "Local 2" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("radio", { name: "Local 2" })).toBeChecked();
     expect(screen.queryByText("Moody's raises India FY27 GDP forecast to 7%")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Legislation 1" }));
-    fireEvent.click(screen.getByRole("button", { name: "International 1" }));
+    fireEvent.click(screen.getByRole("radio", { name: "International 1" }));
     // Switching region goes back to All.
     expect(screen.getByRole("button", { name: "All 1" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual([
@@ -244,7 +252,7 @@ describe("NewsDesk", () => {
   it("files a headline saved before regions by its publisher", () => {
     const noRegions: Snapshot = { ...SNAPSHOT, headlines: SNAPSHOT.headlines.map((h) => ({ ...h, region: undefined })) };
     render(<NewsDesk initial={noRegions} problem={null} nowIso={NOW} />);
-    fireEvent.click(screen.getByRole("button", { name: "International 1" }));
+    fireEvent.click(screen.getByRole("radio", { name: "International 1" }));
     expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual([
       "Moody's raises India FY27 GDP forecast to 7%",
     ]);
@@ -252,7 +260,7 @@ describe("NewsDesk", () => {
 
   it("says so when a region has no headlines", () => {
     render(<NewsDesk initial={SNAPSHOT} problem={null} nowIso={NOW} />);
-    fireEvent.click(screen.getByRole("button", { name: "International 0" }));
+    fireEvent.click(screen.getByRole("radio", { name: "International 0" }));
     expect(screen.getByText("No international headlines saved.")).toBeInTheDocument();
   });
 });

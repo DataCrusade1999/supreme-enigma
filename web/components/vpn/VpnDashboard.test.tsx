@@ -46,8 +46,11 @@ describe("VpnDashboard", () => {
     expect(await screen.findByText(/The VPN server hasn't reported yet/)).toBeInTheDocument();
     // A name is typed so the empty-name rule can't be what disables the button.
     await userEvent.type(screen.getByLabelText("Name"), "Laptop");
-    expect(screen.getByRole("button", { name: "Add peer" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Re-issue Pixel" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add peer" })).toHaveAttribute("aria-disabled", "true");
+    // Enter in the field gets past a disabled button.
+    await userEvent.type(screen.getByLabelText("Name"), "{Enter}");
+    expect(fetchMock.mock.calls.filter(([, i]) => i?.method === "POST")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Re-issue Pixel" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("after adding, shows the QR and .conf once and never posts the private key", async () => {
@@ -63,7 +66,7 @@ describe("VpnDashboard", () => {
     });
     const { container } = render(<VpnDashboard />);
     await user.type(await screen.findByLabelText("Name"), "Pixel");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Add peer" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add peer" })).not.toHaveAttribute("aria-disabled", "true"));
     await user.click(screen.getByRole("button", { name: "Add peer" }));
 
     const dialog = await screen.findByRole("dialog");
@@ -80,6 +83,11 @@ describe("VpnDashboard", () => {
     const text = await blob.text();
     const priv = /PrivateKey = (\S+)/.exec(text)![1];
     expect(container.textContent).not.toContain(priv);
+
+    // A stray click beside the dialog, or Escape, must not lose a key that can't be shown again.
+    await user.click(document.querySelector(".rt-dialog__scrim")!);
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -102,7 +110,7 @@ describe("VpnDashboard", () => {
     });
     render(<VpnDashboard />);
     await user.type(await screen.findByLabelText("Name"), "Pixel");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Add peer" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add peer" })).not.toHaveAttribute("aria-disabled", "true"));
     await user.click(screen.getByRole("button", { name: "Add peer" }));
     await screen.findByRole("dialog");
     const blob = (URL.createObjectURL as ReturnType<typeof vi.fn>).mock.calls[0][0] as Blob;
@@ -116,8 +124,8 @@ describe("VpnDashboard", () => {
     const peers = [{ id: "p1", name: "Old", publicKey: KEY, address: "10.66.66.2", createdAt: 1, settingsVersion: 1 }];
     fetchMock.mockImplementation(() => json({ desired: desired({ settingsVersion: 2, peers }), server: server() }));
     render(<VpnDashboard />);
-    expect(await screen.findByText("Out of date — re-issue")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Re-issue/ })).toBeEnabled();
+    expect(await screen.findByText("Out of date, re-issue")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Re-issue/ })).not.toHaveAttribute("aria-disabled", "true");
   });
 
   it("shows handshake time and bytes from the server report", async () => {
@@ -125,9 +133,10 @@ describe("VpnDashboard", () => {
     const s = server({ peers: { [KEY]: { latestHandshake: now() - 120, rxBytes: 2048, txBytes: 5 * 1024 * 1024 } } });
     fetchMock.mockImplementation(() => json({ desired: desired({ peers }), server: s }));
     render(<VpnDashboard />);
-    expect(await screen.findByText("2 min ago")).toBeInTheDocument();
-    expect(screen.getByText(/2\.0 KB/)).toBeInTheDocument();
-    expect(screen.getByText(/5\.0 MB/)).toBeInTheDocument();
+    expect(await screen.findByText("10.66.66.2, connected 2 min ago")).toBeInTheDocument();
+    const row = screen.getByRole("rowheader", { name: "Pixel", hidden: true }).closest("tr")!;
+    expect(row).toHaveTextContent("2.0 KB");
+    expect(row).toHaveTextContent("5.0 MB");
   });
 
   it("keeps the server's last-seen time ageing while polls fail", async () => {
@@ -137,11 +146,11 @@ describe("VpnDashboard", () => {
     try {
       fetchMock.mockImplementation(() => json({ desired: desired(), server: server() }));
       render(<VpnDashboard />);
-      expect(await screen.findByText(/last seen/)).toBeInTheDocument();
+      expect(await screen.findByText(/^Last seen/)).toBeInTheDocument();
 
       fetchMock.mockImplementation(() => json({ error: "unavailable" }, 503));
       await act(() => vi.advanceTimersByTimeAsync(20 * 60_000));
-      expect(await screen.findByText("— last seen 20 min ago")).toBeInTheDocument();
+      expect(await screen.findByText("Last seen 20 min ago")).toBeInTheDocument();
       expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load the VPN state.");
     } finally {
       visible.mockRestore();
@@ -156,7 +165,7 @@ describe("VpnDashboard", () => {
     fetchMock.mockImplementation(() => json({ desired: desired({ peers }), server: noPeers }));
     render(<VpnDashboard />);
     expect(await screen.findByText("Pixel")).toBeInTheDocument();
-    expect(screen.getByText("never")).toBeInTheDocument();
+    expect(screen.getByText("10.66.66.2, never connected")).toBeInTheDocument();
   });
 
   // Polls read with eventual consistency (#625), so the GET right after a change can

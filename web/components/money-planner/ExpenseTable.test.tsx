@@ -43,7 +43,7 @@ describe("ExpenseTable", () => {
   it("takes any whole number of months, not just the common ones", () => {
     const onChange = vi.fn();
     render(<ExpenseTable expenses={[RENT]} today={TODAY} onChange={onChange} />);
-    fireEvent.change(screen.getByLabelText("Expense 1 repeats every"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Expense 1 repeats every (months)"), { target: { value: "2" } });
     expect(onChange).toHaveBeenCalledWith([{ ...RENT, everyMonths: 2 }]);
   });
 
@@ -53,7 +53,7 @@ describe("ExpenseTable", () => {
     // box means.
     const onChange = vi.fn();
     render(<ExpenseTable expenses={[RENT]} today={TODAY} onChange={onChange} />);
-    fireEvent.change(screen.getByLabelText("Expense 1 repeats every"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Expense 1 repeats every (months)"), { target: { value: "" } });
     expect(onChange.mock.calls[0][0][0].everyMonths).toBeNaN();
   });
 

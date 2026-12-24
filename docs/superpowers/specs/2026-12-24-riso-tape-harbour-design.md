@@ -141,8 +141,22 @@ The scene lives in `web/components/home/`, not in riso-tape.
 ## Every other page
 
 - **Header, footer, about, projects, contact, resume and newsletter pages:** the home page's header, footer, paper and colours, with riso-tape components and no 3D (call).
-- **Blog posts, tool pages and `/resume.pdf`:** plain Overprint, in riso-tape's own light and dark, without creases or grain (call). Long reading and dashboards need a calm background. riso-tape's dark is navy. An earlier suggestion of black is dropped, because riso-tape bans a near-black page with one accent.
+- **Blog posts and `/resume.pdf`:** plain Overprint, in riso-tape's own light and dark, without creases or grain (call). Long reading needs a calm background. riso-tape's dark is navy. An earlier suggestion of black is dropped, because riso-tape bans a near-black page with one accent.
+- **Tool pages:** see below.
 - `/projects/[slug]` stops hard-coding BGM Looper's details. #677 is done as part of this.
+
+## Tool pages
+
+Approved by the owner on 2026-12-24 from a canvas. This replaces the earlier call that they would be plain.
+
+- **Paper:** the public pages' colours and grain, with fewer and larger creases.
+- **Banner:** every tool opens with a full-width banner in its own colour, with a line pattern of its own and its 3D object before a white half circle. DNS and VPN are green, News Desk and Money Planner yellow, BGM Looper red. The admin pages are yellow by day and white by night. DNS has no yellow anywhere. The content editor has no banner, because Keystatic draws that page.
+- **Day:** white sections. Admin pages use no blue and no black. Money Planner's chart and table sit on white cards with black outlines.
+- **Night:** the header is blue, the first section pale blue (`#dde1ff`) with ink text, the others white. No dark blue, and never a wholly blue screen.
+- **Tools list:** the tools' 3D objects stand in a line above cards with flat icons.
+- **Sign-in:** a red door with rays of light, in solid colours without print dots, fading into the page. Ajar before signing in, open once signed in, shut after a failed sign-in, on its chain while access is waiting, barred and padlocked when access is refused. The opening never delays entry.
+- **Charts:** riso-tape's, wherever the numbers suit one.
+- **3D:** the same rules as the home page. Without it, still pictures of the same objects.
 
 ## Approaches considered
 

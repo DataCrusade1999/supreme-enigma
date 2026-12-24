@@ -10,7 +10,16 @@ git tags / GitHub Releases cut automatically by the `release` job in
 ### Changed
 
 - The site uses the riso-tape design system's colours, fonts and breakpoints.
-  Blog posts and tools keep their layout for now (#680, #672).
+  Blog posts, BGM Looper and the admin pages keep their layout for now
+  (#680, #672).
+- New tools list, sign-in page and DNS, VPN, News Desk and Money Planner pages.
+  Each tool opens with a banner of its own, and the sign-in page is a door:
+  ajar before signing in, shut after a failed sign-in, on its chain while
+  access is being decided, locked without it, and opening once signed in.
+  Desktops that can run it get the door and the tools' objects in 3D (#690).
+- DNS, VPN, Ask MoSPI and Money Planner draw their numbers with riso-tape's
+  charts. The planner has a new one, the balance until the day the money is
+  there (#690).
 - New home page: a harbour with a building for each project, three buoys for
   the steps a change goes through, and the release that is out. It is drawn
   flat, and in 3D on desktops that can run it (#688).

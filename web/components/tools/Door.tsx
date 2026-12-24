@@ -1,0 +1,33 @@
+import type { ReactNode } from "react";
+import { Title } from "@datacrusade1999/riso-tape/react";
+import { ToolFrame } from "./ToolFrame";
+import { ToolScene } from "./ToolScene";
+import { artStyle } from "./art";
+
+/** Ajar before signing in, shut after a sign-in that failed, on its chain while
+ * access is waiting for an answer, locked when access is refused. */
+export type DoorState = "ajar" | "shut" | "chain" | "locked";
+
+export function Door({ state }: { state: DoorState }) {
+  return (
+    <div aria-hidden="true" data-door={state} className="tool-still tool-door" style={artStyle(`door-${state}`)}>
+      <ToolScene view={{ door: state }} />
+    </div>
+  );
+}
+
+/** A page at the door to the tools: words on one side, the door on the other. */
+export function Gate({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <ToolFrame bare>
+      <div className="tool-gate">
+        <div className="tool-gate-words">
+          <Title size="heading" plain className="site-title">
+            {title}
+          </Title>
+          {children}
+        </div>
+      </div>
+    </ToolFrame>
+  );
+}

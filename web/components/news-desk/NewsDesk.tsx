@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { Button, Disclosure, FilterChip, SegmentedControl } from "@datacrusade1999/riso-tape/react";
 import { formatAge } from "../../lib/news-desk/format";
 import { TOPICS, type Topic } from "../../lib/news-desk/tags";
 import { regionOf, type IndicatorValue, type Region, type Snapshot } from "../../lib/news-desk/types";
+import { Band, Card } from "../tools/Band";
+import { ToolBanner } from "../tools/ToolBanner";
 import { ChatPanel } from "./ChatPanel";
 import { HeadlineList } from "./HeadlineList";
 import { IndicatorTable } from "./IndicatorTable";
@@ -102,110 +105,87 @@ export function NewsDesk({
   const regionLabel = REGION_TABS.find((r) => r.region === region)!.label;
 
   return (
-    <div>
-      <div className="grid grid-cols-12 gap-y-6 lg:gap-x-10">
-        <div className="col-span-12 lg:col-span-8 lg:col-start-1 lg:row-start-1">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-3">
-            <div className="text-xs text-muted">
-              {snapshot ? <span>Refreshed {formatAge(snapshot.refreshedAt, now)}</span> : <span>Never refreshed</span>}
-              {failed.length > 0 && (
-                <details className="mt-1">
-                  <summary>
-                    {failed.length} {failed.length === 1 ? "source" : "sources"} failed
-                  </summary>
-                  <ul className="mt-1">
-                    {failed.map((f) => (
-                      <li key={f.source}>
-                        {f.source}: {f.message}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={refresh}
-              disabled={refreshing}
-              className="rounded-md border border-rule px-3 py-1.5 text-sm text-fg disabled:opacity-50"
-            >
-              {refreshing ? "Refreshing…" : "Refresh"}
-            </button>
+    <>
+      <ToolBanner
+        tool="news-desk"
+        title="News Desk"
+        lead="Indian economy, reforms and legislation, from 13 free sources. Refresh fetches everything again; nothing updates on its own."
+      >
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <strong>{snapshot ? `Refreshed ${formatAge(snapshot.refreshedAt, now)}` : "Never refreshed"}</strong>
+          <ChatPanel onPinned={pinned} />
+          <Button variant="primary" onClick={refresh} disabled={refreshing}>
+            {refreshing ? "Refreshing…" : "Refresh"}
+          </Button>
+        </div>
+        {failed.length > 0 && (
+          <Disclosure look="link" summary={`${failed.length} ${failed.length === 1 ? "source" : "sources"} failed`}>
+            <ul>
+              {failed.map((f) => (
+                <li key={f.source}>
+                  {f.source}: {f.message}
+                </li>
+              ))}
+            </ul>
+          </Disclosure>
+        )}
+      </ToolBanner>
+
+      <Band>
+        {error && (
+          <p role="alert" className="tool-error mb-8">
+            {error}
+          </p>
+        )}
+        <div className="grid items-start gap-10 lg:grid-cols-12">
+          {/* First, so a phone shows it above the headlines (spec §4). On a wide
+              screen it stays in view beside them. */}
+          <aside className="tool-beside min-w-0 lg:col-span-4 lg:col-start-9 lg:row-start-1">
+            <Card>
+              <IndicatorTable indicators={snapshot?.indicators ?? []} now={now} onRemove={remove} />
+            </Card>
+          </aside>
+
+          <div className="flex min-w-0 flex-col gap-6 lg:col-span-8 lg:col-start-1 lg:row-start-1">
+            {problem ? (
+              <p>{problem}</p>
+            ) : snapshot && snapshot.headlines.length > 0 ? (
+              <>
+                <SegmentedControl
+                  label="Regions"
+                  labelHidden
+                  value={region}
+                  onValueChange={(value) => pickRegion(value as Region)}
+                  options={regionTabs.map((r) => ({ value: r.region, label: `${r.label} ${r.count}` }))}
+                />
+                <div role="group" aria-label="Topics" className="flex flex-wrap gap-2.5">
+                  {tabs.map(({ label, count }) => (
+                    // Pressing the chosen one again keeps it: one topic is always on.
+                    <FilterChip key={label} pressed={tab === label} onPressedChange={() => setTab(label)}>
+                      {`${label} ${count}`}
+                    </FilterChip>
+                  ))}
+                </div>
+                {visible.length > 0 ? (
+                  <HeadlineList headlines={visible} now={now} />
+                ) : (
+                  <p>
+                    {all.length === 0
+                      ? `No ${regionLabel.toLowerCase()} headlines saved.`
+                      : tab === "Hidden"
+                        ? "No hidden headlines."
+                        : tab === "All"
+                          ? "Every saved headline is hidden."
+                          : `No headlines tagged ${tab}.`}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p>Nothing saved yet. Press Refresh to fetch headlines.</p>
+            )}
           </div>
-
-          {error && (
-            <p role="alert" className="mt-3 text-sm text-accent">
-              {error}
-            </p>
-          )}
         </div>
-
-        {/* Between the refresh bar and the headlines in the DOM, so narrow screens
-            show it above the headlines (spec §4). On desktop it spans both rows
-            and sticks with its centre at the middle of the viewport, so it is
-            centred from the first paint and stays there while the headlines
-            scroll. Nothing sits above it in its column, so when the headline
-            column is too short for it to stick, the lift lands on empty space. */}
-        <aside className="col-span-12 lg:sticky lg:top-1/2 lg:col-span-4 lg:col-start-9 lg:row-span-2 lg:row-start-1 lg:-translate-y-1/2 lg:self-start">
-          <IndicatorTable indicators={snapshot?.indicators ?? []} now={now} onRemove={remove} />
-        </aside>
-
-        <div className="col-span-12 lg:col-span-8 lg:col-start-1 lg:row-start-2">
-          {problem ? (
-            <p className="text-sm text-muted">{problem}</p>
-          ) : snapshot && snapshot.headlines.length > 0 ? (
-            <>
-              <div role="group" aria-label="Regions" className="mb-5 flex flex-wrap gap-8 border-b-2 border-rule-heavy">
-                {regionTabs.map((r) => (
-                  <button
-                    key={r.region}
-                    type="button"
-                    aria-pressed={region === r.region}
-                    onClick={() => pickRegion(r.region)}
-                    className={`-mb-0.5 border-b-4 pb-3 font-display text-2xl leading-tight ${
-                      region === r.region ? "border-accent text-fg" : "border-transparent text-muted"
-                    }`}
-                  >
-                    {r.label} <span className="font-ui text-xs text-muted">{r.count}</span>
-                  </button>
-                ))}
-              </div>
-              <div role="group" aria-label="Topics" className="flex flex-wrap gap-4 border-b border-rule">
-                {tabs.map(({ label, count }) => (
-                  <button
-                    key={label}
-                    type="button"
-                    aria-pressed={tab === label}
-                    onClick={() => setTab(label)}
-                    className={`-mb-px border-b-2 pb-2 text-sm ${
-                      tab === label ? "border-accent text-fg" : "border-transparent text-muted"
-                    }`}
-                  >
-                    {label}{" "}
-                    <span className="text-xs text-muted">{count}</span>
-                  </button>
-                ))}
-              </div>
-              {visible.length > 0 ? (
-                <HeadlineList headlines={visible} now={now} />
-              ) : (
-                <p className="mt-6 text-sm text-muted">
-                  {all.length === 0
-                    ? `No ${regionLabel.toLowerCase()} headlines saved.`
-                    : tab === "Hidden"
-                      ? "No hidden headlines."
-                      : tab === "All"
-                        ? "Every saved headline is hidden."
-                        : `No headlines tagged ${tab}.`}
-                </p>
-              )}
-            </>
-          ) : (
-            <p className="text-sm text-muted">Nothing saved yet. Press Refresh to fetch headlines.</p>
-          )}
-        </div>
-      </div>
-      <ChatPanel onPinned={pinned} />
-    </div>
+      </Band>
+    </>
   );
 }

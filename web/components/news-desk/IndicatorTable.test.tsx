@@ -27,7 +27,8 @@ describe("IndicatorTable", () => {
       "Prev",
     ]);
     const [, row] = within(table).getAllByRole("row");
-    expect(within(row).getAllByRole("cell").map((c) => c.textContent)).toEqual([
+    expect(within(row).getByRole("rowheader")).toHaveTextContent("Retail inflation");
+    expect(Array.from(row.children).map((c) => c.textContent)).toEqual([
       "Retail inflation",
       "Aug 2026",
       "4.82%",
@@ -59,7 +60,7 @@ describe("IndicatorTable", () => {
     };
     render(<IndicatorTable indicators={[never]} now={NOW} />);
     const [, row] = screen.getAllByRole("row");
-    expect(within(row).getAllByRole("cell").map((c) => c.textContent)).toEqual([
+    expect(Array.from(row.children).map((c) => c.textContent)).toEqual([
       "Retail inflationnot loaded",
       "—",
       "—",

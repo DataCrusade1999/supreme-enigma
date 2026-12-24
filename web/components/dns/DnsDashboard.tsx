@@ -1,9 +1,29 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { dnsStatus, percent, type DnsReport } from "../../lib/dns/model";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  CellBar,
+  CopyButton,
+  Counter,
+  CounterGroup,
+  SegmentedControl,
+  ShareBar,
+  StatusBadge,
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+  TimeSeries,
+  type Status,
+} from "@datacrusade1999/riso-tape/react";
+import { dnsStatus, percent, type DnsReport, type DnsSeries } from "../../lib/dns/model";
 import { DEFAULT_DESIRED, serverStatus, type ServerReport } from "../../lib/vpn/model";
-import { ago, bytes } from "../../lib/format";
-import { QueryChart } from "./QueryChart";
+import { ago } from "../../lib/format";
+import { Band, Fact, Facts, Section } from "../tools/Band";
+import { ToolBanner } from "../tools/ToolBanner";
+import { Traffic, trafficRows, type NamedPeer } from "../vpn/Traffic";
 
 const POLL_MS = 15_000;
 const DAY = 86400;
@@ -11,8 +31,6 @@ const DAY = 86400;
 const TLS_WARNING_DAYS = 14;
 // Oracle's free outbound allowance per month.
 const FREE_OUTBOUND = 10 * 1000 ** 4;
-
-const H2 = "text-xs uppercase tracking-[0.14em] text-muted";
 
 function days(notAfter: number, now: number): number {
   return Math.floor((notAfter - now) / DAY);
@@ -26,9 +44,6 @@ function daysLeft(notAfter: number, now: number): string {
 function decimalBytes(n: number): string {
   return n >= 1000 ** 4 ? `${(n / 1000 ** 4).toFixed(2)} TB` : `${(n / 1000 ** 3).toFixed(1)} GB`;
 }
-
-/** What `/api/dns` sends from the VPN's desired peers. */
-type NamedPeer = { name: string; address: string; publicKey: string };
 
 function duration(s: number): string {
   if (s < 3600) return `${Math.floor(s / 60)} min`;
@@ -51,21 +66,43 @@ function modeText(mode: DnsReport["mode"]): string {
   }
 }
 
-function Section({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <section aria-label={label}>
-      <h2 className={H2}>{label}</h2>
-      <div className="mt-3 flex flex-col gap-1 text-sm">{children}</div>
-    </section>
-  );
+/** The last known state of each part, for the banner. */
+function badges(dns: DnsReport): [label: string, up: boolean][] {
+  return [
+    [modeText(dns.mode), dns.mode === "pihole" || dns.mode === "both"],
+    dns.dnsdist ? ["Encrypted DNS on", true] : ["Encrypted DNS off", false],
+    dns.unbound ? ["Unbound answering", true] : ["Unbound down", false],
+    dns.upstream === "unbound"
+      ? ["Upstream: Unbound", true]
+      : [dns.upstream === "quad9" ? "Backup: Quad9" : "No upstream answering", false],
+  ];
 }
 
-function Row({ name, children }: { name: string; children: ReactNode }) {
+function when(t: number, step: number): string {
+  const d = new Date(t * 1000);
+  return step >= 3600
+    ? d.toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+function QueryHistory({ series, label }: { series: DnsSeries; label: string }) {
+  const n = Math.min(series.queries.length, series.blocked.length);
+  if (series.start === 0 || n === 0) return <p>No query history yet.</p>;
   return (
-    <p className="flex flex-wrap gap-x-3">
-      <span className="text-muted">{name}</span>
-      <span>{children}</span>
-    </p>
+    <div className="tool-dense">
+      <TimeSeries
+        title={`Queries and blocked, ${label}`}
+        groupLabel="Time"
+        series={[
+          { label: "Queries", slot: "plain" },
+          { label: "Blocked", slot: "plain-2" },
+        ]}
+        points={series.queries.slice(0, n).map((queries, i) => {
+          const at = series.start + i * series.step;
+          return { label: when(at, series.step), at, values: [queries, series.blocked[i]] };
+        })}
+      />
+    </div>
   );
 }
 
@@ -76,8 +113,6 @@ export function DnsDashboard() {
   const [loaded, setLoaded] = useState(false);
   const [now, setNow] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [week, setWeek] = useState(false);
   const latestLoad = useRef(0);
 
   const load = useCallback(async () => {
@@ -114,37 +149,46 @@ export function DnsDashboard() {
     return () => clearInterval(t);
   }, [load]);
 
-  async function copy(hostname: string) {
-    try {
-      await navigator.clipboard.writeText(hostname);
-      setCopied(true);
-    } catch {
-      setError("Couldn't copy the hostname.");
-    }
-  }
-
-  const status = dnsStatus(dns, now);
+  const stale = dnsStatus(dns, now) === "stale";
+  const state = (up: boolean): Status => (stale ? "stale" : up ? "live" : "down");
 
   return (
-    <div className="mt-10 flex flex-col gap-12">
-      {error ? <p role="alert" className="text-sm text-accent">{error}</p> : null}
+    <>
+      <ToolBanner tool="dns" title="DNS" lead="Pi-hole over Private DNS and the VPN, the resolver behind it, and the VM it runs on.">
+        {dns ? (
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            {badges(dns).map(([label, up]) => (
+              <StatusBadge key={label} status={state(up)} label={label} />
+            ))}
+            <span>{`Last report ${ago(dns.collectedAt, now)}`}</span>
+          </div>
+        ) : null}
+        {stale ? <p className="font-bold">The VM has stopped reporting, so the numbers below are old.</p> : null}
+      </ToolBanner>
 
-      {!loaded ? (
-        error ? null : <p className="text-sm text-muted">Loading…</p>
-      ) : !dns ? (
-        <p className="text-sm text-muted">The VM hasn&apos;t reported DNS numbers yet.</p>
-      ) : (
-        <Report dns={dns} server={server} peers={peers} now={now} stale={status === "stale"} copied={copied} onCopy={copy} week={week} onWeek={setWeek} />
-      )}
-    </div>
+      {error || !dns ? (
+        <Band>
+          {error ? <p role="alert" className="tool-error">{error}</p> : null}
+          {!loaded ? (
+            error ? null : <p>Loading…</p>
+          ) : !dns ? (
+            <p>The VM hasn&apos;t reported DNS numbers yet.</p>
+          ) : null}
+        </Band>
+      ) : null}
+
+      {loaded && dns ? <Report dns={dns} server={server} peers={peers} now={now} /> : null}
+    </>
   );
 }
 
-function Report({ dns, server, peers, now, stale, copied, onCopy, week, onWeek }: {
-  dns: DnsReport; server: ServerReport | null; peers: NamedPeer[]; now: number; stale: boolean;
-  copied: boolean; onCopy: (h: string) => void; week: boolean; onWeek: (w: boolean) => void;
+function Report({ dns, server, peers, now }: {
+  dns: DnsReport; server: ServerReport | null; peers: NamedPeer[]; now: number;
 }) {
+  const [week, setWeek] = useState(false);
+  const hostname = useRef<HTMLElement>(null);
   const { pihole, dot, vm } = dns;
+  const traffic = trafficRows(peers, server);
   const vpn = server ? serverStatus(server, DEFAULT_DESIRED, now) : null;
   const tlsDays = dns.tlsNotAfter === null ? null : days(dns.tlsNotAfter, now);
   const piholeAbsent = dns.mode === "pihole" || dns.mode === "both"
@@ -154,138 +198,189 @@ function Report({ dns, server, peers, now, stale, copied, onCopy, week, onWeek }
 
   return (
     <>
-      <Section label="Status">
-        <p>{modeText(dns.mode)}</p>
-        <p>{dns.dnsdist ? "Encrypted DNS on" : <span className="text-accent">Encrypted DNS off</span>}</p>
-        <p>{dns.unbound ? "Unbound answering" : <span className="text-accent">Unbound down</span>}</p>
-        <p>
-          {dns.upstream === "unbound" ? "Upstream: Unbound"
-            : dns.upstream === "quad9" ? <span className="text-accent">Backup: Quad9</span>
-            : <span className="text-accent">No upstream answering</span>}
-        </p>
-        <p className="text-muted">{`Last report ${ago(dns.collectedAt, now)}`}</p>
-        {stale ? <p className="text-accent">The VM has stopped reporting, so the numbers below are old.</p> : null}
-      </Section>
+      <Band>
+        <div className="grid gap-x-10 gap-y-12 lg:grid-cols-12">
+          <Section label="Last 24 hours" className="lg:col-span-12">
+            <CounterGroup>
+              {pihole ? (
+                <>
+                  <Counter label="Queries" value={pihole.queries24h} />
+                  <Counter label="Blocked" value={pihole.blocked24h} format={(n) => percent(n, pihole.queries24h)} />
+                  <Counter label="From cache" value={pihole.cached24h} format={(n) => percent(n, pihole.queries24h)} />
+                </>
+              ) : null}
+              {dot ? (
+                <Counter label="Average response" value={dot.latencyAvgUs / 1000} format={(n) => `${n.toFixed(1)} ms`} />
+              ) : null}
+            </CounterGroup>
+            <p className="tool-note">{pihole ? PROBE_NOTE : piholeAbsent}</p>
+            <SegmentedControl
+              label="Period"
+              labelHidden
+              value={week ? "week" : "day"}
+              onValueChange={(value) => setWeek(value === "week")}
+              options={[
+                { value: "day", label: "24 hours" },
+                { value: "week", label: "7 days" },
+              ]}
+            />
+            {week
+              ? <QueryHistory key="week" series={dns.history.hourly} label="last 7 days" />
+              : <QueryHistory key="day" series={dns.history.tenMin} label="last 24 hours" />}
+          </Section>
 
-      <div className={`flex flex-col gap-12 ${stale ? "opacity-60" : ""}`}>
-        <Section label="Certificates">
-          <Row name="TLS">
-            {tlsDays === null ? "unknown" : (
-              <span className={tlsDays < TLS_WARNING_DAYS ? "text-accent" : ""}>
-                {daysLeft(dns.tlsNotAfter!, now)}
-                {dns.tlsRenewedAt ? <span className="text-muted"> · renewed {ago(dns.tlsRenewedAt, now)}</span> : null}
+          <Section label="Where the answers came from" className="lg:col-span-7">
+            {pihole ? (
+              pihole.queries24h > 0 ? (
+                <ShareBar
+                  title={`${num(pihole.queries24h)} queries`}
+                  segments={[
+                    { label: "Blocked", slot: "plain-2", value: pihole.blocked24h },
+                    { label: "From cache", slot: "plain", value: pihole.cached24h },
+                    {
+                      label: "Looked up",
+                      slot: "other",
+                      value: Math.max(0, pihole.queries24h - pihole.blocked24h - pihole.cached24h),
+                    },
+                  ]}
+                />
+              ) : <p>Nothing asked in the last 24 hours.</p>
+            ) : <p>{piholeAbsent}</p>}
+          </Section>
+
+          <Section label="Top blocked" className="lg:col-span-5">
+            {pihole ? (
+              pihole.topBlocked.length ? (
+                <Table>
+                  <TableCaption visuallyHidden>Top blocked domains</TableCaption>
+                  <TableHead>
+                    <TableRow>
+                      <TableHeaderCell>Domain</TableHeaderCell>
+                      <TableHeaderCell align="end">Blocked</TableHeaderCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {pihole.topBlocked.map((d) => (
+                      <TableRow key={d.domain}>
+                        <th scope="row" className="rt-table__td rt-table__rowhead break-all">{d.domain}</th>
+                        <TableCell align="end">
+                          <CellBar value={d.count} max={Math.max(...pihole.topBlocked.map((t) => t.count))}>
+                            {num(d.count)}
+                          </CellBar>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : <p>Nothing blocked in the last 24 hours.</p>
+            ) : null}
+            <p className="tool-note">{pihole ? PROBE_NOTE : piholeAbsent}</p>
+          </Section>
+        </div>
+      </Band>
+
+      <Band kind="strong">
+        <div className="grid gap-x-10 gap-y-12 lg:grid-cols-12">
+          <Section
+            label="VPN"
+            className="lg:col-span-7"
+            aside={vpn && server ? (
+              <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <StatusBadge size="chip" status={vpn.online ? "live" : "down"} label={vpn.online ? "Online" : "Offline"} />
+                <span className="tool-note">Last seen {ago(server.lastSeen, now)}</span>
               </span>
-            )}
-          </Row>
-          <Row name="VM">
-            {server && vpn ? (
-              <span className={vpn.certExpiresSoon ? "text-accent" : ""}>{daysLeft(server.certNotAfter, now)}</span>
-            ) : "the VPN server hasn't reported"}
-          </Row>
-        </Section>
+            ) : null}
+          >
+            {server ? (
+              peers.length ? (
+                <>
+                  {traffic.length ? <Traffic rows={traffic} /> : null}
+                  <ul className="tool-list tool-list-thin">
+                    {peers.map((p) => {
+                      const st = server.peers?.[p.publicKey];
+                      return (
+                        <li key={p.publicKey} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                          <strong>{p.name}</strong>
+                          <span>{p.address}, {st ? `connected ${ago(st.latestHandshake, now)}` : "never connected"}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              ) : <p>No devices yet.</p>
+            ) : <p>The VPN server hasn&apos;t reported.</p>}
+          </Section>
 
-        <Section label="Phone setup">
-          {dns.hostname ? (
-            <p className="flex flex-wrap items-baseline gap-x-3">
-              <code className="break-all">{dns.hostname}</code>
-              <button aria-label="Copy hostname" className="text-accent hover:text-fg" onClick={() => onCopy(dns.hostname!)}>
-                {copied ? "Copied" : "Copy"}
-              </button>
-            </p>
-          ) : (
-            <p className="text-muted">The VM hasn&apos;t set a hostname yet.</p>
-          )}
-          <p className="text-muted">Settings → Network &amp; internet → Private DNS → Private DNS provider hostname.</p>
-          <p className="text-muted">Signal or Wi-Fi but nothing loads? Set Private DNS to Off or Automatic first.</p>
-        </Section>
+          <Section label="Phone setup" className="lg:col-span-5">
+            {dns.hostname ? (
+              <>
+                <code ref={hostname} className="font-semibold break-all">{dns.hostname}</code>
+                <div>
+                  <CopyButton aria-label="Copy hostname" text={dns.hostname} selectRef={hostname} />
+                </div>
+              </>
+            ) : <p>The VM hasn&apos;t set a hostname yet.</p>}
+            <p className="tool-note">On the phone: Settings, Network &amp; internet, Private DNS, then Private DNS provider hostname.</p>
+            <p className="tool-note">Signal or Wi-Fi but nothing loads? Set Private DNS to Off or Automatic first.</p>
+          </Section>
+        </div>
+      </Band>
 
-        <Section label="Last 24 hours">
-          {pihole ? (
-            <>
-              <Row name="Queries">{num(pihole.queries24h)}</Row>
-              <Row name="Blocked">{percent(pihole.blocked24h, pihole.queries24h)}</Row>
-              <Row name="From cache">{percent(pihole.cached24h, pihole.queries24h)}</Row>
-              <p className="text-muted">{PROBE_NOTE}</p>
-            </>
-          ) : <p className="text-muted">{piholeAbsent}</p>}
-          {dot ? <Row name="Average response">{`${(dot.latencyAvgUs / 1000).toFixed(1)} ms`}</Row> : null}
-          <div className="mt-2 flex gap-3 text-xs">
-            <button aria-pressed={!week} className={week ? "text-muted hover:text-fg" : "text-fg"} onClick={() => onWeek(false)}>24 hours</button>
-            <button aria-pressed={week} className={week ? "text-fg" : "text-muted hover:text-fg"} onClick={() => onWeek(true)}>7 days</button>
-          </div>
-          {week
-            ? <QueryChart key="week" series={dns.history.hourly} label="last 7 days" />
-            : <QueryChart key="day" series={dns.history.tenMin} label="last 24 hours" />}
-        </Section>
+      <Band kind="ground">
+        <div className="grid gap-x-10 gap-y-12 lg:grid-cols-12">
+          <Section label="VM" className="lg:col-span-5">
+            <Facts>
+              <Fact name="Load">{`${vm.load5Pct}%`}</Fact>
+              <Fact name="Memory">{`${num(vm.memUsedMb)} MB of ${num(vm.memTotalMb)} MB`}</Fact>
+              <Fact name="Disk">{`${num(vm.diskUsedGb)} GB of ${num(vm.diskTotalGb)} GB`}</Fact>
+              <Fact name="Uptime">{duration(vm.uptimeS)}</Fact>
+              <Fact name="Reboot pending">{vm.rebootPending ? <Warn>yes</Warn> : "no"}</Fact>
+              <Fact name={`Outbound ${vm.month}`}>
+                <Warn when={vm.txBytesMonth > FREE_OUTBOUND * 0.8}>
+                  {`${decimalBytes(vm.txBytesMonth)} of 10 TB (${percent(vm.txBytesMonth, FREE_OUTBOUND)})`}
+                </Warn>
+              </Fact>
+            </Facts>
+          </Section>
 
-        <Section label="Top blocked">
-          {pihole ? <p className="text-muted">{PROBE_NOTE}</p> : null}
-          {pihole ? (
-            pihole.topBlocked.length ? (
-              <ol className="flex flex-col">
-                {pihole.topBlocked.map((d) => (
-                  <li key={d.domain} className="flex gap-4 border-b border-line py-2">
-                    <span className="break-all">{d.domain}</span>
-                    <span className="ml-auto tabular-nums text-muted">{num(d.count)}</span>
-                  </li>
-                ))}
-              </ol>
-            ) : <p className="text-muted">Nothing blocked in the last 24 hours.</p>
-          ) : <p className="text-muted">{piholeAbsent}</p>}
-        </Section>
+          <Section label="Certificates" className="lg:col-span-4">
+            <Facts>
+              <Fact name="TLS">
+                {tlsDays === null ? "unknown" : (
+                  <Warn when={tlsDays < TLS_WARNING_DAYS}>{daysLeft(dns.tlsNotAfter!, now)}</Warn>
+                )}
+              </Fact>
+              {tlsDays !== null && dns.tlsRenewedAt ? <Fact name="TLS renewed">{ago(dns.tlsRenewedAt, now)}</Fact> : null}
+              <Fact name="VM">
+                {server && vpn ? (
+                  <Warn when={vpn.certExpiresSoon}>{daysLeft(server.certNotAfter, now)}</Warn>
+                ) : "the VPN server hasn't reported"}
+              </Fact>
+              {pihole ? (
+                <>
+                  <Fact name="Blocklist">{`${num(pihole.blocklistDomains)} domains, updated ${ago(pihole.gravityUpdatedAt, now)}`}</Fact>
+                  <Fact name="Pi-hole image">{pihole.imageCreatedAt ? `built ${ago(pihole.imageCreatedAt, now)}` : "unknown"}</Fact>
+                </>
+              ) : <Fact name="Blocklist">unknown</Fact>}
+            </Facts>
+          </Section>
 
-        <Section label="Usage">
-          {dot ? (
-            <>
-              <Row name="Distinct sources">{num(dot.distinctSources24h)}</Row>
-              <Row name="Refused, wrong hostname">{num(dot.refused24h)}</Row>
-              <Row name="Rate-limited">{num(dot.rateLimited24h)}</Row>
-            </>
-          ) : <p className="text-muted">{dotAbsent}</p>}
-        </Section>
-
-        <Section label="VPN">
-          {server && vpn ? (
-            <>
-              <p>{vpn.online ? "Online" : "Offline"} <span className="text-muted">— last seen {ago(server.lastSeen, now)}</span></p>
-              <ul className="mt-2 flex flex-col">
-                {peers.map((p) => {
-                  const st = server.peers?.[p.publicKey];
-                  return (
-                    <li key={p.publicKey} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-line py-3">
-                      <span className="font-medium">{p.name}</span>
-                      <span className="text-muted">{p.address}</span>
-                      <span className="text-muted">{st ? ago(st.latestHandshake, now) : "never"}</span>
-                      {st ? <span className="text-muted">received {bytes(st.rxBytes)}</span> : null}
-                      {st ? <span className="text-muted">sent {bytes(st.txBytes)}</span> : null}
-                    </li>
-                  );
-                })}
-                {peers.length === 0 ? <li className="py-3 text-muted">No devices yet.</li> : null}
-              </ul>
-            </>
-          ) : <p className="text-muted">The VPN server hasn&apos;t reported.</p>}
-        </Section>
-
-        <Section label="VM">
-          <Row name="Load">{`${vm.load5Pct}%`}</Row>
-          <Row name="Memory">{`${num(vm.memUsedMb)} MB of ${num(vm.memTotalMb)} MB`}</Row>
-          <Row name="Disk">{`${num(vm.diskUsedGb)} GB of ${num(vm.diskTotalGb)} GB`}</Row>
-          <Row name="Uptime">{duration(vm.uptimeS)}</Row>
-          <Row name="Reboot pending">{vm.rebootPending ? <span className="text-accent">yes</span> : "no"}</Row>
-          <Row name={`Outbound ${vm.month}`}>
-            <span className={vm.txBytesMonth > FREE_OUTBOUND * 0.8 ? "text-accent" : ""}>
-              {`${decimalBytes(vm.txBytesMonth)} of 10 TB (${percent(vm.txBytesMonth, FREE_OUTBOUND)})`}
-            </span>
-          </Row>
-          {pihole ? (
-            <>
-              <Row name="Blocklist">{`${num(pihole.blocklistDomains)} domains, updated ${ago(pihole.gravityUpdatedAt, now)}`}</Row>
-              <Row name="Pi-hole image">{pihole.imageCreatedAt ? `built ${ago(pihole.imageCreatedAt, now)}` : "unknown"}</Row>
-            </>
-          ) : <Row name="Blocklist">unknown</Row>}
-        </Section>
-      </div>
+          <Section label="Usage" className="lg:col-span-3">
+            {dot ? (
+              <Facts>
+                <Fact name="Distinct sources">{num(dot.distinctSources24h)}</Fact>
+                <Fact name="Refused, wrong hostname">{num(dot.refused24h)}</Fact>
+                <Fact name="Rate-limited">{num(dot.rateLimited24h)}</Fact>
+              </Facts>
+            ) : <p>{dotAbsent}</p>}
+          </Section>
+        </div>
+      </Band>
     </>
   );
+}
+
+/** A value that needs looking at. */
+function Warn({ when = true, children }: { when?: boolean; children: string }) {
+  return when ? <span className="tool-error">{children}</span> : children;
 }

@@ -1,6 +1,5 @@
 import {
   BoxGeometry,
-  BufferAttribute,
   Color,
   ConeGeometry,
   CylinderGeometry,
@@ -22,6 +21,7 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RisoMaterial } from "@datacrusade1999/riso-tape/three";
 import { HarbourMaterial, KeyLineMaterial } from "./material";
+import { box, cylinder, mark, merge } from "./shapes";
 
 type Point = [number, number, number];
 type Pair = [ink: string, shade: string];
@@ -80,12 +80,6 @@ const BUOY_X = [-6.6, -1.4, 3.8];
 /** How far past its buoy the ship stops. */
 const PAST = 3.3;
 
-const box = (w: number, h: number, d: number, x: number, y: number, z: number) =>
-  new BoxGeometry(w, h, d).translate(x, y + h / 2, z);
-
-const cylinder = (top: number, bottom: number, h: number, x: number, y: number, z: number, n = 20) =>
-  new CylinderGeometry(top, bottom, h, n).translate(x, y + h / 2, z);
-
 /** A square bar from one point to another. */
 function bar(from: Point, to: Point, thickness: number) {
   const a = new Vector3(...from);
@@ -105,16 +99,6 @@ function prism(outline: [number, number][], depth: number, x: number, y: number,
   const shape = new Shape();
   outline.forEach(([a, b], i) => (i ? shape.lineTo(a, b) : shape.moveTo(a, b)));
   return new ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(x, y, z - depth / 2);
-}
-
-function merge(list: BufferGeometry[]) {
-  return mergeGeometries(
-    list.map((geometry) => {
-      const plain = geometry.index ? geometry.toNonIndexed() : geometry;
-      plain.deleteAttribute("uv");
-      return plain;
-    }),
-  );
 }
 
 export type Mode = "day" | "night";
@@ -139,10 +123,6 @@ export function createWorld() {
   >;
   const inks = Object.keys(INKS) as Ink[];
   const edges: BufferGeometry[] = [];
-  const mark = (geometry: BufferGeometry, name: string, value: number) => {
-    const { count } = geometry.attributes.position;
-    geometry.setAttribute(name, new BufferAttribute(new Float32Array(count).fill(value), 1));
-  };
   const add = (ink: Ink, part: number, ...list: BufferGeometry[]) => {
     for (const piece of list) {
       if (!piece.userData.plain) {
