@@ -77,7 +77,7 @@ describe("the pictures", () => {
 
   it.each(["ajar", "shut", "chain", "locked"] as const)("the door %s has a still, and lets light out only when it is open", (state) => {
     const { container } = render(<Door state={state} />);
-    for (const part of container.children) expect(part).toHaveAttribute("aria-hidden", "true");
+    for (const part of Array.from(container.children)) expect(part).toHaveAttribute("aria-hidden", "true");
     expect(container.querySelector(".tool-light") !== null).toBe(state === "ajar" || state === "chain");
     expect(files).toContain(`door-${state}-day.webp`);
   });
