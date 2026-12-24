@@ -42,7 +42,8 @@
   --chart-2: var(--site-red);
 }
 
-.tool-yellow {
+.tool-yellow,
+.tool-site {
   --site-ground: var(--site-yellow);
   --site-text: var(--site-ink);
   --site-mark: var(--site-ink);
@@ -50,6 +51,16 @@
   --site-title: var(--site-ink);
   --site-title-1: var(--site-paper);
   --site-title-2: var(--site-red);
+}
+
+.tool-red {
+  --site-ground: var(--site-red);
+  --site-text: var(--site-ink);
+  --site-mark: var(--site-ink);
+  --site-error-text: var(--site-ink);
+  --site-title: var(--site-paper);
+  --site-title-1: var(--site-ink);
+  --site-title-2: var(--site-yellow);
 }
 
 .tool-green {
@@ -76,6 +87,15 @@
   --site-error-text: var(--site-red-deep);
   --chart-1: var(--site-blue);
   --chart-2: var(--site-red);
+}
+
+:root.dark .tool-site {
+  --site-ground: var(--site-paper);
+  --site-text: var(--site-blue);
+  --site-mark: var(--site-red);
+  --site-title: var(--site-blue);
+  --site-title-1: var(--site-red);
+  --site-title-2: var(--site-ink);
 }
 
 /* DNS has no yellow. */
@@ -399,6 +419,154 @@
   .tool-sums .rt-table__th {
     padding-inline: 4px;
   }
+}
+
+/* ---- Files ---- */
+
+.tool-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 56px 24px;
+  border: 3px dashed var(--site-text);
+  border-radius: 6px;
+  text-align: center;
+}
+
+.tool-drop[data-row] {
+  flex-flow: row wrap;
+  gap: 14px 24px;
+  padding: 20px 24px;
+  text-align: left;
+}
+
+.tool-file-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.tool-page .tool-code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+/* ---- BGM Looper ---- */
+
+.tool-wave {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 150px;
+  border-block: 2px solid var(--site-text);
+}
+
+.tool-wave[data-seek] {
+  cursor: pointer;
+}
+
+.tool-wave > span {
+  flex: 1;
+  min-width: 0;
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--site-text) 38%, transparent);
+}
+
+.tool-wave > [data-played] {
+  background-color: var(--chart-1);
+}
+
+/* 240 bars are too thin for a narrow window. */
+@media (max-width: 899px) {
+  .tool-wave > :nth-child(even) {
+    display: none;
+  }
+}
+
+@media (min-width: 1120px) {
+  .tool-wave {
+    gap: 2px;
+  }
+}
+
+.tool-step-number {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: var(--site-red);
+  color: var(--site-ink);
+  font-weight: 800;
+}
+
+/* ---- Access ---- */
+
+.tool-grant {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 16px;
+}
+
+.tool-grant > :first-child,
+.tool-grant > .tool-grant-note {
+  grid-column: 1 / -1;
+}
+
+.tool-grant .rt-button {
+  justify-self: start;
+}
+
+@media (min-width: 900px) {
+  .tool-grant {
+    grid-template-columns: minmax(0, 1.5fr) 96px 96px minmax(0, 1.6fr) auto;
+  }
+
+  .tool-grant > :first-child,
+  .tool-grant > .tool-grant-note {
+    grid-column: auto;
+  }
+
+  /* An action without a count of uses. */
+  .tool-grant[data-uses="no"] {
+    grid-template-columns: minmax(0, 1.5fr) 96px minmax(0, 1.6fr) auto;
+  }
+}
+
+.tool-grants {
+  /* Holds the words for screen readers, which would widen the page. */
+  position: relative;
+  overflow-x: auto;
+}
+
+/* Its word in line with the column's heading. */
+.tool-grants td .rt-button {
+  padding-inline: 4px;
+}
+
+@media (max-width: 599px) {
+  .tool-grants .rt-table {
+    font-size: 14px;
+  }
+
+  .tool-grants .rt-table__td,
+  .tool-grants .rt-table__th {
+    padding-inline: 4px;
+  }
+
+  /* The day on one line and the time on the next. */
+  .tool-grants td:nth-child(3) {
+    min-width: 5.75rem;
+  }
+}
+
+/* Used up or expired. */
+.tool-spent {
+  color: var(--rt-color-text-disabled);
 }
 
 /* ---- Pictures ---- */

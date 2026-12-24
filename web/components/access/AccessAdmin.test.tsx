@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AccessAdmin } from "./AccessAdmin";
+
+/** The cells of the grant's row: its name, what is left and until when. */
+const grantRow = (name: string, row = screen.getByRole("rowheader", { name }).closest("tr")!) => ({
+  row,
+  cells: Array.from(row.children, (cell) => cell.textContent).slice(0, 3),
+});
 
 const directory = {
   users: [
@@ -41,16 +47,16 @@ describe("AccessAdmin", () => {
     }));
     render(<AccessAdmin />);
     const members = await screen.findByRole("region", { name: "Members" });
-    expect(within(members).getByText(/News Desk ask: 1 of 1 use left, until/)).toBeInTheDocument();
+    expect(within(members).getByRole("cell", { name: "1 of 1 use" })).toBeInTheDocument();
   });
 
-  it("splits users into Pending, Members and You", async () => {
+  it("splits users into Waiting, Members and You", async () => {
     render(<AccessAdmin />);
-    const pending = await screen.findByRole("region", { name: "Pending" });
+    const pending = await screen.findByRole("region", { name: "Waiting" });
     expect(within(pending).getByText("pending@example.com")).toBeInTheDocument();
     const members = screen.getByRole("region", { name: "Members" });
     expect(within(members).getByText("friend@example.com")).toBeInTheDocument();
-    expect(within(members).getByText(/News Desk ask: 7 of 20 uses left, until 9 Oct 2026, 5:30 am IST/)).toBeInTheDocument();
+    expect(grantRow("News Desk ask").cells).toEqual(["News Desk ask", "7 of 20 uses", "9 Oct 2026, 5:30 am IST"]);
     const you = screen.getByRole("region", { name: "You" });
     expect(within(you).getByText("owner@example.com")).toBeInTheDocument();
     expect(within(you).queryByRole("button")).not.toBeInTheDocument();
@@ -91,13 +97,17 @@ describe("AccessAdmin", () => {
       g({ action: "looper:process", limit: 5, used: 1, expiresAt: NOW - 86_400 }),
     ]);
     render(<AccessAdmin />);
-    const live = await screen.findByText("Money Planner: until 9 Oct 2026, 5:30 am IST");
-    expect(live).not.toHaveClass("text-muted");
-    const used = screen.getByText("News Desk ask: used up, until 9 Oct 2026, 5:30 am IST");
-    expect(used).toHaveClass("text-muted");
-    const expired = screen.getByText(/: expired \d{1,2} \w+$/);
-    expect(expired).toHaveTextContent(/expired 20 Sep/);
-    expect(expired).toHaveClass("text-muted");
+    await screen.findByText("friend@example.com");
+    const live = grantRow("Money Planner");
+    expect(live.cells).toEqual(["Money Planner", "no limit", "9 Oct 2026, 5:30 am IST"]);
+    expect(live.row).not.toHaveClass("tool-spent");
+    const used = grantRow("News Desk ask");
+    expect(used.cells).toEqual(["News Desk ask", "used up", "9 Oct 2026, 5:30 am IST"]);
+    expect(used.row).toHaveClass("tool-spent");
+    const expired = grantRow("BGM Looper processing");
+    expect(expired.cells[1]).toBe("expired");
+    expect(expired.cells[2]).toMatch(/^20 Sep/);
+    expect(expired.row).toHaveClass("tool-spent");
     expect(screen.getByRole("button", { name: "Revoke News Desk ask for friend@example.com" })).toBeInTheDocument();
   });
 
@@ -184,9 +194,13 @@ describe("AccessAdmin", () => {
     render(<AccessAdmin />);
     await userEvent.click(await screen.findByRole("button", { name: "Approve pending@example.com" }));
     expect(screen.getByText("Approving…")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Approve pending@example.com" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Dismiss pending@example.com" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Remove friend@example.com" })).toBeEnabled();
+    const off = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-disabled") === "true";
+    expect(off("Approve pending@example.com")).toBe(true);
+    expect(off("Dismiss pending@example.com")).toBe(true);
+    expect(off("Remove friend@example.com")).toBe(false);
+    const calls = fetchMock.mock.calls.length;
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss pending@example.com" }));
+    expect(fetchMock).toHaveBeenCalledTimes(calls);
     release(0);
     await waitFor(() => expect(screen.queryByText("Approving…")).not.toBeInTheDocument());
   });
@@ -198,7 +212,7 @@ describe("AccessAdmin", () => {
     release(0); // the change; the reload stays held
     const members = screen.getByRole("region", { name: "Members" });
     expect(await within(members).findByText("pending@example.com")).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Pending" })).queryByText("pending@example.com")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Waiting" })).queryByText("pending@example.com")).not.toBeInTheDocument();
   });
 
   it("drops a dismissed or removed user and a revoked grant before the reload", async () => {
@@ -209,7 +223,7 @@ describe("AccessAdmin", () => {
     await waitFor(() => expect(screen.queryByText("pending@example.com")).not.toBeInTheDocument());
     await userEvent.click(screen.getByRole("button", { name: "Revoke News Desk ask for friend@example.com" }));
     release(2);
-    await waitFor(() => expect(screen.queryByText(/News Desk ask: 7 of 20/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("cell", { name: "7 of 20 uses" })).not.toBeInTheDocument());
     await userEvent.click(screen.getByRole("button", { name: "Remove other@example.com" }));
     release(4);
     await waitFor(() => expect(screen.queryByText("other@example.com")).not.toBeInTheDocument());
@@ -222,9 +236,14 @@ describe("AccessAdmin", () => {
     await userEvent.selectOptions(within(form).getByLabelText("Action"), "moneyplanner:use");
     await userEvent.click(within(form).getByRole("button", { name: "Grant" }));
     expect(screen.getByText("Granting…")).toBeInTheDocument();
-    expect(within(form).getByRole("button", { name: "Grant" })).toBeDisabled();
+    expect(within(form).getByRole("button", { name: "Grant" })).toHaveAttribute("aria-disabled", "true");
+    // Neither the button nor Enter in a field sends a second one.
+    const calls = fetchMock.mock.calls.length;
+    await userEvent.click(within(form).getByRole("button", { name: "Grant" }));
+    fireEvent.submit(form);
+    expect(fetchMock).toHaveBeenCalledTimes(calls);
     release(0);
-    expect(await screen.findByText("Money Planner: until 9 Oct 2026, 5:30 am IST")).toBeInTheDocument();
+    expect(await screen.findByRole("rowheader", { name: "Money Planner" })).toBeInTheDocument();
   });
 
   it("ignores a reload that returns after a newer one", async () => {

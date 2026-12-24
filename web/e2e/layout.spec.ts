@@ -29,7 +29,19 @@ test("a link inside a sentence is underlined", async ({ page }) => {
   );
 });
 
-const TOOL_PATHS = ["/access-denied", "/tools", "/tools/dns", "/tools/vpn", "/tools/news-desk", "/tools/money-planner"];
+const TOOL_PATHS = [
+  "/access-denied",
+  "/tools",
+  "/tools/dns",
+  "/tools/vpn",
+  "/tools/news-desk",
+  "/tools/money-planner",
+  "/tools/bgm-looper",
+  "/tools/access-admin",
+  "/tools/resume-admin",
+  "/tools/resume-admin/preview/none",
+  "/tools/newsletter-admin",
+];
 
 for (const width of [390, 1280]) {
   for (const [colorScheme, colour] of [["light", "rgb(255, 255, 255)"], ["dark", "rgb(26, 11, 224)"]] as const) {

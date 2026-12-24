@@ -1,7 +1,7 @@
 import { Button } from "@datacrusade1999/riso-tape/react";
-import { Buoy } from "../../../components/home/Ship";
+import { WorkAndSkills } from "../../../components/resume/WorkAndSkills";
 import { Chart } from "../../../components/site/drawings";
-import { PageBand, PageBands, PageTop } from "../../../components/site/PageTop";
+import { PageBands, PageTop } from "../../../components/site/PageTop";
 import { getPublishedResume } from "../../../lib/resume-content";
 
 export default async function ResumePage() {
@@ -25,38 +25,7 @@ export default async function ResumePage() {
         ) : null}
       </PageTop>
 
-      <PageBand kind="sheet">
-        <ol aria-label="Work" className="jobs">
-          {resume.work.map((entry) => (
-            <li key={`${entry.org}-${entry.start}`}>
-              <Buoy />
-              <div>
-                <h2>{entry.role}</h2>
-                <p className="job-org">{entry.org}</p>
-                <p className="job-dates">
-                  {entry.start} to {entry.end}
-                </p>
-              </div>
-              <ul>
-                {entry.bullets.map((bullet) => (
-                  <li key={bullet}>{bullet}</li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
-      </PageBand>
-
-      <PageBand kind="yellow" title="Skills">
-        <dl className="skills">
-          {resume.skills.map((group) => (
-            <div key={group.group}>
-              <dt>{group.group}</dt>
-              <dd>{group.items.join(", ")}</dd>
-            </div>
-          ))}
-        </dl>
-      </PageBand>
+      <WorkAndSkills resume={resume} />
     </PageBands>
   );
 }

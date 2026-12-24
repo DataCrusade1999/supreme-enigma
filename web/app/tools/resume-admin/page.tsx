@@ -1,17 +1,25 @@
 "use client";
-import { useState } from "react";
-import Link from "next/link";
-import { CommandBar } from "../../../components/site/CommandBar";
+import { useRef, useState } from "react";
+import NextLink from "next/link";
+import { Button, Link, StatusBadge, TextArea } from "@datacrusade1999/riso-tape/react";
+import { Band, Section } from "../../../components/tools/Band";
+import { DropZone } from "../../../components/tools/DropZone";
+import { ToolBanner } from "../../../components/tools/ToolBanner";
+import { ToolFrame } from "../../../components/tools/ToolFrame";
 import { resumeSchema } from "../../../lib/resume-schema";
 
 type Status = "idle" | "uploading" | "extracting" | "review" | "publishing" | "done" | "error";
 
 export default function ResumeAdminPage() {
   const [status, setStatus] = useState<Status>("idle");
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [wasRead, setWasRead] = useState(false);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [json, setJson] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [schemaError, setSchemaError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // Validated as you type against the same schema the server enforces, so a
   // typo is caught before Publish rather than by a 422.
@@ -26,6 +34,15 @@ export default function ResumeAdminPage() {
   }
 
   async function handleFile(file: File) {
+    // Before anything is cleared: a dropped file skips the picker's filter, and
+    // the wrong kind isn't a wish to abandon the draft in the editor.
+    if (file.type !== "application/pdf") {
+      setFileError("That file isn't a PDF.");
+      return;
+    }
+    setFileError(null);
+    setWasRead(false);
+    setFileName(file.name);
     setError(null);
     // Cleared before the presign rather than after it. `draftId` advances to the
     // new draft the moment the presign returns, so anything still in the editor
@@ -79,7 +96,8 @@ export default function ResumeAdminPage() {
         if (extractRes.status === 422 && extracted.raw) {
           setJson(JSON.stringify(extracted.raw, null, 2));
           onJsonChange(JSON.stringify(extracted.raw, null, 2));
-          setError("The extraction did not match the schema — correct it below.");
+          setError("The extraction did not match the schema. Correct it below.");
+          setWasRead(true);
           setStatus("review");
           return;
         }
@@ -88,6 +106,7 @@ export default function ResumeAdminPage() {
 
       setJson(JSON.stringify(extracted.resume, null, 2));
       setSchemaError(null);
+      setWasRead(true);
       setStatus("review");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unknown error");
@@ -157,120 +176,114 @@ export default function ResumeAdminPage() {
   // Staleness after a failed upload is handled at the source, in handleFile.
   const busy = status === "uploading" || status === "extracting" || status === "publishing";
 
+  // draftId is set as soon as the presign returns, so the second section also
+  // renders after a failed upload or extraction — with an empty editor and no
+  // schemaError yet. Gating on the editor's contents too keeps both actions off
+  // until there is something to act on; without it, save() reaches JSON.parse("")
+  // inside an async onClick and the page sticks on "Publishing…" forever.
+  //
+  // `busy` covers the other half: uploading a second PDF sets draftId to the new
+  // draft immediately, while the editor still holds the previous one's JSON until
+  // extraction returns. Acting in that window would write the old content under
+  // the new id.
+  const empty = json.trim().length === 0;
+  const locked = Boolean(schemaError) || empty || busy;
+
+  // Said where the reader is: beside the file until something has been read out
+  // of it, in the second section after that.
+  const problem = error ? (
+    <p role="alert" className="tool-error">
+      {error}
+    </p>
+  ) : null;
+
   return (
-    <div className="flex min-h-screen flex-col font-ui">
-      <header className="flex items-center justify-between border-b-2 border-rule-heavy px-5 py-5 sm:px-10">
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-fg"
-        >
-          <span aria-hidden="true" className="block h-3.5 w-1 shrink-0 bg-accent" />
-          Ashutosh Pandey
-        </Link>
-        <span className="text-[0.6875rem] uppercase tracking-[0.16em] text-muted">
-          Tools / Resume admin
-        </span>
-      </header>
+    <ToolFrame tool="resume-admin">
+      <ToolBanner
+        tool="resume-admin"
+        title="Resume admin"
+        lead="Upload a PDF, check what was read out of it, then publish. The PDF and the extracted JSON both go live; the previous pair is archived."
+      />
 
-      <main className="grid flex-1 grid-cols-12 gap-6 px-5 py-14 sm:px-10">
-        <div className="col-span-12 lg:col-span-5">
-          <h1 className="font-display text-3xl leading-[1.15]">Publish a resume</h1>
-          <p className="mt-4 text-sm leading-relaxed text-muted">
-            Upload a PDF, check what was read out of it, then publish. The PDF and
-            the extracted JSON both go live; the previous pair is archived.
-          </p>
-
-          <label className="mt-8 block">
-            <span className="sr-only">Resume PDF</span>
+      <Band>
+        <Section label="1. Upload">
+          <DropZone row disabled={busy} onFile={handleFile}>
+            <p className="tool-file-name">{fileName ?? "No PDF yet"}</p>
+            {status === "uploading" && <span>Uploading…</span>}
+            {status === "extracting" && <span>Reading the PDF…</span>}
+            {empty && problem}
+            {wasRead && status !== "done" && <StatusBadge status="live" label="Read, check it" size="chip" />}
+            {fileError && (
+              <p role="alert" className="tool-error">
+                {fileError}
+              </p>
+            )}
+            <Button
+              variant={fileName ? "secondary" : "primary"}
+              disabled={busy}
+              onClick={() => inputRef.current?.click()}
+            >
+              {fileName ? "Choose another PDF" : "Choose a PDF"}
+            </Button>
+            <label htmlFor="resume-file" className="sr-only">
+              Resume PDF
+            </label>
+            {/* Off the tab order: the button opens it, and it has no look of its
+              * own to show the focus. */}
             <input
+              id="resume-file"
+              ref={inputRef}
               type="file"
               accept="application/pdf"
-              disabled={status === "uploading" || status === "extracting"}
+              disabled={busy}
+              tabIndex={-1}
+              className="sr-only"
               onChange={(e) => {
                 const file = e.target.files?.[0];
+                // Or picking the same file again, after another was dropped, does nothing.
+                e.target.value = "";
                 if (file) handleFile(file);
               }}
-              className="block w-full text-sm text-muted file:mr-4 file:border-0 file:bg-fg file:px-3 file:py-2 file:text-[0.6875rem] file:font-semibold file:uppercase file:tracking-[0.16em] file:text-bg"
             />
-          </label>
+          </DropZone>
+        </Section>
+      </Band>
 
-          <p className="mt-6 text-xs uppercase tracking-[0.14em] text-muted">
-            {status === "idle" && "Waiting for a file"}
-            {status === "uploading" && "Uploading…"}
-            {status === "extracting" && "Reading the PDF…"}
-            {status === "review" &&
-              (error ? (
-                // A 422 lands here: the editor is usable and prefilled with
-                // what the model actually returned, so this is a warning
-                // rather than a dead end.
-                <span className="text-peak">{error}</span>
-              ) : (
-                "Check the extraction"
-              ))}
-            {status === "publishing" && "Publishing…"}
-            {status === "done" && <span className="text-accent">Published</span>}
-            {status === "error" && <span className="text-peak">{error}</span>}
-          </p>
-        </div>
-
-        {status !== "idle" && draftId && (
-          <div className="col-span-12 lg:col-span-7">
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-xs uppercase tracking-[0.14em] text-muted">
-                Extracted content
-              </h2>
-              <Link
-                href={`/tools/resume-admin/preview/${draftId}`}
-                className="text-xs uppercase tracking-[0.14em] text-accent underline"
-              >
-                Preview →
+      {status !== "idle" && draftId && (
+        <Band>
+          <Section
+            label="2. Check and publish"
+            aside={
+              <Link asChild>
+                <NextLink href={`/tools/resume-admin/preview/${draftId}`}>Preview the page</NextLink>
               </Link>
-            </div>
-
-            <textarea
+            }
+          >
+            {status === "review" && !empty ? problem : null}
+            <TextArea
+              label="Extracted content"
+              helper="Fix anything the PDF reader got wrong."
+              error={schemaError ?? undefined}
               value={json}
               onChange={(e) => onJsonChange(e.target.value)}
               spellCheck={false}
-              rows={24}
-              className="mt-4 w-full border border-line bg-transparent p-4 font-mono text-xs leading-relaxed"
+              rows={20}
+              textAreaClassName="tool-code"
             />
-
-            {schemaError && <p className="mt-2 text-xs text-peak">{schemaError}</p>}
-
-            <div className="mt-4 flex gap-3">
-              {/* draftId is set as soon as the presign returns, so this panel also
-                  renders after a failed upload or extraction — with an empty
-                  editor and no schemaError yet. Gating on the editor's contents
-                  too keeps both actions off until there is something to act on;
-                  without it, save() reaches JSON.parse("") inside an async
-                  onClick and the page sticks on "Publishing…" forever.
-
-                  `busy` covers the other half: uploading a second PDF sets
-                  draftId to the new draft immediately, while the editor still
-                  holds the previous one's JSON until extraction returns. Acting
-                  in that window would write the old content under the new id. */}
-              <button
-                type="button"
-                onClick={save}
-                disabled={Boolean(schemaError) || json.trim().length === 0 || busy}
-                className="min-h-11 border border-line px-4 text-[0.6875rem] font-semibold uppercase tracking-[0.16em] disabled:opacity-40"
-              >
-                Save draft
-              </button>
-              <button
-                type="button"
-                onClick={publish}
-                disabled={Boolean(schemaError) || json.trim().length === 0 || busy}
-                className="min-h-11 bg-fg px-4 text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-bg disabled:opacity-40"
-              >
+            <div className="flex flex-wrap items-center gap-4">
+              <Button variant="primary" onClick={publish} disabled={locked}>
                 Publish
-              </button>
+              </Button>
+              <Button onClick={save} disabled={locked}>
+                Save draft
+              </Button>
+              {status === "publishing" && <span>Publishing…</span>}
+              {status === "done" && <StatusBadge status="live" label="Published" size="chip" />}
+              {status === "error" && !empty ? problem : null}
             </div>
-          </div>
-        )}
-      </main>
-
-      <CommandBar />
-    </div>
+          </Section>
+        </Band>
+      )}
+    </ToolFrame>
   );
 }

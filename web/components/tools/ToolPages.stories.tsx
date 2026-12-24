@@ -18,6 +18,10 @@ export const Banners: Story = {
       <ToolBanner tool="vpn" title="VPN" lead="The devices that may join." />
       <ToolBanner tool="news-desk" title="News Desk" lead="Headlines from free sources." />
       <ToolBanner tool="money-planner" title="Money Planner" lead="When the thing you want is yours." />
+      <ToolBanner tool="bgm-looper" title="BGM Looper" lead="A track that loops without a seam." />
+      <ToolBanner tool="access-admin" title="Access" lead="Who may open what." />
+      <ToolBanner tool="resume-admin" title="Resume admin" lead="From a PDF to the page." />
+      <ToolBanner tool="newsletter-admin" title="Send an issue" lead="Every archived issue, newest first." />
     </div>
   ),
 };

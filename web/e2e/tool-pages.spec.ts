@@ -52,6 +52,45 @@ const PLAN = {
   expenses: [{ id: "e1", name: "Rent", amount: 22_000, everyMonths: 1, nextDue: "2027-01-01", anchorDay: 1 }],
   target: { name: "Laptop", price: 120_000 },
 };
+const LOOP = {
+  downloadUrl: "https://bucket.invalid/loop",
+  expiresAt: new Date(Date.now() + 300_000).toISOString(),
+  peaks: Array.from({ length: 240 }, (_, i) => Math.abs(Math.sin(i / 9))),
+  durationSec: 92,
+  sampleRate: 44_100,
+  channels: 2,
+  tempoBpm: 96,
+  loopStartSec: 8,
+  loopEndSec: 100,
+  crossfadeMs: 50,
+  targetLufs: -14,
+  hasMetadata: true,
+};
+const person = (sub: string, status: string, grants: object[] = []) => ({
+  sub,
+  username: sub,
+  email: `${sub}@example.com`,
+  createdAt: "2026-12-22T09:00:00Z",
+  groups: [],
+  status,
+  grants: grants.map((grant) => ({ sub, email: `${sub}@example.com`, grantedAt: 0, ...grant })),
+});
+const USERS = [
+  person("someone.with.quite.a.long.address", "pending"),
+  person("friend", "member", [
+    { action: "newsdesk:read", expiresAt: now + 14 * 86_400 },
+    { action: "newsdesk:ask", limit: 20, used: 20, expiresAt: now + 14 * 86_400 },
+    { action: "looper:process", limit: 5, used: 2, expiresAt: now - 86_400 },
+  ]),
+  person("owner", "owner"),
+];
+const RESUME = {
+  headline: { name: "Sample Name", title: "Sample title", summary: "One or two lines." },
+  work: [{ role: "Sample role", org: "Sample company", start: "2024", end: "Present", bullets: ["A line."] }],
+  skills: [{ group: "Languages", items: ["TypeScript"] }],
+};
+const choose = (page: Page, name: string, mimeType: string) =>
+  page.locator('input[type="file"]').setInputFiles({ name, mimeType, buffer: Buffer.from("sample") });
 
 const PAGES: { name: string; path: string; ready: (page: Page) => Promise<void> }[] = [
   {
@@ -96,6 +135,41 @@ const PAGES: { name: string; path: string; ready: (page: Page) => Promise<void> 
       await page.getByText("How this adds up").click();
     },
   },
+  {
+    name: "BGM Looper",
+    path: "/tools/bgm-looper",
+    ready: (page) => expect(page.getByRole("heading", { name: "Drop a track here" })).toBeVisible(),
+  },
+  {
+    name: "a finished loop",
+    path: "/tools/bgm-looper",
+    ready: async (page) => {
+      await choose(page, "sample-track.wav", "audio/wav");
+      await expect(page.getByRole("link", { name: "Download the loop" })).toBeVisible();
+      await expect(page.getByText("96 BPM")).toBeVisible();
+    },
+  },
+  {
+    name: "Access",
+    path: "/tools/access-admin",
+    ready: (page) => expect(page.getByRole("button", { name: /^Approve/ })).toBeVisible(),
+  },
+  {
+    name: "Resume admin",
+    path: "/tools/resume-admin",
+    ready: async (page) => {
+      await choose(page, "sample-resume.pdf", "application/pdf");
+      await expect(page.getByText("Read, check it")).toBeVisible();
+      // Part of the picture: a field with something wrong in it.
+      await page.getByRole("textbox", { name: "Extracted content" }).fill("{");
+      await expect(page.getByText("Not valid JSON")).toBeVisible();
+    },
+  },
+  {
+    name: "Newsletter admin",
+    path: "/tools/newsletter-admin",
+    ready: (page) => expect(page.getByRole("heading", { level: 1, name: "Send an issue" })).toBeVisible(),
+  },
 ];
 
 for (const { name, path, ready } of PAGES) {
@@ -108,6 +182,16 @@ for (const { name, path, ready } of PAGES) {
         json: { ...VPN, peer: { ...peers[0], id: "p9", name: "tablet", address: "10.66.66.9" } },
       }),
     );
+    await page.route("**/api/looper/upload-url", (route) =>
+      route.fulfill({ json: { key: "uploads/sample.wav", uploadUrl: "/sample-upload" } }),
+    );
+    await page.route("**/api/looper/process", (route) => route.fulfill({ json: LOOP }));
+    await page.route("**/api/access/users", (route) => route.fulfill({ json: { users: USERS } }));
+    await page.route("**/api/resume/upload-url", (route) =>
+      route.fulfill({ json: { draftId: "sample", uploadUrl: "/sample-upload" } }),
+    );
+    await page.route("**/api/resume/extract", (route) => route.fulfill({ json: { draftId: "sample", resume: RESUME } }));
+    await page.route("**/sample-upload", (route) => route.fulfill({ status: 200 }));
     await page.route("**/api/news-desk/ask", (route) => route.fulfill({ body: `${JSON.stringify(ANSWER)}\n` }));
 
     for (const colorScheme of ["light", "dark"] as const) {

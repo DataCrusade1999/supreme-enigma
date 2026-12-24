@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 
 /**
  * A full-width section of a tool page. "main" is white by day and pale blue by
- * night, "strong" black by day and white by night, "ground" the page itself.
+ * night, "strong" black by day and white by night, "sheet" white in both, "ground"
+ * the page itself.
  *
  * data-theme makes riso-tape work out its colours again here, from the ones
  * tools.css gives the section. It says "light" in every section: which mode the
@@ -12,7 +13,7 @@ export function Band({
   kind = "main",
   children,
 }: {
-  kind?: "main" | "strong" | "ground";
+  kind?: "main" | "strong" | "sheet" | "ground";
   children: ReactNode;
 }) {
   return (

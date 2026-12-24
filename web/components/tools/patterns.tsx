@@ -6,7 +6,7 @@ const times = (count: number, draw: (i: number) => ReactNode) => Array.from({ le
 /** Two decimals, so the server and the browser write the same number. */
 const at = (n: number) => n.toFixed(2);
 
-export type BannerTool = Extract<ToolId, "dns" | "vpn" | "news-desk" | "money-planner">;
+export type BannerTool = Exclude<ToolId, "hub" | "keystatic">;
 
 /** A line pattern for each tool's banner, in a 640 by 300 box. */
 export const PATTERNS: Record<BannerTool, ReactNode> = {
@@ -56,4 +56,40 @@ export const PATTERNS: Record<BannerTool, ReactNode> = {
       />
     )),
   ),
+  // A track's waveform.
+  "bgm-looper": times(27, (i) => {
+    const height = 40 + 200 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.45));
+    return <path key={i} d={`M${20 + i * 24} ${at(150 - height / 2)}v${at(height)}`} strokeWidth="9" />;
+  }),
+  // Keyholes.
+  "access-admin": times(5, (row) =>
+    times(9, (i) => (
+      <g
+        key={`${row}-${i}`}
+        transform={`translate(${36 + i * 74 + (row % 2) * 37} ${34 + row * 62})`}
+        fill="currentColor"
+        stroke="none"
+      >
+        <circle r="11" />
+        <path d="M-5 5h10l5 24h-20z" />
+      </g>
+    )),
+  ),
+  // A list with its headings filled in.
+  "resume-admin": times(9, (i) => (
+    <g key={i}>
+      <rect
+        x={20 + (i % 3) * 8}
+        y={14 + i * 32}
+        width="16"
+        height="16"
+        fill={i % 3 ? "none" : "currentColor"}
+      />
+      <path d={`M${62 + (i % 3) * 8} ${22 + i * 32}H${600 - ((i * 5) % 4) * 60}`} strokeWidth="5" />
+    </g>
+  )),
+  // The edge of an airmail envelope.
+  "newsletter-admin": times(15, (i) => (
+    <path key={i} d={`M${10 + i * 52} 310L${130 + i * 52} -10`} strokeWidth="13" />
+  )),
 };
