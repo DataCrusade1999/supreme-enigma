@@ -18,7 +18,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
   Pages are 1280px wide at most, and the home page's first screen fits the
   window it is in (#688).
 - New header, footer and project, about, contact, resume and newsletter pages:
-  white paper in light mode, blue paper in dark mode (#685).
+  white paper in light mode, blue paper in dark mode (#685). The footer is blue
+  in both and links to riso-tape, the design system the site is made with (#688).
 - The projects page lists this website, riso-tape and the private network
   beside BGM Looper, each with its own details (#677).
 - A first visit follows the device's light or dark setting; it was always
