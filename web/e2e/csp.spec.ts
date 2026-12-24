@@ -12,6 +12,7 @@ const TOOL_PAGES = [
   "/tools/money-planner",
   "/tools/news-desk",
   "/tools/vpn",
+  "/tools/dns",
   "/tools/access-admin",
 ];
 

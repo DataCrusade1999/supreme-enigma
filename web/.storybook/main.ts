@@ -8,7 +8,7 @@ const config: StorybookConfig = {
     "@chromatic-com/storybook",
   ],
   framework: "@storybook/nextjs-vite",
-  // No staticDirs — there is no web/public directory in this repo.
+  staticDirs: ["../public"],
 };
 
 export default config;

@@ -4,7 +4,7 @@
 
 **Spec:** [`2026-12-24-riso-tape-harbour-design.md`](../specs/2026-12-24-riso-tape-harbour-design.md), "Tool pages". **Issue:** #690, phase 4a of #672.
 
-**Architecture:** every page sits in one `ToolFrame` (paper, header, main, command bar) and opens with a `ToolBanner`, which a client dashboard can render because its contents are live. Pictures are stills in `public/tools/`, in the server's HTML or its stylesheet. On a desktop that can run it, one client component, `ToolScene`, lays a moving 3D view over them.
+**Architecture:** every page sits in one `ToolFrame` (paper, header, main, command bar) and opens with a `ToolBanner`, which a client dashboard can render because its contents are live. Pictures are stills in `public/art/`, in the server's HTML or its stylesheet. On a desktop that can run it, one client component, `ToolScene`, lays a moving 3D view over them.
 
 **Tech stack:** Next.js 16, Tailwind v4, `@datacrusade1999/riso-tape` 0.9.0, `three` 0.188, Vitest, Playwright.
 
@@ -36,18 +36,18 @@
 
 ### Task 1: Frame, banner and colours
 
-**Files:** new `web/components/tools/{ToolFrame,ToolHeader,ToolBanner,Band,patterns}.tsx`, `web/components/tools/tools.css`, `web/public/tools/`; `web/app/globals.css`, `web/lib/portfolio-tokens.test.ts`.
+**Files:** new `web/components/tools/{ToolFrame,ToolHeader,ToolBanner,Band,patterns}.tsx`, `web/components/tools/tools.css`, `web/public/art/`; `web/app/globals.css`, `web/lib/portfolio-tokens.test.ts`.
 
 **Produces:** `ToolFrame({ bare?, children })`, `ToolBanner({ tool, title, lead?, children? })`, `Band({ kind, children })`, `ToolCard`-style `Card({ children })`.
 
-- [ ] Tests first: the frame has the name link, the Tools link, the switch and `main#content`; `bare` has no Tools link; the banner has the `h1` and hides its picture from screen readers; contrast for every new pair.
-- [ ] Build it. Fewer, larger creases than the public pages.
+- [x] Tests first: the frame has the name link, the Tools link, the switch and `main#content`; `bare` has no Tools link; the banner has the `h1` and hides its picture from screen readers; contrast for every new pair.
+- [x] Build it. Fewer, larger creases than the public pages.
 
 ### Task 2: Tools list
 
 **Files:** `web/app/tools/page.tsx`, new `web/components/tools/ToolArt.tsx`.
 
-- [ ] The existing tests stay as they are. Add: one still for each visible tool.
+- [x] The existing tests stay as they are. Add: one still for each visible tool.
 
 ### Task 3: The door
 
@@ -55,42 +55,42 @@
 
 **Produces:** `Door({ state })` with `"ajar" | "open" | "shut" | "chain" | "locked"`.
 
-- [ ] Tests first: each page's door state; the note is written on click, read once, and ignored after ten minutes and with reduced motion.
-- [ ] Delete `GridBackdrop` and `LoopRing`, which only the old sign-in page uses.
+- [x] Tests first: each page's door state; the note is written on click, read once, and ignored after ten minutes and with reduced motion.
+- [x] Delete `GridBackdrop` and `LoopRing`, which only the old sign-in page uses.
 
 ### Task 4: DNS
 
 **Files:** `web/components/dns/DnsDashboard.tsx`, `web/app/tools/dns/page.tsx`, `web/e2e/dns.spec.ts`; delete `QueryChart.tsx`.
 
-- [ ] Tests first: the changed roles, the three answer shares, the traffic chart, "No query history yet."
+- [x] Tests first: the changed roles, the three answer shares, the traffic chart, "No query history yet."
 
 ### Task 5: VPN
 
 **Files:** `web/components/vpn/{VpnDashboard,NewPeerConfig}.tsx`, `web/app/tools/vpn/page.tsx`, `web/e2e/vpn.spec.ts`.
 
-- [ ] Tests first: Enter with an empty name sends nothing; Escape removes the key from the page.
+- [x] Tests first: Enter with an empty name sends nothing; Escape removes the key from the page.
 
 ### Task 6: News Desk
 
 **Files:** `web/components/news-desk/`, `web/app/tools/news-desk/page.tsx`, `web/e2e/news-desk.spec.ts`; delete `LineChart.tsx`.
 
-- [ ] Tests first: regions as radio buttons, a pressed topic stays pressed, a series with values below zero keeps its numbers in a table.
+- [x] Tests first: regions as radio buttons, a pressed topic stays pressed, a series with values below zero keeps its numbers in a table.
 
 ### Task 7: Money Planner
 
 **Files:** `web/components/money-planner/`, `web/app/tools/money-planner/page.tsx`.
 
-- [ ] Tests first: the balance chart, and none when the balance dips below zero.
+- [x] Tests first: the balance chart, and none when the balance dips below zero.
 
 ### Task 8: 3D
 
-**Files:** new `web/components/tools/{ToolScene.tsx,scene/}`, `web/components/home/harbour/material.ts`.
+**Files:** new `web/components/tools/{ToolScene.tsx,scene/}`, `web/components/site/keep-scene.ts`, `web/components/home/HarbourStage.tsx`, `web/components/home/harbour/shapes.ts`.
 
-- [ ] Tests first: under 30 draw calls for the row of nine and for every door state.
-- [ ] Build it. A lost context, a failed import or a narrow window shows the stills.
+- [x] Tests first: under 30 draw calls for the row of nine and for every door state.
+- [x] Build it. A lost context, a failed import or a narrow window shows the stills.
 
 ### Task 9: Checks and docs
 
-- [ ] Playwright: accessibility in both modes and no sideways scroll for the five signed-in pages, the open dialog and the Ask panel; `/tools/dns` in the script policy test.
-- [ ] `CHANGELOG.md`, `.claude/rules/web.md`, stories.
+- [x] Playwright: accessibility in both modes and no sideways scroll for the five signed-in pages, the open dialog and the Ask panel; `/tools/dns` in the script policy test.
+- [x] `CHANGELOG.md`, `.claude/rules/web.md`, stories.
 - [ ] Pull request, `/code-review` at medium, GitHub checks, Chrome by day and night, then the owner looks.

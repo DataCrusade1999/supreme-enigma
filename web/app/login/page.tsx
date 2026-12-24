@@ -80,7 +80,7 @@ function LoginForm() {
       {/* A plain link, not a fetch: the sign-in is a chain of full-page
         * redirects through Cognito and back to /api/auth/callback. */}
       <Button asChild variant="primary">
-        <a href={href} onClick={leaveNote}>
+        <a href={href} onClick={leaveNote} data-look="0">
           Sign in
         </a>
       </Button>

@@ -1,9 +1,12 @@
+import type { CSSProperties } from "react";
 import NextLink from "next/link";
 import { Link, ToolCard } from "@datacrusade1999/riso-tape/react";
 import { PageTitle } from "../../components/site/PageTitle";
 import { artStyle } from "../../components/tools/art";
 import { Band, Section } from "../../components/tools/Band";
 import { ToolFrame } from "../../components/tools/ToolFrame";
+import { ToolScene } from "../../components/tools/ToolScene";
+import type { ObjectId } from "../../components/tools/scene/objects";
 import { ToolIcon } from "../../components/tools/ToolIcon";
 import { ACCESS_EMAIL, requestAccessHref } from "../../lib/authz/access-request";
 import { describeGrant, myGrants } from "../../lib/authz/my-grants";
@@ -48,15 +51,20 @@ export default async function ToolsPage({
 
       {tools.length > 0 ? (
         <>
-          <div aria-hidden="true" className="tool-row">
-            {tools.map((tool) => (
-              <span key={tool.id} className="tool-still" style={artStyle(tool.id)} />
+          <div
+            aria-hidden="true"
+            className="tool-row"
+            style={{ "--tools": tools.length } as CSSProperties}
+          >
+            {tools.map((tool, i) => (
+              <span key={tool.id} className="tool-still" style={artStyle(tool.id)} data-look={i} />
             ))}
+            <ToolScene view={{ tools: tools.map((tool) => tool.id as ObjectId) }} />
           </div>
           <div className="band tool-band tool-main tool-shelf" data-theme="light">
             <ul className="tool-cards">
-              {tools.map((tool) => (
-                <li key={tool.href}>
+              {tools.map((tool, i) => (
+                <li key={tool.href} data-look={i}>
                   <ToolCard
                     title={tool.name}
                     description={tool.blurb}

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Title } from "@datacrusade1999/riso-tape/react";
 import { PATTERNS, type BannerTool } from "./patterns";
+import { ToolScene } from "./ToolScene";
 import { artStyle } from "./art";
 
 const GROUND: Record<BannerTool, "green" | "yellow"> = {
@@ -44,7 +45,9 @@ export function ToolBanner({
         </svg>
         <span className="tool-banner-disc" />
         {/* On white in both modes, so always the day's picture. */}
-        <span className="tool-still tool-banner-object" style={artStyle(tool, "day")} />
+        <span className="tool-still tool-banner-object" style={artStyle(tool, "day")} data-look="0">
+          <ToolScene view={{ tools: [tool] }} byDay />
+        </span>
       </div>
     </div>
   );
