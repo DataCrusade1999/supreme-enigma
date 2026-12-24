@@ -36,6 +36,13 @@ describe("SendButton", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("This account can't open that.");
   });
 
+  it("offers to sign in again when the session has ended", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: "unauthorized" }) }));
+    render(<SendButton slug="hello-newsletter" />);
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("link", { name: "Sign in again" })).toBeInTheDocument();
+  });
+
   it("surfaces a rejected fetch instead of stranding the button", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
     render(<SendButton slug="hello-newsletter" />);

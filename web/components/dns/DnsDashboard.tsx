@@ -21,7 +21,9 @@ import {
 import { dnsStatus, percent, type DnsReport, type DnsSeries } from "../../lib/dns/model";
 import { DEFAULT_DESIRED, serverStatus, type ServerReport } from "../../lib/vpn/model";
 import { ago } from "../../lib/format";
+import { isRefusal } from "../../lib/refusals";
 import { Band, Fact, Facts, Section } from "../tools/Band";
+import { ErrorText } from "../tools/ErrorText";
 import { ToolBanner } from "../tools/ToolBanner";
 import { Traffic, trafficRows, type NamedPeer } from "../vpn/Traffic";
 
@@ -106,13 +108,19 @@ function QueryHistory({ series, label }: { series: DnsSeries; label: string }) {
   );
 }
 
+/** Why the state couldn't be loaded, for ErrorText. */
+function reason(error: unknown): string | null {
+  if (error === "not_configured") return "It isn't set up on this site.";
+  return isRefusal(error) ? error : null;
+}
+
 export function DnsDashboard() {
   const [dns, setDns] = useState<DnsReport | null>(null);
   const [server, setServer] = useState<ServerReport | null>(null);
   const [peers, setPeers] = useState<NamedPeer[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [now, setNow] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState<{ why: string | null } | null>(null);
   const latestLoad = useRef(0);
 
   const load = useCallback(async () => {
@@ -120,19 +128,22 @@ export function DnsDashboard() {
     try {
       const res = await fetch("/api/dns");
       if (n !== latestLoad.current) return;
+      const body = await res.json().catch((err) => {
+        if (res.ok) throw err;
+        return {};
+      });
+      if (n !== latestLoad.current) return;
       if (!res.ok) {
-        setError("Couldn't load the DNS state.");
+        setLoadFailed({ why: reason(body.error) });
         return;
       }
-      const body = await res.json();
-      if (n !== latestLoad.current) return;
-      setError(null);
+      setLoadFailed(null);
       setDns(body.dns ?? null);
       setServer(body.server ?? null);
       setPeers(body.peers ?? []);
       setLoaded(true);
     } catch {
-      if (n === latestLoad.current) setError("Couldn't load the DNS state.");
+      if (n === latestLoad.current) setLoadFailed({ why: null });
     } finally {
       // Failed polls move the clock too, so a kept report keeps ageing and turns stale.
       if (n === latestLoad.current) setNow(Math.floor(Date.now() / 1000));
@@ -166,11 +177,13 @@ export function DnsDashboard() {
         {stale ? <p className="font-bold">The VM has stopped reporting, so the numbers below are old.</p> : null}
       </ToolBanner>
 
-      {error || !dns ? (
+      {loadFailed || !dns ? (
         <Band>
-          {error ? <p role="alert" className="tool-error">{error}</p> : null}
+          {loadFailed ? (
+            <p role="alert" className="tool-error"><ErrorText what="Couldn't load the DNS state." error={loadFailed.why} /></p>
+          ) : null}
           {!loaded ? (
-            error ? null : <p>Loading…</p>
+            loadFailed ? null : <p>Loading…</p>
           ) : !dns ? (
             <p>The VM hasn&apos;t reported DNS numbers yet.</p>
           ) : null}

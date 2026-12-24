@@ -12,7 +12,7 @@ vi.mock("../../../lib/decode-audio", () => ({ decodePeaks }));
 
 // CommandBar (rendered here because the tool sits outside the (site) group)
 // calls useRouter, which has no app router mounted under jsdom.
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/tools/bgm-looper" }));
 
 const RESULT = {
   downloadUrl: "https://s3/download",
@@ -322,14 +322,16 @@ describe("BGM Looper page", () => {
     expect(screen.queryByRole("button", { name: /try this file again/i })).not.toBeInTheDocument();
   });
 
-  it("links to the sign-in page when the session has ended", async () => {
+  it("links to the sign-in page and keeps the file when the session has ended", async () => {
     refuseAt(0, "unauthorized", 401);
     render(<Home />);
     chooseFile();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("You've been signed out.");
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login?next=/tools/bgm-looper");
-    expect(screen.queryByRole("button", { name: /try this file again/i })).not.toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Sign in again" });
+    expect(link).toHaveAttribute("href", "/login?next=/tools/bgm-looper");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("button", { name: /try this file again/i })).toBeInTheDocument();
   });
 
   it("offers the file again when access couldn't be checked", async () => {

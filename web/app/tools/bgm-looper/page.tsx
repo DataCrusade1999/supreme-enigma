@@ -1,15 +1,15 @@
 "use client";
-import NextLink from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Chip, Link, ProgressBar, StatusBadge } from "@datacrusade1999/riso-tape/react";
 import { Band, Fact, Facts, Section } from "../../../components/tools/Band";
 import { DropZone } from "../../../components/tools/DropZone";
+import { ErrorText } from "../../../components/tools/ErrorText";
 import { ToolBanner } from "../../../components/tools/ToolBanner";
 import { ToolFrame } from "../../../components/tools/ToolFrame";
 import { ACCESS_EMAIL, requestAccessHref } from "../../../lib/authz/access-request";
 import { decodePeaks } from "../../../lib/decode-audio";
 import type { LoopResult } from "../../../lib/looper";
-import { canRetry, errorText, isRefusal } from "../../../lib/refusals";
+import { canRetry, isRefusal } from "../../../lib/refusals";
 
 type Status = "idle" | "decoding" | "uploading" | "processing" | "done" | "error";
 
@@ -302,7 +302,7 @@ export default function Home() {
           {status === "error" && (
             <>
               <div role="alert" className="flex flex-col gap-2">
-                <p className="tool-error">{errorText(error)}</p>
+                <p className="tool-error"><ErrorText error={error} /></p>
                 {canRetry(error) ? (
                   <p className="max-w-[60ch]">
                     No loop came back. Your file is still on this page, so try it again or pick
@@ -310,11 +310,7 @@ export default function Home() {
                     hours either way.
                   </p>
                 ) : error === "unauthorized" ? (
-                  <p>
-                    <Link inline asChild>
-                      <NextLink href="/login?next=/tools/bgm-looper">Sign in</NextLink>
-                    </Link>
-                  </p>
+                  <p>Your file is still on this page, so try it again once you have.</p>
                 ) : (
                   <p>
                     To ask for it, write to{" "}
@@ -325,7 +321,7 @@ export default function Home() {
                   </p>
                 )}
               </div>
-              {canRetry(error) && (
+              {(canRetry(error) || error === "unauthorized") && (
                 <div className="flex flex-wrap items-center gap-4">
                   <Button variant="primary" onClick={() => file && handleFile(file)}>
                     Try this file again
