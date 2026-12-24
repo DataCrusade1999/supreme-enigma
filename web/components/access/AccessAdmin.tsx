@@ -17,12 +17,11 @@ import type { Grant } from "../../lib/authz/grants";
 import { GRANT_KEYS, GRANTS, type GrantKey } from "../../lib/route-gate";
 import { isUnexpired } from "../../lib/authz/grant-status";
 import { formatDay, formatUntil, formatUses } from "../../lib/access-format";
-import { errorText } from "../../lib/refusals";
+import { isRefusal } from "../../lib/refusals";
 import { Band, Section } from "../tools/Band";
+import { ErrorText } from "../tools/ErrorText";
 
 type Row = AccessUser & { status: AccessStatus; grants: Grant[] };
-
-const LOAD_FAILED = "Couldn't load users.";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
@@ -39,6 +38,8 @@ function grantState(g: Grant, now: number): { left: string; until: string; spent
 export function AccessAdmin() {
   const [users, setUsers] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Kept apart from a change's error: the next load that succeeds clears it.
+  const [loadFailed, setLoadFailed] = useState<{ why: string | null } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // Epoch seconds at the last load, so row state is not computed during render.
   const [now, setNow] = useState(0);
@@ -52,17 +53,20 @@ export function AccessAdmin() {
     try {
       const res = await fetch("/api/access/users");
       if (n !== latestLoad.current) return;
+      const body = await res.json().catch((err) => {
+        if (res.ok) throw err;
+        return {};
+      });
+      if (n !== latestLoad.current) return;
       if (!res.ok) {
-        setError((e) => e ?? LOAD_FAILED);
+        setLoadFailed({ why: isRefusal(body.error) ? body.error : null });
         return;
       }
-      const { users } = await res.json();
-      if (n !== latestLoad.current) return;
-      setUsers(users);
-      setError((e) => (e === LOAD_FAILED ? null : e));
+      setUsers(body.users);
+      setLoadFailed(null);
       setNow(Math.floor(Date.now() / 1000));
     } catch {
-      if (n === latestLoad.current) setError((e) => e ?? LOAD_FAILED);
+      if (n === latestLoad.current) setLoadFailed({ why: null });
     }
   }, []);
 
@@ -89,7 +93,7 @@ export function AccessAdmin() {
       const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json" } });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(errorText(body.error) ?? "The change failed.");
+        setError(typeof body.error === "string" ? body.error : "The change failed.");
         return false;
       }
       if (body.emailError) setNotice(`Saved, but the email failed: ${body.emailError}`);
@@ -119,9 +123,13 @@ export function AccessAdmin() {
     <>
       <Band>
         <div className="flex flex-col gap-14">
-          {error ? <p role="alert" className="tool-error">{error}</p> : null}
+          {error ? (
+            <p role="alert" className="tool-error"><ErrorText error={error} /></p>
+          ) : loadFailed ? (
+            <p role="alert" className="tool-error"><ErrorText what="Couldn't load users." error={loadFailed.why} /></p>
+          ) : null}
           {notice ? <p role="status" className="font-bold">{notice}</p> : null}
-          {!users && !error ? <p>Loading…</p> : null}
+          {!users && !loadFailed ? <p>Loading…</p> : null}
 
           <Section label="Waiting">
             {users && by("pending").length === 0 ? <p>Nobody is waiting.</p> : null}

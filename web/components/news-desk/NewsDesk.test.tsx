@@ -255,6 +255,23 @@ describe("NewsDesk", () => {
     expect(screen.getByRole("button", { name: "Remove IIP manufacturing" })).toBeInTheDocument();
   });
 
+  it("offers to sign in again beside the button that was pressed, since a toast can't hold a link", async () => {
+    vi.stubGlobal("fetch", refusing("unauthorized", 401));
+    const pin = { ...SNAPSHOT.indicators[0], id: "pin-1", label: "IIP manufacturing" };
+    render(<NewsDesk initial={{ ...SNAPSHOT, indicators: [pin] }} problem={null} nowIso={NOW} />, { wrapper: ToastProvider });
+    fireEvent.click(screen.getByRole("button", { name: "Remove IIP manufacturing" }));
+    const aside = screen.getByRole("complementary");
+    expect(await within(aside).findByRole("alert")).toHaveTextContent("Couldn't remove IIP manufacturing. You've been signed out. Sign in again");
+
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn't refresh. You've been signed out. Sign in again"));
+    expect(within(aside).queryByRole("alert")).not.toBeInTheDocument();
+
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(SNAPSHOT), { status: 200 })));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
   it("removes a pinned row after the server confirms", async () => {
     const pin = { ...SNAPSHOT.indicators[0], id: "pin-abc", label: "IIP manufacturing" };
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));

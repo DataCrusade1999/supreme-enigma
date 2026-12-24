@@ -7,11 +7,12 @@ import { readNdjson } from "../../lib/news-desk/ndjson";
 import type { IndicatorValue } from "../../lib/news-desk/types";
 import { errorText, isRefusal } from "../../lib/refusals";
 import { Card } from "../tools/Band";
+import { ErrorText } from "../tools/ErrorText";
 import { SeriesChart } from "./SeriesChart";
 
-/** A refusal is a sentence of its own; any other failure says what it stopped. */
+/** For ErrorText: a refusal keeps its code; any other failure says what it stopped. */
 const failure = (what: string, error: unknown, status: number) =>
-  isRefusal(error) ? errorText(error)! : `${what}: ${errorText(error) ?? `status ${status}`}`;
+  isRefusal(error) ? error : `${what}: ${errorText(error) ?? `status ${status}`}`;
 
 type Entry = { id: number; question: string; steps: string[]; answer?: AnswerEvent; error?: string; done: boolean };
 
@@ -91,7 +92,7 @@ export function ChatPanel({ onPinned }: { onPinned: (row: IndicatorValue) => voi
                       {e.answer.pinnable && e.answer.query && <PinForm query={e.answer.query} onPinned={onPinned} />}
                     </>
                   )}
-                  {e.error && <p className="tool-error">{e.error}</p>}
+                  {e.error && <p className="tool-error"><ErrorText error={e.error} /></p>}
                 </article>
               ))}
             </div>
@@ -148,7 +149,7 @@ function PinForm({ query, onPinned }: { query: ChartQuery; onPinned: (row: Indic
         <TextField label="Indicator name" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} />
         <Button type="submit" disabled={status.saving || !label.trim()}>Pin</Button>
       </div>
-      {status.message && <p className="tool-error">{status.message}</p>}
+      {status.message && <p className="tool-error"><ErrorText error={status.message} /></p>}
     </form>
   );
 }

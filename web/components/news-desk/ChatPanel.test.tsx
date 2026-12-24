@@ -102,6 +102,19 @@ describe("ChatPanel", () => {
     expect(await screen.findByText("You've used every run your grant allowed.")).toBeInTheDocument();
   });
 
+  it("offers to sign in again when the session has ended, for a question and for a pin", async () => {
+    const signedOut = () => new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url === "/api/news-desk/ask" ? ndjson(ANSWER) : signedOut())));
+    open();
+    askQuestion("IIP?");
+    fireEvent.click(await screen.findByRole("button", { name: "Pin" }));
+    expect(await screen.findByRole("link", { name: "Sign in again" })).toBeInTheDocument();
+
+    vi.stubGlobal("fetch", vi.fn(async () => signedOut()));
+    askQuestion("CPI?");
+    await waitFor(() => expect(screen.getAllByRole("link", { name: "Sign in again" })).toHaveLength(2));
+  });
+
   it("says in words why a pin was refused", async () => {
     vi.stubGlobal(
       "fetch",

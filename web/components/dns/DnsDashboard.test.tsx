@@ -206,6 +206,13 @@ describe("DnsDashboard", () => {
   it("shows an error when DNS isn't configured", async () => {
     fetchMock.mockImplementation(() => json({ error: "not_configured" }, 503));
     render(<DnsDashboard />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load the DNS state.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load the DNS state. It isn't set up on this site.");
+  });
+
+  it("offers to sign in again when the session has ended", async () => {
+    fetchMock.mockImplementation(() => json({ error: "unauthorized" }, 401));
+    render(<DnsDashboard />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load the DNS state. You've been signed out. Sign in again");
+    expect(screen.getByRole("link", { name: "Sign in again" })).toBeInTheDocument();
   });
 });

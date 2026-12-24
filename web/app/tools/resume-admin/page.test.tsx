@@ -4,7 +4,7 @@ import ResumeAdminPage from "./page";
 
 // CommandBar (rendered here because the tool sits outside the (site) group)
 // calls useRouter, which has no app router mounted under jsdom.
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/tools/resume-admin" }));
 
 const VALID = {
   headline: { name: "A", title: "B", summary: "C" },
@@ -307,6 +307,7 @@ describe("Resume admin page", () => {
       await waitFor(() => expect(isOff(publish)).toBe(false));
       fireEvent.click(publish);
     }
-    expect(await screen.findByText("You've been signed out. Sign in again.")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("You've been signed out. Sign in again");
+    expect(screen.getByRole("link", { name: "Sign in again" })).toBeInTheDocument();
   });
 });

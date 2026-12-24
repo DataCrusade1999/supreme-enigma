@@ -173,7 +173,8 @@ describe("AccessAdmin", () => {
     await screen.findByText("pending@example.com");
     fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "unauthorized" }) });
     await userEvent.click(screen.getByRole("button", { name: "Dismiss pending@example.com" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("You've been signed out. Sign in again.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("You've been signed out. Sign in again");
+    expect(screen.getByRole("link", { name: "Sign in again" })).toBeInTheDocument();
   });
 
   /** Answers the first directory load, holds every later one and every change
@@ -276,6 +277,13 @@ describe("AccessAdmin", () => {
     fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "the change failed; nothing was changed" }) });
     render(<AccessAdmin />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load users");
+  });
+
+  it("offers to sign in again when the directory is refused", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "unauthorized" }) });
+    render(<AccessAdmin />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load users. You've been signed out. Sign in again");
+    expect(screen.getByRole("link", { name: "Sign in again" })).toBeInTheDocument();
   });
 
   it.each([

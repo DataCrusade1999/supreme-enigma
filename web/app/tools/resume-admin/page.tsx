@@ -4,9 +4,10 @@ import NextLink from "next/link";
 import { Button, Link, StatusBadge, TextArea } from "@datacrusade1999/riso-tape/react";
 import { Band, Section } from "../../../components/tools/Band";
 import { DropZone } from "../../../components/tools/DropZone";
+import { ErrorText } from "../../../components/tools/ErrorText";
 import { ToolBanner } from "../../../components/tools/ToolBanner";
 import { ToolFrame } from "../../../components/tools/ToolFrame";
-import { errorText, isRefusal } from "../../../lib/refusals";
+import { isRefusal } from "../../../lib/refusals";
 import { resumeSchema } from "../../../lib/resume-schema";
 
 type Status = "idle" | "uploading" | "extracting" | "review" | "publishing" | "done" | "error";
@@ -66,7 +67,7 @@ export default function ResumeAdminPage() {
         throw new Error(
           urlRes.status === 413
             ? "That PDF is over the 5 MB limit."
-            : (errorText(message) ?? "Could not start the upload."),
+            : typeof message === "string" ? message : "Could not start the upload.",
         );
       }
       const { draftId: id, uploadUrl } = await urlRes.json();
@@ -102,7 +103,7 @@ export default function ResumeAdminPage() {
           setStatus("review");
           return;
         }
-        throw new Error(errorText(extracted.error) ?? "Extraction failed.");
+        throw new Error(typeof extracted.error === "string" ? extracted.error : "Extraction failed.");
       }
 
       setJson(JSON.stringify(extracted.resume, null, 2));
@@ -138,7 +139,7 @@ export default function ResumeAdminPage() {
     }
     if (!res.ok) {
       const { error: message } = await res.json().catch(() => ({ error: null }));
-      setError(isRefusal(message) ? errorText(message) : "The server rejected those corrections.");
+      setError(isRefusal(message) ? message : "The server rejected those corrections.");
       setStatus("error");
       return false;
     }
@@ -164,7 +165,7 @@ export default function ResumeAdminPage() {
     }
     if (!res.ok) {
       const { error: message } = await res.json().catch(() => ({ error: null }));
-      setError(errorText(message) ?? "Publishing failed.");
+      setError(typeof message === "string" ? message : "Publishing failed.");
       setStatus("error");
       return;
     }
@@ -195,7 +196,7 @@ export default function ResumeAdminPage() {
   // of it, in the second section after that.
   const problem = error ? (
     <p role="alert" className="tool-error">
-      {error}
+      <ErrorText error={error} />
     </p>
   ) : null;
 

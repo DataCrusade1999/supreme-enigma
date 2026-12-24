@@ -5,8 +5,9 @@ import { generateKeypair } from "../../lib/vpn/keys";
 import { clientConfig, confFilename } from "../../lib/vpn/client-config";
 import { serverStatus, type Desired, type Peer, type ServerReport, type Settings } from "../../lib/vpn/model";
 import { ago } from "../../lib/format";
-import { errorText } from "../../lib/refusals";
+import { vpnError } from "../../lib/vpn/errors";
 import { Band, Section } from "../tools/Band";
+import { ErrorText } from "../tools/ErrorText";
 import { ToolBanner } from "../tools/ToolBanner";
 import { NewPeerConfig } from "./NewPeerConfig";
 import { Traffic, trafficRows } from "./Traffic";
@@ -21,6 +22,8 @@ export function VpnDashboard() {
   const [server, setServer] = useState<ServerReport | null>(null);
   const [now, setNow] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  // Kept apart from a change's error: the next poll that succeeds clears it.
+  const [loadFailed, setLoadFailed] = useState<{ why: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState("");
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -32,18 +35,22 @@ export function VpnDashboard() {
     try {
       const res = await fetch("/api/vpn");
       if (n !== latestLoad.current) return;
+      const body = await res.json().catch((err) => {
+        if (res.ok) throw err;
+        return {};
+      });
+      if (n !== latestLoad.current) return;
       if (!res.ok) {
-        setError("Couldn't load the VPN state.");
+        setLoadFailed({ why: vpnError(body.error) });
         return;
       }
-      const body = await res.json();
-      if (n !== latestLoad.current) return;
+      setLoadFailed(null);
       // Polls are eventually consistent (#625): the read right after a change can be
       // older than the `desired` that change returned, so keep the newer one.
       setDesired((prev) => (prev && body.desired.version < prev.version ? prev : body.desired));
       setServer(body.server ?? null);
     } catch {
-      if (n === latestLoad.current) setError("Couldn't load the VPN state.");
+      if (n === latestLoad.current) setLoadFailed({ why: null });
     } finally {
       // Failed polls move the clock too, so the last-seen time keeps ageing.
       if (n === latestLoad.current) setNow(Math.floor(Date.now() / 1000));
@@ -70,7 +77,7 @@ export function VpnDashboard() {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) setError(errorText(data.error) ?? "The change failed.");
+      if (!res.ok) setError(vpnError(data.error) ?? "The change failed.");
       return { ok: res.ok, body: data };
     } catch {
       setError("The change failed.");
@@ -140,8 +147,12 @@ export function VpnDashboard() {
 
       <Band>
         <div className="flex flex-col gap-12">
-          {error ? <p role="alert" className="tool-error">{error}</p> : null}
-          {!desired ? <p>Loading…</p> : null}
+          {error ? (
+            <p role="alert" className="tool-error"><ErrorText error={error} /></p>
+          ) : loadFailed ? (
+            <p role="alert" className="tool-error"><ErrorText what="Couldn't load the VPN state." error={loadFailed.why} /></p>
+          ) : null}
+          {!desired && !loadFailed ? <p>Loading…</p> : null}
           {desired && !server ? (
             <p>The VPN server hasn&apos;t reported yet, so devices can&apos;t be added or re-issued.</p>
           ) : null}
