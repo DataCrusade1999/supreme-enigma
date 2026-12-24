@@ -7,6 +7,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-24
+
 ### Added
 
 - An email whenever a Parameter Store parameter is created, changed or deleted in
