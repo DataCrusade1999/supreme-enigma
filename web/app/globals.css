@@ -151,6 +151,7 @@
   --rt-shadow-hover-secondary: 6px 6px 0 0 var(--site-text);
   --rt-component-nav-current-underline-color: var(--site-mark);
   --rt-component-field-placeholder: color-mix(in srgb, var(--site-text) 80%, var(--site-ground));
+  --rt-component-field-error-bar-color: var(--site-red);
 
   color: var(--site-text);
 }

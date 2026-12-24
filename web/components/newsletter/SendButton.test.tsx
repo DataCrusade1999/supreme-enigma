@@ -36,7 +36,18 @@ describe("SendButton", () => {
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent("Failed to fetch"),
     );
-    expect(screen.getByRole("button", { name: "Send" })).not.toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends once, however often it is pressed while sending", () => {
+    const fetchMock = vi.fn().mockReturnValue(new Promise(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<SendButton slug="hello-newsletter" />);
+    const button = screen.getByRole("button");
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("does not call fetch when the confirm dialog is declined", async () => {

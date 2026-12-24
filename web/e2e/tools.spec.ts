@@ -58,7 +58,7 @@ test("the resume admin is reachable from the hub without typing a URL", async ({
 
   await page.getByRole("link", { name: /Resume admin/ }).click();
   await expect(page).toHaveURL(/\/tools\/resume-admin/);
-  await expect(page.getByRole("heading", { name: "Publish a resume" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Resume admin" })).toBeVisible();
 });
 
 // Assert on the heading, never on a Send button: that would tie the suite to a

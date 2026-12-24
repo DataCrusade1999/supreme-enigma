@@ -1,8 +1,10 @@
-import Link from "next/link";
+import { Chip } from "@datacrusade1999/riso-tape/react";
 import { getReader } from "../../../lib/keystatic-reader";
 import { isButtondownConfigured, listEmailSlugs } from "../../../lib/buttondown";
-import { CommandBar } from "../../../components/site/CommandBar";
 import { SendButton } from "../../../components/newsletter/SendButton";
+import { Band } from "../../../components/tools/Band";
+import { ToolBanner } from "../../../components/tools/ToolBanner";
+import { ToolFrame } from "../../../components/tools/ToolFrame";
 
 export const dynamic = "force-dynamic";
 
@@ -45,65 +47,32 @@ export default async function NewsletterAdminPage() {
   }));
 
   return (
-    <div className="flex min-h-screen flex-col font-ui">
-      {/* Same slim header as /tools/resume-admin — the tool pages sit outside
-        * the (site) route group, so there is no SiteHeader above them. */}
-      <header className="flex items-center justify-between border-b-2 border-rule-heavy px-5 py-5 sm:px-10">
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-fg"
-        >
-          <span aria-hidden="true" className="block h-3.5 w-1 shrink-0 bg-accent" />
-          Ashutosh Pandey
-        </Link>
-        <span className="text-[0.6875rem] uppercase tracking-[0.16em] text-muted">
-          Tools / Newsletter admin
-        </span>
-      </header>
+    <ToolFrame tool="newsletter-admin">
+      <ToolBanner tool="newsletter-admin" title="Send an issue" lead="Every archived issue, newest first.">
+        <p className="font-bold">
+          Sending emails every current Buttondown subscriber and cannot be undone.
+        </p>
+      </ToolBanner>
 
-      <main className="grid flex-1 grid-cols-12 gap-6 px-5 py-14 sm:px-10">
-        <div className="col-span-12 lg:col-span-8">
-          <h1 className="font-display text-3xl leading-[1.15]">Send an issue</h1>
-          <p className="mt-4 text-sm leading-relaxed text-muted">
-            Every archived issue, newest first. Sending emails every current
-            Buttondown subscriber and cannot be undone.
-          </p>
-
-          {withStatus.length === 0 ? <p className="mt-10">No issues yet.</p> : null}
-          <ul className="mt-10">
+      <Band>
+        {withStatus.length === 0 ? (
+          <p>No issues yet.</p>
+        ) : (
+          <ul className="tool-list max-w-[920px]">
             {withStatus.map((issue) => (
-              <li
-                key={issue.slug}
-                className="flex items-center justify-between gap-6 border-b border-line py-5"
-              >
-                <div>
-                  <p className="text-xs uppercase tracking-[0.14em] tabular-nums text-accent">
-                    {issue.date}
-                  </p>
-                  <p className="mt-1 font-display text-xl leading-tight">{issue.title}</p>
+              <li key={issue.slug} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <div className="flex-1 basis-40">
+                  <p className="tabular-nums">{issue.date}</p>
+                  <h2 className="tool-heading">{issue.title}</h2>
                 </div>
-                {issue.sent === true && (
-                  <span className="text-[0.6875rem] uppercase tracking-[0.16em] text-muted">
-                    Sent
-                  </span>
-                )}
+                {issue.sent === true && <Chip tone="outline">Sent</Chip>}
                 {issue.sent === false && <SendButton slug={issue.slug} />}
-                {issue.problem !== null && (
-                  <span className="text-[0.6875rem] uppercase tracking-[0.16em] text-peak">
-                    {issue.problem}
-                  </span>
-                )}
+                {issue.problem !== null && <p className="tool-error">{issue.problem}</p>}
               </li>
             ))}
           </ul>
-        </div>
-      </main>
-
-      {/* Not decoration: /tools/* pages render outside the (site) route group
-        * and so have no SiteHeader — ⌘K is the only nav they carry. Every other
-        * tool page mounts it the same way. It is a client component rendered
-        * from a Server Component, which is fine and deliberate. */}
-      <CommandBar />
-    </div>
+        )}
+      </Band>
+    </ToolFrame>
   );
 }

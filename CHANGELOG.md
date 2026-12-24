@@ -10,14 +10,17 @@ git tags / GitHub Releases cut automatically by the `release` job in
 ### Changed
 
 - The site uses the riso-tape design system's colours, fonts and breakpoints.
-  Blog posts, BGM Looper and the admin pages keep their layout for now
-  (#680, #672).
+  Blog posts keep their layout for now (#680, #672).
 - New tools list, sign-in page and DNS, VPN, News Desk and Money Planner pages.
   Each tool opens with a banner of its own, and the sign-in page is a door:
   ajar before signing in, shut after a failed sign-in, on its chain while
   access is being decided, locked without it, and opening once signed in.
   Desktops that can run it get the door and the tools' objects in 3D (#690),
   and the light from the open door spreads over the whole page and the bar at the top (#694).
+- BGM Looper, Access, Resume admin and Newsletter admin have the same header and
+  banner as the other tools. BGM Looper fills its waveform in as the track plays,
+  Access lists grants in a table, Resume admin says how a publish went beside the
+  button, and its preview shows the resume as the public page will (#698).
 - DNS, VPN, Ask MoSPI and Money Planner draw their numbers with riso-tape's
   charts. The planner has a new one, the balance until the day the money is
   there (#690).

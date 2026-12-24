@@ -4,11 +4,16 @@ import { PATTERNS, type BannerTool } from "./patterns";
 import { ToolScene } from "./ToolScene";
 import { artStyle } from "./art";
 
-const GROUND: Record<BannerTool, "green" | "yellow"> = {
+const GROUND: Record<BannerTool, "green" | "yellow" | "red" | "site"> = {
   dns: "green",
   vpn: "green",
   "news-desk": "yellow",
   "money-planner": "yellow",
+  "bgm-looper": "red",
+  // Yellow by day, white by night.
+  "access-admin": "site",
+  "resume-admin": "site",
+  "newsletter-admin": "site",
 };
 
 /** The top of a tool's page. It works on the server and inside a dashboard,

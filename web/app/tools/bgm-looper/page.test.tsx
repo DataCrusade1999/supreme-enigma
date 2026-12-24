@@ -78,6 +78,42 @@ describe("BGM Looper page", () => {
     });
   });
 
+  it("jumps to where the waveform is clicked", async () => {
+    render(<Home />);
+    chooseFile();
+    await waitFor(() => expect(document.querySelector("audio")).toBeInTheDocument());
+    const audio = document.querySelector("audio")!;
+    Object.defineProperty(audio, "duration", { value: 100 });
+    const wave = document.querySelector("[data-bar]")!.parentElement!;
+    vi.spyOn(wave, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 100));
+
+    fireEvent.click(wave, { clientX: 120 });
+
+    expect(audio.currentTime).toBe(60);
+    expect(document.querySelectorAll("[data-played]")).toHaveLength(3);
+  });
+
+  it("marks the step that is running and the ones that are done", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ key: "uploads/abc.mp3", uploadUrl: "https://s3/upload" }),
+        })
+        .mockResolvedValueOnce({ ok: true })
+        .mockReturnValueOnce(new Promise(() => {})),
+    );
+    render(<Home />);
+    chooseFile();
+
+    const bar = await screen.findByRole("progressbar", { name: "Looping the track, step 3 of 3" });
+    expect(bar).toBeInTheDocument();
+    expect(screen.getByText("Running").closest("li")).toHaveAttribute("aria-current", "step");
+    expect(screen.getAllByText("Done")).toHaveLength(2);
+  });
+
   it("reports what the pipeline decided", async () => {
     render(<Home />);
     chooseFile();

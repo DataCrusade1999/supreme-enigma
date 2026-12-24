@@ -18,6 +18,9 @@ function choosePdf(name: string) {
   fireEvent.change(input, { target: { files: [file] } });
 }
 
+// riso-tape's buttons say they are disabled with aria-disabled, not `disabled`.
+const isOff = (button: HTMLElement | null) => button === null || button.getAttribute("aria-disabled") === "true";
+
 describe("Resume admin page", () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
@@ -49,7 +52,7 @@ describe("Resume admin page", () => {
 
     choosePdf("a.pdf");
     const save = await screen.findByRole("button", { name: /save draft/i });
-    await waitFor(() => expect(save).toBeEnabled());
+    await waitFor(() => expect(isOff(save)).toBe(false));
 
     choosePdf("b.pdf");
 
@@ -58,10 +61,11 @@ describe("Resume admin page", () => {
     // is nothing actionable until B's extraction returns.
     await waitFor(() => {
       const button = screen.queryByRole("button", { name: /save draft/i });
-      expect(button === null || (button as HTMLButtonElement).disabled).toBe(true);
+      expect(isOff(button)).toBe(true);
     });
     const publish = screen.queryByRole("button", { name: /^publish$/i });
-    expect(publish === null || (publish as HTMLButtonElement).disabled).toBe(true);
+    expect(isOff(publish)).toBe(true);
+    if (publish) fireEvent.click(publish);
     // Only the five calls above — no draft PUT slipped through.
     expect(fetchMock).toHaveBeenCalledTimes(5);
   });
@@ -96,17 +100,53 @@ describe("Resume admin page", () => {
 
     choosePdf("a.pdf");
     const save = await screen.findByRole("button", { name: /save draft/i });
-    await waitFor(() => expect(save).toBeEnabled());
+    await waitFor(() => expect(isOff(save)).toBe(false));
 
     choosePdf("b.pdf");
 
     await waitFor(() => expect(screen.getByText(/model was unreachable/i)).toBeInTheDocument());
     // Re-queried, not reused: clearing draftId unmounts the panel, so the
     // handle above is detached by now.
-    expect(screen.getByRole("button", { name: /save draft/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /^publish$/i })).toBeDisabled();
+    for (const name of [/save draft/i, /^publish$/i]) {
+      expect(isOff(screen.getByRole("button", { name }))).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name }));
+    }
     expect(screen.getByRole("textbox")).toHaveValue("");
     expect(fetchMock).toHaveBeenCalledTimes(6);
+  });
+
+  it("takes a dropped PDF, but not while another is being read", async () => {
+    const fetchMock = vi.fn().mockReturnValue(new Promise(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ResumeAdminPage />);
+
+    const drop = (name: string) =>
+      fireEvent.drop(screen.getByRole("button", { name: /choose/i }).parentElement!, {
+        dataTransfer: { files: [new File(["%PDF"], name, { type: "application/pdf" })] },
+      });
+    drop("a.pdf");
+    expect(await screen.findByText("a.pdf")).toBeInTheDocument();
+    drop("b.pdf");
+    expect(screen.queryByText("b.pdf")).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("says what is wrong with an edit and keeps it from being saved", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", uploadUrl: "https://s3/A" }) })
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", resume: VALID }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ResumeAdminPage />);
+    choosePdf("a.pdf");
+    await screen.findByText("Read, check it");
+
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "{" } });
+    expect(screen.getByText("Not valid JSON")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /save draft/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^publish$/i }));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("surfaces a network failure during publish instead of wedging the page", async () => {
@@ -128,13 +168,13 @@ describe("Resume admin page", () => {
 
     choosePdf("a.pdf");
     const publish = await screen.findByRole("button", { name: /^publish$/i });
-    await waitFor(() => expect(publish).toBeEnabled());
+    await waitFor(() => expect(isOff(publish)).toBe(false));
 
     fireEvent.click(publish);
 
     await waitFor(() => expect(screen.getByText(/fetch failed/i)).toBeInTheDocument());
     expect(screen.queryByText(/publishing…/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^publish$/i })).toBeEnabled();
+    expect(isOff(screen.getByRole("button", { name: /^publish$/i }))).toBe(false);
   });
 
   it("shows the server's reason for a refused publish", async () => {
@@ -160,7 +200,7 @@ describe("Resume admin page", () => {
 
     choosePdf("a.pdf");
     const publish = await screen.findByRole("button", { name: /^publish$/i });
-    await waitFor(() => expect(publish).toBeEnabled());
+    await waitFor(() => expect(isOff(publish)).toBe(false));
 
     fireEvent.click(publish);
 

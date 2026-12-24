@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button, Chip } from "@datacrusade1999/riso-tape/react";
 
 export function SendButton({ slug }: { slug: string }) {
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
@@ -33,26 +34,15 @@ export function SendButton({ slug }: { slug: string }) {
     }
   }
 
-  if (status === "sent") {
-    return (
-      <span className="text-[0.6875rem] uppercase tracking-[0.16em] text-muted">
-        Sent
-      </span>
-    );
-  }
+  if (status === "sent") return <Chip tone="outline">Sent</Chip>;
 
   return (
-    <div className="flex flex-col items-end gap-1.5">
-      <button
-        type="button"
-        onClick={handleSend}
-        disabled={status === "sending"}
-        className="min-h-11 shrink-0 bg-fg px-5 text-sm font-semibold tracking-tight text-bg transition-colors duration-200 ease-out hover:bg-accent disabled:opacity-50 motion-reduce:transition-none"
-      >
+    <div className="flex shrink-0 flex-col items-end gap-2">
+      <Button variant="primary" onClick={handleSend} disabled={status === "sending"}>
         {status === "sending" ? "Sending…" : "Send"}
-      </button>
+      </Button>
       {status === "error" && (
-        <p role="alert" className="max-w-[220px] text-right text-[0.8125rem] text-peak">
+        <p role="alert" className="tool-error max-w-[28ch] text-right">
           {error}
         </p>
       )}
