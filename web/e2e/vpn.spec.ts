@@ -54,12 +54,12 @@ test("switching to split tunnel marks the peer out of date, and re-issue clears 
     await page.getByRole("radio", { name: "Split" }).check();
     await page.getByLabel("CIDRs sent through the VPN").fill("192.168.0.0/16");
     await page.getByRole("button", { name: "Save settings" }).click();
-    await expect(page.getByText("Out of date — re-issue")).toBeVisible();
+    await expect(page.getByText("Out of date, re-issue")).toBeVisible();
 
     await page.getByRole("button", { name: "Re-issue phone" }).click();
     await expect(page.getByRole("dialog", { name: "New device config" })).toBeVisible();
     await closeDialog(page);
-    await expect(page.getByText("Out of date — re-issue")).toHaveCount(0);
+    await expect(page.getByText("Out of date, re-issue")).toHaveCount(0);
   } finally {
     await page.getByRole("radio", { name: "Full" }).check();
     await page.getByRole("button", { name: "Save settings" }).click();

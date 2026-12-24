@@ -108,6 +108,7 @@
  * --site-* colours needs these again. */
 .site-page:not(:has([data-plain-paper])),
 .band,
+.tool-dialog,
 .site-footer {
   --rt-ground-surface: var(--site-ground);
   --rt-ground-text: var(--site-text);

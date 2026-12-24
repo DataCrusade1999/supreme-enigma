@@ -39,7 +39,8 @@
 }
 
 .tool-main,
-.tool-sheet {
+.tool-sheet,
+.tool-dialog {
   --site-ground: var(--site-paper);
   --site-text: var(--site-ink);
   --site-mark: var(--site-red);
@@ -114,6 +115,7 @@
 .tool-page,
 .tool-band,
 .tool-dialog {
+  --_rule: var(--site-text);
   --rt-ink-navy: var(--site-ink);
   --rt-paper-base: var(--site-paper);
   --rt-ink-blue: var(--chart-1, var(--site-text));
@@ -179,6 +181,17 @@
   --tool-line: var(--site-blue);
 }
 
+/* A dialog is a white sheet in both modes. */
+.tool-dialog {
+  background-color: var(--site-ground);
+  color: var(--site-text);
+}
+
+:root.dark .tool-dialog {
+  --chart-2: var(--site-red-text);
+  box-shadow: 8px 8px 0 0 var(--site-blue);
+}
+
 .tool-facts {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -209,6 +222,17 @@
 
 .tool-list > li:last-child {
   border-bottom: 2px solid var(--site-text);
+}
+
+.tool-list-thin > li,
+.tool-list-thin > li:last-child {
+  padding-block: 12px;
+  border-width: 1px;
+  border-color: var(--rt-color-border-row);
+}
+
+.tool-list-thin > li:not(:last-child) {
+  border-bottom: 0;
 }
 
 /* A point for every ten minutes of a day would be a rope of dots. */
@@ -296,6 +320,10 @@
     width: min(640px, 44vw);
     height: auto;
     border: 0;
+  }
+
+  .tool-banner-art svg {
+    overflow: visible;
   }
 
   .tool-banner-disc {
