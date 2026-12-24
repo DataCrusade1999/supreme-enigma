@@ -10,16 +10,31 @@ git tags / GitHub Releases cut automatically by the `release` job in
 ### Changed
 
 - The site uses the riso-tape design system's colours, fonts and breakpoints.
-  The home page, blog posts and tools keep their layout for now (#680, #672).
+  Blog posts and tools keep their layout for now (#680, #672).
+- New home page: a harbour with a building for each project, three buoys for
+  the steps a change goes through, and the release that is out. It is drawn
+  flat, and in 3D on desktops that can run it (#688).
+- The links at the top of the public pages stay in view while the page scrolls.
+  Pages are 1280px wide at most, and the home page's first screen fits the
+  window it is in (#688).
 - New header, footer and project, about, contact, resume and newsletter pages:
-  white paper in light mode, blue paper in dark mode (#685).
+  white paper in light mode, blue paper in dark mode (#685). The footer is blue
+  in both and links to riso-tape, the design system the site is made with (#688).
 - The projects page lists this website, riso-tape and the private network
   beside BGM Looper, each with its own details (#677).
 - A first visit follows the device's light or dark setting; it was always
   dark. A saved choice still wins (#680).
 
+### Removed
+
+- The sample blog post. The blog says "Nothing here yet." until the first real
+  one (#688).
+
 ### Fixed
 
+- `/tools/newsletter-admin` lists and sends issues on the deployed site; the
+  `content/` folder wasn't packed with the pages that read it after the build
+  (#688).
 - The `ops.sh` menu numbers run 1 to 20 in the order shown; the Private DNS
   entries were numbered 18 to 20 but listed after Pi-hole (10).
 - `/tools/dns` shows the average response time of DNS over TLS queries; it

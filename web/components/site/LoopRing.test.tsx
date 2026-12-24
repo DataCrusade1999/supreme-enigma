@@ -75,7 +75,7 @@ describe("LoopRing", () => {
   });
 
   // jsdom applies no stylesheet, so the reduced-motion switch is asserted where
-  // it actually lives — the globals.css rules beside .playhead — plus the class
+  // it actually lives — the globals.css rules — plus the class
   // names that link the markup to them, so a rename can't silently break it.
   it("parks the hand and keeps the seam mark visible under prefers-reduced-motion", () => {
     const reduced = GLOBALS_CSS.split("@media (prefers-reduced-motion: reduce)");

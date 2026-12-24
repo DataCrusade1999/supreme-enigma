@@ -7,6 +7,10 @@ export default defineConfig({
   reporter: [["list"], ["json", { outputFile: "playwright-results.json" }]],
   use: {
     baseURL: "http://localhost:3100",
+    // Whether the home page gets its 3D harbour depends on the machine, so the
+    // tests take the drawings, which reduced motion always does. harbour.spec.ts
+    // turns motion back on.
+    contextOptions: { reducedMotion: "reduce" },
   },
   webServer: {
     command: "npm run build && npm run start -- -p 3100",

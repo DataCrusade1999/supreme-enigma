@@ -1,124 +1,131 @@
-import Link from "next/link";
-import { notFound } from "next/navigation";
-import { barClass, WAVE } from "../../content/wave-envelope";
+import NextLink from "next/link";
+import { Link, Title } from "@datacrusade1999/riso-tape/react";
+import { BUILDINGS } from "../../components/home/Buildings";
+import { HarbourStage } from "../../components/home/HarbourStage";
+import { Buoy, Ship } from "../../components/home/Ship";
+import { Bottle } from "../../components/newsletter/Bottle";
+import { SubscribeForm } from "../../components/newsletter/SubscribeForm";
 import { projects } from "../../content/projects";
-import { FeaturedTool } from "../../components/site/FeaturedTool";
+import { getReader } from "../../lib/keystatic-reader";
+import { releaseLine } from "../../lib/site/latest-release";
 
-// The three numbers the deployed pipeline actually runs on, quoted from
-// lambda/src/looper/: pipeline.py's `target_lufs=-14.0` and `top_db=40.0`, and
-// crossfade.py's `fade_sec=0.05`.
-const SETTINGS = [
-  { label: "Loudness target", value: "−14.0 LUFS" },
-  { label: "Crossfade", value: "50 ms" },
-  { label: "Silence trim", value: "top_db 40" },
-];
+// The release line is an hour old at most. When GitHub fails, the page says
+// something plainer and asks again within the hour.
+export const revalidate = 3600;
 
-export default function HomePage() {
-  // Same narrowing as the project detail page: the slug is looked up rather
-  // than hardcoded, and a missing one is a 404, never a placeholder.
-  const featured = projects.find((entry) => entry.slug === "bgm-looper");
-  if (!featured) {
-    notFound();
-  }
+const longDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
+
+function BandTitle({ id, children }: { id: string; children: string }) {
+  return (
+    <Title as="h2" size="heading" plain id={id} className="site-title">
+      {children}
+    </Title>
+  );
+}
+
+export default async function HomePage() {
+  const [release, posts] = await Promise.all([releaseLine(), getReader().collections.blog.all()]);
+  const newest = posts
+    .filter(({ entry }) => entry.date)
+    .sort((a, b) => b.entry.date!.localeCompare(a.entry.date!))
+    .slice(0, 2);
+  const steps = [
+    { name: "dev", text: "Scanned, linted and tested." },
+    { name: "stage", text: "Used by hand, then tested again on Windows and macOS." },
+    { name: "main", text: release },
+  ];
+  const buildings = projects.map((project) => ({ project, Building: BUILDINGS[project.slug] }));
 
   return (
-    <div>
-      {/* No masthead here — the name is the masthead. It shares one band with
-       * the featured tool so the waveform below still clears a 900px fold. */}
-      <div className="grid grid-cols-12 gap-6">
-        <section className="col-span-12 md:col-span-5">
-          <p className="text-xs uppercase tracking-[0.14em] text-muted">
-            Software engineer
-          </p>
-          <h1 className="mt-4 font-display text-[4.125rem] leading-[0.95] md:text-[6.5rem]">
-            <span className="block">Ashutosh</span>{" "}
-            <span className="block">Pandey</span>
-          </h1>
-        </section>
-
-        <div className="col-span-12 mt-10 md:col-span-6 md:col-start-7 md:mt-0">
-          <FeaturedTool project={featured} />
+    <HarbourStage>
+      <div className="hero">
+        <div className="hero-words">
+          <svg aria-hidden="true" viewBox="0 0 2 2" className="sun">
+            <circle cx="1" cy="1" r="1" fill="var(--draw-sun)" />
+          </svg>
+          <Title size="name" face="display" plain className="site-title home-name">
+            Ashutosh Pandey
+          </Title>
+          <p data-words className="home-line">I build small tools, check every change and keep them running.</p>
         </div>
-      </div>
-
-      <figure className="mt-14">
-        {/* Rules, not cards: the bars stand on a 2px baseline rather than
-         * sitting inside a bordered box. */}
-        <div className="relative flex h-24 items-end gap-[2px] border-b-2 border-rule-heavy sm:h-32">
-          {/* The played region, tinted at 10% accent on the same 9s linear
-           * clock as the playhead, so both wrap together without a seam. */}
-          <span
-            aria-hidden="true"
-            className="played-tint absolute inset-y-0 left-0 bg-accent/10"
-          />
-          {WAVE.map((height, index) => (
-            <span
-              key={index}
-              aria-hidden="true"
-              data-wave-bar
-              // `--bar-index` drives the 8ms-per-bar stagger; the 560ms rise
-              // and the stagger itself both live in globals.css.
-              style={
-                {
-                  height: `${height}%`,
-                  "--bar-index": index,
-                } as React.CSSProperties
-              }
-              className={`bar-rise relative min-w-px flex-1 ${barClass(height, index)}`}
-            />
-          ))}
-          <span
-            aria-hidden="true"
-            className="playhead absolute inset-y-0 w-px bg-fg"
-          />
-        </div>
-        <div className="mt-3 flex justify-between text-xs uppercase tracking-[0.14em] text-accent">
-          <span>Head</span>
-          <span>Tail</span>
-        </div>
-        <figcaption className="mt-6 max-w-[46ch] text-sm leading-relaxed text-muted">
-          The bars at each end are identical: the tail already is the head, so
-          the loop closes without a seam. Finding that point in a real track is
-          the whole job of BGM Looper.
-        </figcaption>
-      </figure>
-
-      <div className="mt-14 grid grid-cols-12 gap-6">
-        <p className="col-span-12 text-base leading-relaxed text-fg/80 md:col-span-5">
-          I build small, finished tools end to end — the interface, the signal
-          processing underneath it, and the infrastructure it runs on.
-        </p>
-
-        <table className="col-span-12 mt-8 w-full border-collapse text-sm md:col-span-5 md:col-start-8 md:mt-0">
-          <caption className="border-b border-line pb-2 text-left text-xs uppercase tracking-[0.14em] text-muted">
-            Pipeline settings
-          </caption>
-          <tbody>
-            {SETTINGS.map((setting) => (
-              <tr key={setting.label} className="border-b border-line">
-                <th
-                  scope="row"
-                  className="py-3 text-left font-normal text-muted"
-                >
-                  {setting.label}
-                </th>
-                <td className="py-3 text-right tabular-nums">
-                  {setting.value}
-                </td>
-              </tr>
+        <div aria-hidden="true" className="stage stage-harbour">
+          <div className="drawing">
+            {buildings.map(({ project, Building }) => (
+              <Building key={project.slug} />
             ))}
-          </tbody>
-        </table>
+          </div>
+        </div>
+        <canvas aria-hidden="true" data-view="harbour" />
       </div>
 
-      <div className="mt-12 text-[0.6875rem] uppercase tracking-[0.16em]">
-        <Link
-          href="/projects"
-          className="inline-flex min-h-11 items-center border-b border-line pb-0.5 text-muted transition-colors duration-200 ease-out hover:border-accent hover:text-fg motion-reduce:transition-none"
-        >
-          All projects
-        </Link>
+      <section aria-labelledby="run" className="band band-run">
+        <BandTitle id="run">Things I run</BandTitle>
+        <ul>
+          {buildings.map(({ project, Building }, index) => (
+            <li key={project.slug} data-look={index}>
+              <div aria-hidden="true" className="plot">
+                <Building />
+              </div>
+              <div className="sign">
+                <h3>
+                  <NextLink href={`/projects/${project.slug}`}>{project.name}</NextLink>
+                </h3>
+                <p>{project.summary}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div aria-hidden="true" className="stage stage-voyage">
+        <div className="drawing">
+          <Buoy />
+          <Buoy />
+          <Buoy />
+          <Ship />
+        </div>
+        <canvas data-view="voyage" />
       </div>
-    </div>
+      <section aria-labelledby="ships" className="band band-ships">
+        <BandTitle id="ships">How a change ships</BandTitle>
+        <Ship />
+        <ol>
+          {steps.map(({ name, text }, index) => (
+            <li key={name} data-sail={index}>
+              <Buoy />
+              <div>
+                <h3>{name}</h3>
+                <p>{text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <div className="band band-sheet">
+        {newest.length > 0 ? (
+          <section aria-labelledby="writing">
+            <BandTitle id="writing">Writing</BandTitle>
+            <ul>
+              {newest.map(({ slug, entry }) => (
+                <li key={slug}>
+                  <h3>
+                    <Link asChild nav>
+                      <NextLink href={`/blog/${slug}`}>{entry.title}</NextLink>
+                    </Link>
+                  </h3>
+                  <p>{longDate.format(new Date(entry.date!))}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        <section aria-labelledby="by-email">
+          <BandTitle id="by-email">New posts by email</BandTitle>
+          <SubscribeForm variant="home" />
+        </section>
+        {newest.length > 0 ? null : <Bottle />}
+      </div>
+    </HarbourStage>
   );
 }

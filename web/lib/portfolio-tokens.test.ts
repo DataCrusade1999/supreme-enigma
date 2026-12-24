@@ -24,7 +24,7 @@ describe("the site's own colours", () => {
     ["--site-red-deep", "--site-paper", TEXT],
     ["--site-paper", "--site-blue", TEXT],
     ["--site-ink", "--site-yellow", TEXT],
-    ["--site-paper", "--site-green", TEXT],
+    ["--site-paper", "--site-ink", TEXT],
     ["--site-ink", "--site-red", TEXT],
     // Underlines on hover and on the current page.
     ["--site-red", "--site-paper", LARGE],

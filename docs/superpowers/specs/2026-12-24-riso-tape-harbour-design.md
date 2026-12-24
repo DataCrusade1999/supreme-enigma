@@ -186,3 +186,19 @@ Nothing is promoted to `stage` between 1 and 3 (call), so production never shows
 - The file format and size of each texture, within the budget.
 - Exact spacing between breakpoints, using riso-tape's spacing.
 - Wording on the four project pages, within the limits above.
+
+## Changes after seeing it built (2026-12-24)
+
+- The page should look made for the visitor's screen, whatever its size. The
+  first screen is as tall as the window allows and holds the whole harbour.
+  Content is 1280px wide at most.
+- The links stay at the top while the page scrolls. On a phone they are one row
+  that scrolls sideways.
+- "How a change ships" is ink instead of green, which was the sea's colour.
+- The buoys have a hull, an open tower and a lamp; the first ones looked like
+  traffic cones.
+- The footer is blue in both modes; white on white, it ran into the sign-up.
+- The 3D has a line along every hard edge, dots of 1px instead of riso-tape's 2,
+  and up to 2 device pixels a CSS pixel. Without them it looked crude.
+- A letter in a bottle stands beside the sign-up on the home page while there
+  are no posts, and on the newsletter page.

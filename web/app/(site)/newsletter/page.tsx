@@ -1,4 +1,5 @@
 import { getReader } from "../../../lib/keystatic-reader";
+import { Bottle } from "../../../components/newsletter/Bottle";
 import { IssueList } from "../../../components/newsletter/IssueList";
 import { SubscribeForm } from "../../../components/newsletter/SubscribeForm";
 import { PageTitle } from "../../../components/site/PageTitle";
@@ -13,15 +14,20 @@ export default async function NewsletterPage() {
   return (
     <section>
       <PageTitle>Newsletter</PageTitle>
-      <IssueList
-        issues={sorted.map(({ slug, entry }) => ({
-          slug,
-          title: entry.title,
-          date: entry.date ?? "",
-          summary: entry.summary,
-        }))}
-      />
-      <SubscribeForm />
+      <div className="flex flex-wrap gap-x-16">
+        <div className="min-w-0 flex-[1_1_20rem]">
+          <IssueList
+            issues={sorted.map(({ slug, entry }) => ({
+              slug,
+              title: entry.title,
+              date: entry.date ?? "",
+              summary: entry.summary,
+            }))}
+          />
+          <SubscribeForm />
+        </div>
+        <Bottle />
+      </div>
     </section>
   );
 }
