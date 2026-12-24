@@ -30,7 +30,7 @@ export const COMMANDS: Command[] = [
     pinned: true,
     run: (ctx) => ctx.push("/resume"),
   },
-  { id: "cd-blog", label: "cd blog", hint: "Read the blog", pinned: true, run: (ctx) => ctx.push("/blog") },
+  { id: "cd-blog", label: "cd blog", hint: "Read the blog", pinned: Boolean(process.env.HAS_POSTS), run: (ctx) => ctx.push("/blog") },
   {
     id: "cd-newsletter",
     label: "cd newsletter",

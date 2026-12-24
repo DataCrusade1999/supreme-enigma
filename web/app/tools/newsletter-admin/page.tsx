@@ -69,6 +69,7 @@ export default async function NewsletterAdminPage() {
             Buttondown subscriber and cannot be undone.
           </p>
 
+          {withStatus.length === 0 ? <p className="mt-10">No issues yet.</p> : null}
           <ul className="mt-10">
             {withStatus.map((issue) => (
               <li

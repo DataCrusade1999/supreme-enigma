@@ -8,7 +8,7 @@ import { ThemeToggle } from "./ThemeToggle";
 
 const NAV_LINKS = [
   { href: "/projects", label: "Projects" },
-  { href: "/blog", label: "Blog" },
+  ...(process.env.HAS_POSTS ? [{ href: "/blog", label: "Blog" }] : []),
   { href: "/newsletter", label: "Newsletter" },
   { href: "/resume", label: "Resume" },
   { href: "/about", label: "About" },
@@ -36,7 +36,7 @@ export function SiteHeader() {
   return (
     <header className="site-header flex [reading-flow:flex-visual] flex-wrap items-center gap-x-4 px-(--site-gutter) py-3 text-lg font-bold md:gap-x-6 md:py-4 lg:gap-x-10">
       {pathname === "/" ? null : (
-        <NextLink href="/" className="site-header-name inline-flex min-h-12 items-center text-xl font-extrabold">
+        <NextLink href="/" className="inline-flex min-h-12 items-center text-xl font-extrabold">
           Ashutosh Pandey
         </NextLink>
       )}

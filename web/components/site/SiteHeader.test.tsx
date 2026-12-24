@@ -8,7 +8,7 @@ vi.mock("next/navigation", () => ({ usePathname: vi.fn() }));
 describe("SiteHeader", () => {
   beforeEach(() => vi.mocked(usePathname).mockReturnValue("/about"));
 
-  it("lists the six public pages, and no tool", () => {
+  it("lists the public pages, no tool, and no blog while it is empty", () => {
     render(<SiteHeader />);
     const nav = screen.getByRole("navigation", { name: "Primary" });
     expect(
@@ -17,12 +17,20 @@ describe("SiteHeader", () => {
         .map((link) => [link.textContent, link.getAttribute("href")]),
     ).toEqual([
       ["Projects", "/projects"],
-      ["Blog", "/blog"],
       ["Newsletter", "/newsletter"],
       ["Resume", "/resume"],
       ["About", "/about"],
       ["Contact", "/contact"],
     ]);
+  });
+
+  it("lists the blog once it has a post", async () => {
+    vi.stubEnv("HAS_POSTS", "1");
+    vi.resetModules();
+    const { SiteHeader: WithPosts } = await import("./SiteHeader");
+    vi.unstubAllEnvs();
+    render(<WithPosts />);
+    expect(screen.getByRole("link", { name: "Blog" })).toHaveAttribute("href", "/blog");
   });
 
   it("starts with the name, linking home, except on the home page", () => {

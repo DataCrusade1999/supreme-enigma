@@ -13,7 +13,7 @@ const PATHS = [
   "/contact",
   "/blog",
   "/newsletter",
-  "/newsletter/hello-newsletter",
+  "/no-such-page",
   "/login",
 ];
 

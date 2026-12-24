@@ -4,34 +4,13 @@
  * and a band may open a stacking context.
  */
 
-/* Fewer, larger creases than the public pages. The grain is the same. */
-.tool-page .paper-crease,
-.tool-page .paper-wear {
-  background-size: max(215%, 1900px) auto;
-}
-
-.tool-page .paper-crease {
-  opacity: 0.78;
-}
-
-.tool-page .paper-wear {
-  opacity: 0.4;
-}
-
-.tool-page .site-header::before {
-  background:
-    url(/paper/grain.webp) 0 0 / 520px,
-    url(/paper/crease.webp) center top / max(215%, 1900px) auto,
-    url(/paper/tooth.webp) 0 0 / 520px;
-}
-
-:root.dark .tool-page .site-header::before {
-  background:
-    url(/paper/crease.webp) center top / max(215%, 1900px) auto,
-    url(/paper/tooth.webp) 0 0 / 520px;
-}
-
 /* ---- Sections ---- */
+
+/* The last one reaches the bottom of the window, so a page with little on it
+ * isn't mostly the page's own blue by night. */
+.tool-page main > .tool-band:last-child {
+  flex: 1 0 auto;
+}
 
 .tool-page .tool-band {
   --tool-line: var(--site-ink);
@@ -646,17 +625,6 @@
   flex-direction: column;
 }
 
-/* The light reaches behind the header. */
-.tool-page:has(.tool-gate) .site-header {
-  position: relative;
-  background: none;
-}
-
-.tool-page:has(.tool-gate) .site-header::before,
-.tool-page:has(.tool-gate) .site-header::after {
-  display: none;
-}
-
 .tool-gate-words {
   display: flex;
   flex-direction: column;
@@ -676,18 +644,19 @@
   font-size: clamp(40px, 4.2vw, 56px);
 }
 
-/* No edge: the picture fades into the page. */
+/* No edge: the picture fades into the page, and out before it meets the header. */
 .tool-door {
   position: relative;
   order: -1;
   align-self: stretch;
   height: 340px;
-  margin: -40px calc(-1 * var(--site-gutter)) 0;
+  margin: 0 calc(-1 * var(--site-gutter));
   background-position: center bottom;
   background-size: auto 100%;
   mask-image:
     linear-gradient(to right, transparent, #000 22%, #000 78%, transparent),
-    linear-gradient(to top, transparent, #000 14%);
+    linear-gradient(to top, transparent, #000 14%),
+    linear-gradient(to bottom, transparent, #000 24px);
   mask-composite: intersect;
   pointer-events: none;
 }
@@ -695,7 +664,8 @@
 @media (min-width: 900px) {
   .tool-gate {
     justify-content: center;
-    min-height: 720px;
+    /* The door is 900px tall and starts 40px up, behind the header. */
+    min-height: 860px;
   }
 
   .tool-gate-words {
@@ -706,7 +676,7 @@
   .tool-door {
     --fade: transparent 0, rgb(0 0 0 / 0.1) 5%, rgb(0 0 0 / 0.42) 13%, rgb(0 0 0 / 0.85) 21%, #000 27%;
     position: absolute;
-    top: -80px;
+    top: -40px;
     right: max(0px, (100vw - 1440px) / 2);
     width: 880px;
     max-width: 61vw;
@@ -715,7 +685,8 @@
     background-position: center top;
     mask-image:
       linear-gradient(to right, var(--fade)),
-      linear-gradient(to top, transparent, #000 10%);
+      linear-gradient(to top, transparent, #000 10%),
+      linear-gradient(to bottom, transparent 40px, #000 76px);
   }
 }
 
@@ -724,7 +695,8 @@
   .tool-door {
     mask-image:
       linear-gradient(to right, var(--fade), #000 80%, transparent),
-      linear-gradient(to top, transparent, #000 10%);
+      linear-gradient(to top, transparent, #000 10%),
+      linear-gradient(to bottom, transparent 40px, #000 76px);
   }
 }
 

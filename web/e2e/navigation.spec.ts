@@ -7,7 +7,7 @@ test("a page inside a section shows which section it is in", async ({ page }) =>
     nav
       .getByRole("link", { name })
       .evaluate((link) => parseFloat(getComputedStyle(link).textDecorationThickness));
-  expect(await thickness("Projects")).toBeGreaterThan(await thickness("Blog"));
+  expect(await thickness("Projects")).toBeGreaterThan(await thickness("About"));
 });
 
 test("header nav links navigate between pages", async ({ page }) => {
@@ -33,12 +33,6 @@ test("header nav links navigate between pages", async ({ page }) => {
   await expect(page).toHaveURL("/projects/bgm-looper");
   await expect(
     page.getByRole("heading", { level: 1, name: "BGM Looper" }),
-  ).toBeVisible();
-
-  await nav.getByRole("link", { name: "Blog" }).click();
-  await expect(page).toHaveURL("/blog");
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Blog" }),
   ).toBeVisible();
 
   await nav.getByRole("link", { name: "Newsletter" }).click();

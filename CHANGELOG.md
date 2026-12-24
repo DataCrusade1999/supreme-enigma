@@ -23,8 +23,9 @@ git tags / GitHub Releases cut automatically by the `release` job in
 - New home page: a harbour with a building for each project, three buoys for
   the steps a change goes through, and the release that is out. It is drawn
   flat, and in 3D on desktops that can run it (#688).
-- The links at the top of the public pages stay in view while the page scrolls.
-  Pages are 1280px wide at most, and the home page's first screen fits the
+- The bar at the top is white in light mode and blue in dark mode on every page
+  with the new look, and all of it stays in view while the page scrolls (#692).
+- Pages are 1280px wide at most, and the home page's first screen fits the
   window it is in (#688).
 - New header, footer and project, about, contact, resume and newsletter pages:
   white paper in light mode, blue paper in dark mode (#685). The footer is blue
@@ -37,10 +38,16 @@ git tags / GitHub Releases cut automatically by the `release` job in
 ### Removed
 
 - The sample blog post. The blog says "Nothing here yet." until the first real
-  one (#688).
+  one (#688), and is in the menu only once there is one (#692).
+- The sample newsletter issue (#692).
 
 ### Fixed
 
+- A wrong address shows a page of the site, with the menu and a way home, not
+  Next.js's own (#692).
+- The names under "Things I run" are underlined, the paper reaches the bottom
+  of the sign-in pages, and creases are fewer and fainter where there is text
+  to read (#692).
 - `/tools/newsletter-admin` lists and sends issues on the deployed site; the
   `content/` folder wasn't packed with the pages that read it after the build
   (#688).
