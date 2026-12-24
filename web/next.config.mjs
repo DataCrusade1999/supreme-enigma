@@ -3,6 +3,13 @@ const nextConfig = {
   // The local authorizer (e2e only) loads Cedar's WASM build at runtime; bundling
   // it breaks the .wasm file lookup.
   serverExternalPackages: ["@cedar-policy/cedar-wasm"],
+  // What reads content/ after the build: it lies outside this folder and is read
+  // by path, so Next doesn't pack it by itself, and the reader finds nothing.
+  outputFileTracingIncludes: {
+    "/": ["../content/**/*"],
+    "/tools/newsletter-admin": ["../content/**/*"],
+    "/api/newsletter/send": ["../content/**/*"],
+  },
   async redirects() {
     return [
       // The login page used to live under the looper's own route. Links to it

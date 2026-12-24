@@ -67,7 +67,7 @@
 ### Task 5: Whole-page checks
 
 - [x] Look at 320, 390, 768, 1440 and 1920 in both modes and compare with the approved pictures.
-- [ ] Contrast behind text with the paper on, every band, both modes.
+- [x] Contrast behind text with the paper on, every band, both modes.
 - [x] Draw calls, frame time, size of the 3D code, layout shift.
-- [ ] Vitest, lint, `tsc`, Storybook, Playwright.
-- [ ] `CHANGELOG.md`, `.claude/rules/web.md`. `/code-review` at medium effort.
+- [x] Vitest, lint, `tsc`, Storybook, Playwright.
+- [x] `CHANGELOG.md`, `.claude/rules/web.md`. `/code-review` at medium effort.

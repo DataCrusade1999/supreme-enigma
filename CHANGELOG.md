@@ -28,6 +28,9 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Fixed
 
+- `/tools/newsletter-admin` lists and sends issues on the deployed site; the
+  `content/` folder wasn't packed with the pages that read it after the build
+  (#688).
 - The `ops.sh` menu numbers run 1 to 20 in the order shown; the Private DNS
   entries were numbered 18 to 20 but listed after Pi-hole (10).
 - `/tools/dns` shows the average response time of DNS over TLS queries; it

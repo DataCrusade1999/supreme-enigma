@@ -90,6 +90,21 @@ test.describe("on a desktop", () => {
     await expect(shown(page)).toHaveCSS("opacity", "1");
   });
 
+  test("the drawings stay when the graphics driver refuses the shaders", async ({ page }) => {
+    await page.addInitScript(() => {
+      const read = WebGL2RenderingContext.prototype.getProgramParameter;
+      WebGL2RenderingContext.prototype.getProgramParameter = function (program, name) {
+        if (name !== this.LINK_STATUS) return read.call(this, program, name);
+        document.documentElement.dataset.refused = "yes";
+        return false;
+      };
+    });
+    await page.reload();
+    await expect(page.locator("html[data-refused]")).toBeAttached({ timeout: 30_000 });
+    await expect(page.locator(SCENE)).toHaveCount(0);
+    await expect(shown(page)).toHaveCSS("opacity", "1");
+  });
+
   test("a narrow window gets the drawings, and a wide one the harbour again", async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 900 });
     await expect(page.locator(SCENE)).toHaveCount(0);

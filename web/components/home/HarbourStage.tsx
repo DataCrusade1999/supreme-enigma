@@ -33,6 +33,15 @@ export function HarbourStage({ children }: { children: ReactNode }) {
       failed = true;
       stop();
     }
+    // What the mouse or the keyboard is on: a project moves the camera to its
+    // building, a step sends the ship to its buoy.
+    const aim = (target: EventTarget | null) => {
+      const at = target instanceof Element ? target : null;
+      const project = at?.closest<HTMLElement>("[data-look]")?.dataset.look;
+      const step = at?.closest<HTMLElement>("[data-sail]")?.dataset.sail;
+      scene?.look(Number(project ?? -1));
+      scene?.sail(Number(step ?? LAST_STEP));
+    };
     async function start() {
       if (left || failed || loading || scene || !canRender3D()) return;
       loading = true;
@@ -48,6 +57,7 @@ export function HarbourStage({ children }: { children: ReactNode }) {
           onReady: () => (home.dataset.scene = "on"),
           onLost: fail,
         });
+        aim(home.querySelector("[data-look]:hover, [data-sail]:hover") ?? document.activeElement);
       } catch {
         fail();
       } finally {
@@ -71,15 +81,6 @@ export function HarbourStage({ children }: { children: ReactNode }) {
     const theme = new MutationObserver(() => scene?.setMode(mode()));
     theme.observe(document.documentElement, { attributeFilter: ["class"] });
 
-    // What the mouse or the keyboard is on: a project moves the camera to its
-    // building, a step sends the ship to its buoy.
-    const aim = (target: EventTarget | null) => {
-      const at = target instanceof Element ? target : null;
-      const project = at?.closest<HTMLElement>("[data-look]")?.dataset.look;
-      const step = at?.closest<HTMLElement>("[data-sail]")?.dataset.sail;
-      scene?.look(Number(project ?? -1));
-      scene?.sail(Number(step ?? LAST_STEP));
-    };
     const onOver = (event: Event) => aim(event.target);
     const onLeave = () => aim(document.activeElement);
     const onFocusOut = (event: FocusEvent) => aim(event.relatedTarget);

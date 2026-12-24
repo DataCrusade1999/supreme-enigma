@@ -1,4 +1,5 @@
 import { MathUtils, PerspectiveCamera, Vector3, WebGLRenderer } from "three";
+import { createPace } from "./pace";
 import { createWorld, fieldOfView, SHOTS, STOPS, WIDE, type Mode } from "./world";
 
 /** Without mouse movement for this long, the picture stands still. */
@@ -21,6 +22,10 @@ export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: 
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
   renderer.setClearColor(0, 0);
   renderer.info.autoReset = false;
+  // three only logs a shader the driver refuses, and draws nothing.
+  renderer.debug.onShaderError = () => {
+    failed = true;
+  };
   const source = renderer.domElement;
   const world = createWorld();
   world.setMode(mode);
@@ -46,9 +51,13 @@ export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: 
   let last = 0;
   let request = 0;
   let ready = false;
-  let ratio = Math.min(window.devicePixelRatio || 1, MAX_RATIO);
-  // The usual time between frames, and whether the two views take turns.
-  let pace = 1 / 60;
+  let failed = false;
+  let disposed = false;
+  let ratio = 1;
+  const pace = createPace();
+  // What a slow device gives up: first sharpness, then every other frame of
+  // each view while both are on screen.
+  let soft = false;
   let turns = false;
   let turn = false;
   let awake = performance.now() + IDLE_MS;
@@ -96,6 +105,7 @@ export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: 
 
   /** One buffer that holds either view, so drawing both never resizes it. */
   function fit() {
+    ratio = soft ? 1 : Math.min(window.devicePixelRatio || 1, MAX_RATIO);
     renderer.setPixelRatio(ratio);
     renderer.setSize(
       Math.max(harbour.clientWidth, voyage.clientWidth, 1),
@@ -107,17 +117,17 @@ export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: 
   function frame(ms: number) {
     const time = ms / 1000;
     const step = Math.min(0.05, last ? time - last : 0.016);
-    // Under 53 frames a second over a second or two: draw fewer pixels, and if
-    // that isn't enough, one view a frame.
-    pace += (step - pace) * 0.015;
-    if (pace > 0.019 && !turns) {
-      if (ratio > 1) {
-        ratio = 1;
-        fit();
-      } else turns = true;
-      pace = 1 / 60;
-    }
     last = time;
+    if (!turns) {
+      const verdict = pace.tick(step);
+      if (verdict === "wait") return;
+      if (verdict === "slow") {
+        if (ratio > 1) {
+          soft = true;
+          fit();
+        } else turns = true;
+      }
+    }
 
     const ease = 1 - Math.exp(-step * 3.2);
     eased.x += (pointer.x - eased.x) * ease;
@@ -141,6 +151,10 @@ export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: 
     const only = both && turns ? (turn ? harbour : voyage) : null;
     if (inView.get(harbour) && only !== voyage) draw(harbour, harbourCamera, Math.min(1, ease * 2));
     if (inView.get(voyage) && only !== harbour) draw(voyage, voyageCamera);
+    if (failed) {
+      onLost();
+      return;
+    }
     if (!ready) {
       ready = true;
       onReady();
@@ -149,6 +163,7 @@ export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: 
 
   function loop(ms: number) {
     frame(ms);
+    if (disposed) return;
     const visible = inView.get(harbour) || inView.get(voyage);
     request = visible && ms < awake ? requestAnimationFrame(loop) : 0;
   }
@@ -179,7 +194,9 @@ export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: 
   });
   const sizes = new ResizeObserver(() => {
     fit();
-    start();
+    // Straight to the new place, and long enough awake to show it.
+    drop = null;
+    wake();
   });
   for (const canvas of [harbour, voyage]) {
     views.observe(canvas);
@@ -211,6 +228,7 @@ export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: 
       wake();
     },
     dispose() {
+      disposed = true;
       cancelAnimationFrame(request);
       views.disconnect();
       sizes.disconnect();

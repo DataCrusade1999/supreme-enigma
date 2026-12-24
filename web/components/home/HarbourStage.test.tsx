@@ -125,6 +125,15 @@ describe("HarbourStage", () => {
     expect(scene.sail).toHaveBeenLastCalledWith(2);
   });
 
+  it("starts on what already has the keyboard", async () => {
+    // Focus moves while the scene is still loading.
+    const opened = open();
+    screen.getByText("fourth").focus();
+    scene.look.mockClear();
+    await opened;
+    expect(scene.look).toHaveBeenLastCalledWith(3);
+  });
+
   it("cleans up when the page is left", async () => {
     await open();
     document.body.replaceChildren();

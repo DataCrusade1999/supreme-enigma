@@ -38,6 +38,13 @@ describe("the harbour", () => {
   });
 
   it("has a camera for each project and a stop for each step", () => {
+    // The scene goes by position: buildings, cameras and what each one does.
+    expect(projects.map(({ slug }) => slug)).toEqual([
+      "this-website",
+      "riso-tape",
+      "private-network",
+      "bgm-looper",
+    ]);
     expect(SHOTS).toHaveLength(projects.length);
     expect(STOPS).toHaveLength(3);
   });
