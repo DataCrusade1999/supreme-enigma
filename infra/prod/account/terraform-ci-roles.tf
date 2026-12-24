@@ -52,8 +52,8 @@ data "aws_iam_policy_document" "tf_trust" {
 }
 
 # PR plans and the weekly drift plan. Plans run with -lock=false, so read-only is
-# enough. ReadOnlyAccess includes the state files, which hold secrets in plain text —
-# the same people can read the repository secrets, so this adds no exposure. Fork PRs
+# enough. ReadOnlyAccess includes the state files, which hold secrets in plain text, so
+# anyone who can push a branch can read them through a PR's plan. Accepted (#400). Fork PRs
 # get no OIDC token while the repo's "send secrets to fork PRs" setting stays off.
 resource "aws_iam_role" "tf_plan" {
   name               = "${var.project_name}-tf-plan"
