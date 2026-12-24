@@ -233,7 +233,10 @@
   font-weight: 800;
 }
 
+/* The editor puts a picture inside a paragraph, right after the words. Alone in
+ * one, its margins are the paragraph's. */
 .prose img {
+  margin-block: 20px;
   max-width: 100%;
   height: auto;
   border: 2px solid currentcolor;

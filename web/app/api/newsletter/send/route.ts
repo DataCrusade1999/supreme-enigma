@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getReader } from "../../../../lib/keystatic-reader";
 import { isIssueSent, sendIssue } from "../../../../lib/buttondown";
+import { siteHost } from "../../../../lib/site/host";
+import { withFullAddresses } from "../../../../lib/site/pictures";
 
 // Sends in flight on THIS instance, keyed by slug. `isIssueSent` narrows the
 // double-send window but cannot close it on its own: two requests can both pass
@@ -64,7 +66,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await entry.content();
+    const body = withFullAddresses(await entry.content(), siteHost());
     try {
       await sendIssue({ slug, subject: entry.title, body });
     } catch (err) {

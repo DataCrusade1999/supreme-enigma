@@ -56,6 +56,9 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Fixed
 
+- A picture added to a post or an issue in the content editor shows on the page
+  and in the email. It was saved where the site doesn't serve it, and an email
+  needs the full address, which links to the site's own pages now get too (#703).
 - A wrong address shows a page of the site, with the menu and a way home, not
   Next.js's own (#692).
 - The names under "Things I run" are underlined, the paper reaches the bottom

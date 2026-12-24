@@ -75,6 +75,18 @@ describe("POST /api/newsletter/send", () => {
     });
   });
 
+  it("sends pictures and links with the full address an email needs", async () => {
+    mockRead.mockResolvedValue({
+      title: "Issue One",
+      content: async () => "![Chart](/pictures/newsletter/issue-one/chart.png)",
+    });
+    mockIsIssueSent.mockResolvedValue(false);
+    await POST(makeRequest({ slug: "issue-one" }));
+    expect(mockSendIssue.mock.calls[0][0].body).toBe(
+      "![Chart](https://ashutosh-pandey.com/pictures/newsletter/issue-one/chart.png)",
+    );
+  });
+
   it("returns 400 rather than 500 when the body is not valid JSON", async () => {
     const res = await POST(makeRawRequest("not-json"));
     expect(res.status).toBe(400);
