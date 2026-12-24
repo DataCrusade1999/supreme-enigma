@@ -3,14 +3,12 @@ import {
   BufferGeometry,
   DoubleSide,
   Float32BufferAttribute,
-  Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
   Scene,
   SphereGeometry,
   TorusGeometry,
 } from "three";
-import type { Mode } from "../../site/keep-scene";
 import { box, cylinder } from "../../home/harbour/shapes";
 import type { DoorState } from "../Door";
 import { disposeOf, Kit, plain } from "./kit";
@@ -47,58 +45,15 @@ function quads(list: Point[][]) {
   return made;
 }
 
-/** Rays of light that leave the doorway along the wall and the floor, and fade out. */
-function rays() {
-  const middle = 1.7;
-  const wall = Array.from({ length: 15 }, (_, i) => {
-    const angle = -0.16 + (Math.PI + 0.32) * (i / 14);
-    const reach = i % 2 ? 4.6 : 6.4;
-    // From the frame's outer edge, `past` further along the same line.
-    const at = (a: number, past: number): Point => {
-      const [x, y] = [Math.cos(a), Math.sin(a)];
-      const edge = Math.min(
-        (W + FRAME) / Math.abs(x || 1e-6),
-        (y > 0 ? H + FRAME - middle : middle) / Math.abs(y || 1e-6),
-      );
-      return [x * (edge + past), Math.max(0, middle + y * (edge + past)), 0.03];
-    };
-    const half = 0.05;
-    return [
-      at(angle - half, 0),
-      at(angle + half, 0),
-      at(angle + half * 1.25, reach),
-      at(angle - half * 1.25, reach),
-    ];
-  });
-  const floor = [
-    [-1.27, -1.2],
-    [-1.04, -0.95],
-    [-0.8, -0.7],
-    [0.62, 0.72],
-    [0.88, 0.97],
-    [1.13, 1.2],
-  ].map(([a, b]): Point[] => {
-    const from = Math.sign(a) * W;
-    const at = (angle: number): Point => [from + Math.sin(angle) * 9, 0.012, 0.2 + Math.cos(angle) * 9];
-    return [[from - 0.12, 0.012, 0.2], [from + 0.12, 0.012, 0.2], at(b), at(a)];
-  });
-  const made = quads([...wall, ...floor]);
-  const fade = [0.95, 0.95, 0, 0.95, 0, 0];
-  const colors = [...wall, ...floor].flatMap(() => fade.flatMap((alpha) => [1, 1, 1, alpha]));
-  made.setAttribute("color", new Float32BufferAttribute(colors, 4));
-  return made;
-}
-
-/** The door to the tools, in flat colours: no dots. */
-export function createDoor(state: DoorState, mode: Mode): World {
-  const night = mode === "night";
-  const kit = new Kit(mode);
+/** The door to the tools, in flat colours: no dots. The same by day and by night. */
+export function createDoor(state: DoorState): World {
+  const kit = new Kit("day");
   const { root } = kit;
   const opens = OPEN[state] > 0;
 
-  // The wall round the doorway, so that the room shows only through it. By day
-  // it is the page itself: drawn to hide what is behind it, in no colour.
-  const wallKit = new Kit(mode);
+  // The wall round the doorway, so that the room shows only through it. It is
+  // the page itself: drawn to hide what is behind it, in no colour.
+  const wallKit = new Kit("day");
   for (const [w, h, x, y] of [
     [20, 20, -10 - W, 9.9],
     [20, 20, 10 + W, 9.9],
@@ -108,13 +63,10 @@ export function createDoor(state: DoorState, mode: Mode): World {
   }
   const wall = wallKit.print("solid").made[0];
   wall.renderOrder = -1;
-  (wall.material as MeshBasicMaterial).colorWrite = night;
+  (wall.material as MeshBasicMaterial).colorWrite = false;
 
-  kit.flat(
-    root,
-    night ? "#1d1d28" : "#bfbfc9",
-    new PlaneGeometry(40, 12).rotateX(-Math.PI / 2).translate(0, -0.03, 6),
-  );
+  // The rays of an open door are the page's (.tool-light), and show where the floor would be.
+  if (!opens) kit.flat(root, "#bfbfc9", new PlaneGeometry(40, 12).rotateX(-Math.PI / 2).translate(0, -0.03, 6));
 
   // The frame, with a thin line round it, and the door on its hinges.
   const sides = FRAME + 0.045;
@@ -178,7 +130,7 @@ export function createDoor(state: DoorState, mode: Mode): World {
 
   const chain = Array.from({ length: state === "chain" ? LINKS : 0 }, () => {
     const link = kit.part();
-    kit.add(link, night ? "paper" : "black", plain(new TorusGeometry(0.12, 0.042, 6, 16).scale(1.45, 1, 1)));
+    kit.add(link, "black", plain(new TorusGeometry(0.12, 0.042, 6, 16).scale(1.45, 1, 1)));
     return link;
   });
 
@@ -201,18 +153,6 @@ export function createDoor(state: DoorState, mode: Mode): World {
 
   const { made, setRatio } = kit.print("solid");
   const scene = new Scene().add(wall, ...made);
-  const glow = new MeshBasicMaterial({
-    color: YELLOW,
-    vertexColors: true,
-    transparent: true,
-    depthWrite: false,
-    side: DoubleSide,
-  });
-  if (opens) {
-    const beams = new Mesh(rays(), glow);
-    scene.add(beams);
-    made.push(beams);
-  }
   made.push(wall);
 
   let open = OPEN[state];
@@ -227,8 +167,6 @@ export function createDoor(state: DoorState, mode: Mode): World {
       lean = to;
       door.rotation.y = -open;
       light.scale.x = Math.min(1, 0.02 + open * 0.62);
-      const lit = Math.min(1, Math.max(0, open - 0.06) * 1.1);
-      glow.opacity = (state === "chain" ? 0.45 : 1) * lit * (0.97 + 0.03 * Math.cos(time * 1.3));
       turn?.(seconds, false);
 
       // From the door's free edge to the frame, hanging a little.
@@ -257,7 +195,6 @@ export function createDoor(state: DoorState, mode: Mode): World {
     },
     dispose() {
       disposeOf(made);
-      glow.dispose();
     },
   };
 }

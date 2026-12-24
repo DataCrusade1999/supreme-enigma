@@ -75,7 +75,8 @@
 }
 
 /*
- * The public pages: white paper by day, blue paper by night. riso-tape's
+ * The public pages: white paper by day, pale blue by night. The header at
+ * night (not at the door) and the footer are the only dark blue behind text. riso-tape's
  * components read these variables, so everything inside .site-page takes the
  * site's colours without styling of its own. A page that sets data-plain-paper
  * (long reading) keeps riso-tape's own colours and has no texture, except in
@@ -99,12 +100,25 @@
   background-color: var(--site-ground);
 }
 
-:root.dark .site-page:not(:has([data-plain-paper])),
+:root.dark .site-page:not(:has([data-plain-paper])) {
+  --site-ground: var(--site-pale);
+  --site-mark: var(--site-red-text);
+  --site-title: var(--site-blue);
+  --site-title-1: var(--site-red);
+  --site-error-text: var(--site-red-deep);
+}
+
 :root.dark .site-header {
   --site-ground: var(--site-blue);
   --site-text: var(--site-paper);
   --site-mark: var(--site-yellow);
-  --site-title: var(--site-paper);
+}
+
+/* At the door there is no footer to match, and the light crosses the header. */
+:root.dark .site-header[data-pale] {
+  --site-ground: var(--site-pale);
+  --site-text: var(--site-ink);
+  --site-mark: var(--site-red-text);
 }
 
 /* A variable is worked out where it is declared, so a band with its own
@@ -142,7 +156,7 @@
 }
 
 /* Stays at the top while the page scrolls, on its own strip of the paper: white
- * by day, blue by night, the same on every page. */
+ * by day, blue by night, the same on every page but the ones with the door. */
 .site-header {
   position: sticky;
   z-index: 10;
@@ -161,7 +175,7 @@
   pointer-events: none;
 }
 
-:root.dark .site-header::before {
+:root.dark .site-header:not([data-pale])::before {
   background: url(/paper/tooth.webp) 0 0 / 520px;
   opacity: 0.6;
 }
@@ -249,12 +263,6 @@
   background: url(/paper/grain.webp) 0 0 / 520px;
 }
 
-/* White flecks behind white text: softer, so 99.9% of the ground stays above
- * 5.5:1. */
-:root.dark .paper-wear {
-  opacity: 0.5;
-}
-
 /* Everywhere but the home page there is more to read: fewer, larger, fainter
  * creases. */
 .site-page:not(:has(.home)) :is(.paper-crease, .paper-wear) {
@@ -331,9 +339,9 @@ summary {
 
 :root.dark .home {
   --draw-body: var(--site-yellow);
-  --draw-dark: var(--site-paper);
   --draw-glass: #fff0b8;
-  --draw-sun: var(--site-red);
+  /* A moon. */
+  --draw-sun: var(--site-paper);
   --draw-beam: 1;
 }
 
@@ -513,7 +521,7 @@ summary {
 }
 
 :root.dark .plot::before {
-  background-color: var(--site-blue);
+  background-color: var(--site-pale);
 }
 
 .plot svg {

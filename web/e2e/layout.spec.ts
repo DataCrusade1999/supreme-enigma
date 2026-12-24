@@ -33,7 +33,7 @@ const TOOL_PATHS = ["/access-denied", "/tools", "/tools/dns", "/tools/vpn", "/to
 
 for (const width of [390, 1280]) {
   for (const [colorScheme, colour] of [["light", "rgb(255, 255, 255)"], ["dark", "rgb(26, 11, 224)"]] as const) {
-    test(`the header is one colour and stays put on every page, ${colorScheme} at ${width}px`, async ({ page, baseURL }) => {
+    test(`the header has its colour and stays put on every page, ${colorScheme} at ${width}px`, async ({ page, baseURL }) => {
       test.slow();
       await page.emulateMedia({ colorScheme });
       // Low enough that every page scrolls.
@@ -44,7 +44,9 @@ for (const width of [390, 1280]) {
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
         expect(await page.evaluate(() => window.scrollY), path).toBeGreaterThan(0);
         const header = page.locator(".site-header");
-        await expect(header, path).toHaveCSS("background-color", colour);
+        const atTheDoor = path === "/login" || path === "/access-denied";
+        const expected = atTheDoor && colorScheme === "dark" ? "rgb(221, 225, 255)" : colour;
+        await expect(header, path).toHaveCSS("background-color", expected);
         await expect(header, path).toBeInViewport({ ratio: 1 });
         expect(await header.evaluate((el) => el.getBoundingClientRect().top), path).toBe(0);
       }
@@ -72,6 +74,27 @@ test("the paper reaches the bottom of the sign-in pages on a low window", async 
     expect(paper, path).toBeGreaterThanOrEqual(bottom);
   }
 });
+
+for (const width of [390, 1280]) {
+  test(`the light from the open door carries on across the header, in line with the page's, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 600 });
+    await page.goto("/access-denied");
+    await expect(page.locator(".tool-header-light")).toBeHidden();
+    await page.goto("/login");
+    await expect(page.locator(".tool-header-light")).toBeVisible();
+    const doorways = () =>
+      page.locator(".tool-light").evaluateAll((lights) =>
+        lights.map((light) => light.getBoundingClientRect().top + parseFloat(getComputedStyle(light).getPropertyValue("--y"))),
+      );
+    for (const y of [0, 100]) {
+      await page.evaluate((top) => window.scrollTo(0, top), y);
+      await expect.poll(async () => {
+        const [header, door] = await doorways();
+        return Math.abs(header - door);
+      }).toBeLessThan(1);
+    }
+  });
+}
 
 test("the header's rule waits for the page to scroll", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1400 });

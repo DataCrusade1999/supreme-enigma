@@ -10,9 +10,20 @@ export type DoorState = "ajar" | "shut" | "chain" | "locked";
 
 export function Door({ state }: { state: DoorState }) {
   return (
-    <div aria-hidden="true" data-door={state} className="tool-still tool-door" style={artStyle(`door-${state}`)}>
-      <ToolScene view={{ door: state }} />
-    </div>
+    <>
+      {state === "ajar" || state === "chain" ? (
+        <div aria-hidden="true" data-door={state} className="tool-light" />
+      ) : null}
+      {/* Drawn on the page itself, which is light in both modes. */}
+      <div
+        aria-hidden="true"
+        data-door={state}
+        className="tool-still tool-door"
+        style={artStyle(`door-${state}`, "day")}
+      >
+        <ToolScene view={{ door: state }} byDay />
+      </div>
+    </>
   );
 }
 

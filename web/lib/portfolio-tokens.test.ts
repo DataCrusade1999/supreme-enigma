@@ -26,7 +26,7 @@ describe("the site's own colours", () => {
     ["--site-ink", "--site-yellow", TEXT],
     ["--site-paper", "--site-ink", TEXT],
     ["--site-ink", "--site-red", TEXT],
-    // The tool pages' sections.
+    // The pages by night, and the tool pages' sections.
     ["--site-ink", "--site-pale", TEXT],
     ["--site-red-deep", "--site-pale", TEXT],
     ["--site-paper", "--site-green", TEXT],
@@ -39,8 +39,7 @@ describe("the site's own colours", () => {
     // Underlines on hover and on the current page.
     ["--site-red", "--site-paper", LARGE],
     ["--site-yellow", "--site-blue", LARGE],
-    // Only the name crosses the sun.
-    ["--site-paper", "--site-red", LARGE],
+    // Only the name crosses the sun, which is a white moon by night.
     ["--site-red-text", "--site-yellow", LARGE],
   ])("%s on %s", (text, ground, minimum) => {
     expect(contrastRatio(declared(text), declared(ground))).toBeGreaterThanOrEqual(minimum);
@@ -51,7 +50,7 @@ describe("the site's own colours", () => {
 function alias(name: string, mode: "light" | "dark"): string {
   const declarations = [...css.matchAll(new RegExp(`${name}:\\s*([^;]+);`, "g"))].map((m) => m[1]);
   // A name declared twice has its dark value second, in `:root.dark`.
-  const value = (mode === "dark" ? declarations.at(-1) : declarations[0]) ?? "";
+  const value = (mode === "dark" ? (declarations[1] ?? declarations[0]) : declarations[0]) ?? "";
   if (value.startsWith("#")) return value;
   const variable = value.match(/^var\((--[\w-]+)\)$/)?.[1];
   if (!variable) throw new Error(`${name} is ${value || "missing"}`);

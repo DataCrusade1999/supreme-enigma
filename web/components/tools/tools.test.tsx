@@ -75,11 +75,11 @@ describe("the pictures", () => {
     expect(files).toContain(`${id}-night.webp`);
   });
 
-  it.each(["ajar", "shut", "chain", "locked"] as const)("the door %s has a still for each mode", (state) => {
+  it.each(["ajar", "shut", "chain", "locked"] as const)("the door %s has a still, and lets light out only when it is open", (state) => {
     const { container } = render(<Door state={state} />);
-    expect(container.firstChild).toHaveAttribute("aria-hidden", "true");
+    for (const part of Array.from(container.children)) expect(part).toHaveAttribute("aria-hidden", "true");
+    expect(container.querySelector(".tool-light") !== null).toBe(state === "ajar" || state === "chain");
     expect(files).toContain(`door-${state}-day.webp`);
-    expect(files).toContain(`door-${state}-night.webp`);
   });
 
   it("no tool's still is heavier than 12 KB, and no door's than 60 KB", () => {

@@ -7,7 +7,7 @@
 /* ---- Sections ---- */
 
 /* The last one reaches the bottom of the window, so a page with little on it
- * isn't mostly the page's own blue by night. */
+ * doesn't end halfway down. */
 .tool-page main > .tool-band:last-child {
   flex: 1 0 auto;
 }
@@ -635,13 +635,110 @@
   line-height: 1.5;
 }
 
-.tool-gate-words > :not(.tool-door) {
+.tool-gate-words > :not(.tool-door, .tool-light) {
   position: relative;
   z-index: 1;
 }
 
 .tool-gate-words .site-title {
   font-size: clamp(40px, 4.2vw, 56px);
+}
+
+/* The light from the open door, over the whole page: rays from the doorway,
+ * under the paper and the words, fainter the further they reach. Two sets, one
+ * brighter while the other is dimmer. */
+.tool-light {
+  /* The middle of the doorway, in the door's picture of 880 by 900. */
+  --x: calc(50% - 7px);
+  --y: 197px;
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  opacity: 0.8;
+  mask-image: radial-gradient(circle at var(--x) var(--y), #000 160px, rgb(0 0 0 / 0.22) 520px);
+  transition: opacity 600ms;
+  pointer-events: none;
+}
+
+.tool-light::before,
+.tool-light::after {
+  --ray: var(--site-yellow);
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(
+    from var(--turn, -3deg) at var(--x) var(--y),
+    var(--ray) 0 5.8deg,
+    transparent 6deg 29.8deg,
+    var(--ray) 30deg
+  );
+}
+
+.tool-light::after {
+  --turn: 12deg;
+}
+
+.tool-page:has(.tool-gate-words [data-look]:is(:hover, :focus-visible)) .tool-light {
+  opacity: 1;
+}
+
+/* On its chain the door lets less out. */
+.tool-page:has([data-door="chain"]) .tool-light {
+  opacity: 0.4;
+}
+
+/* The same rays carried on across the header, which covers the page's own. The
+ * header stays put while the page scrolls, so these move up with the page. */
+.tool-header-light {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  display: none;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.tool-page:has(.tool-gate .tool-light) .tool-header-light {
+  display: block;
+}
+
+.tool-header-light .tool-light {
+  /* The page's, and the 72px of the header. */
+  --y: 269px;
+  bottom: auto;
+  height: 1200px;
+}
+
+@supports (animation-timeline: scroll()) {
+  .tool-header-light .tool-light {
+    animation: tool-header-light linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 1000px;
+  }
+}
+
+@keyframes tool-header-light {
+  to {
+    transform: translateY(-1000px);
+  }
+}
+
+/* For a quarter of a minute, like the 3D view with nobody at the mouse. */
+@media (prefers-reduced-motion: no-preference) {
+  .tool-light::before,
+  .tool-light::after {
+    animation: tool-shimmer 2.5s ease-in-out 6 alternate;
+  }
+
+  .tool-light::after {
+    animation-direction: alternate-reverse;
+  }
+}
+
+@keyframes tool-shimmer {
+  to {
+    opacity: 0.45;
+  }
 }
 
 /* No edge: the picture fades into the page, and out before it meets the header. */
@@ -671,6 +768,16 @@
   .tool-gate-words {
     max-width: 50%;
     padding: 48px 48px 96px var(--site-gutter);
+  }
+
+  .tool-light {
+    --x: calc(100% - max(0px, (100vw - 1440px) / 2) - min(880px, 61vw) / 2 - 17px);
+    --y: 450px;
+    mask-image: radial-gradient(circle at var(--x) var(--y), #000 300px, rgb(0 0 0 / 0.3) 1100px);
+  }
+
+  .tool-header-light .tool-light {
+    --y: 530px;
   }
 
   .tool-door {
@@ -725,8 +832,7 @@
   }
 
   :root.dark[data-arrived] .tool-arrival {
-    background-color: var(--site-blue);
-    color: var(--site-paper);
+    background-color: var(--site-pale);
   }
 
   .tool-arrival .tool-still {
@@ -734,6 +840,16 @@
     aspect-ratio: 880 / 900;
     mask-image: radial-gradient(closest-side, #000 55%, transparent);
     animation: tool-enter 1100ms ease-in forwards;
+  }
+
+  .tool-arrival .tool-light {
+    --y: 47%;
+    z-index: 0;
+    opacity: 1;
+  }
+
+  .tool-arrival > :not(.tool-light) {
+    position: relative;
   }
 }
 

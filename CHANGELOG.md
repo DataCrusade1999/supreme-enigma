@@ -16,7 +16,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
   Each tool opens with a banner of its own, and the sign-in page is a door:
   ajar before signing in, shut after a failed sign-in, on its chain while
   access is being decided, locked without it, and opening once signed in.
-  Desktops that can run it get the door and the tools' objects in 3D (#690).
+  Desktops that can run it get the door and the tools' objects in 3D (#690),
+  and the light from the open door spreads over the whole page and the bar at the top (#694).
 - DNS, VPN, Ask MoSPI and Money Planner draw their numbers with riso-tape's
   charts. The planner has a new one, the balance until the day the money is
   there (#690).
@@ -25,11 +26,12 @@ git tags / GitHub Releases cut automatically by the `release` job in
   flat, and in 3D on desktops that can run it (#688).
 - The bar at the top is white in light mode and blue in dark mode on every page
   with the new look, and all of it stays in view while the page scrolls (#692).
+  On the pages with the door it is pale blue in dark mode (#694).
 - Pages are 1280px wide at most, and the home page's first screen fits the
   window it is in (#688).
 - New header, footer and project, about, contact, resume and newsletter pages:
-  white paper in light mode, blue paper in dark mode (#685). The footer is blue
-  in both and links to riso-tape, the design system the site is made with (#688).
+  white paper in light mode (#685), pale blue in dark mode (#694). The footer is
+  dark blue in both and links to riso-tape, the design system the site is made with (#688).
 - The projects page lists this website, riso-tape and the private network
   beside BGM Looper, each with its own details (#677).
 - A first visit follows the device's light or dark setting; it was always
