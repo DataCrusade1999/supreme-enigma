@@ -236,7 +236,8 @@ main:has(> .page-bands) {
 
 /* ---- Sections ---- */
 
-.page-band {
+/* Two classes, to beat .band's padding whatever order the stylesheets load in. */
+.band.page-band {
   padding-block: 32px 36px;
 }
 
@@ -253,6 +254,12 @@ main:has(> .page-bands) {
   --site-mark: var(--site-yellow);
   /* Black lines wouldn't show. */
   --draw-dark: #8b8b99;
+}
+
+/* A buoy's waves and stripe, where white wouldn't show. */
+.page-sheet,
+:root.dark .page-strong {
+  --draw-foam: var(--site-text);
 }
 
 .page-yellow {
@@ -274,7 +281,10 @@ main:has(> .page-bands) {
   --draw-dark: var(--site-blue);
 }
 
-.page-band h2 {
+.page-band > h2,
+.project-words h2,
+.about-line h2,
+.jobs h2 {
   font-size: 2.25rem;
   font-stretch: 75%;
   font-weight: 800;
@@ -411,6 +421,7 @@ main:has(> .page-bands) {
   font-size: 1.875rem;
   font-stretch: 75%;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
   line-height: 1.15;
 }
 
@@ -431,7 +442,7 @@ main:has(> .page-bands) {
 
 .about-work svg {
   position: relative;
-  z-index: -1;
+  z-index: -2;
   width: 190px;
   margin-bottom: 18px;
 }
@@ -493,6 +504,10 @@ main:has(> .page-bands) {
   font-size: 1.75rem;
 }
 
+.job-dates {
+  font-variant-numeric: tabular-nums;
+}
+
 .job-org {
   margin-top: 4px;
   font-weight: 700;
@@ -525,7 +540,7 @@ main:has(> .page-bands) {
 }
 
 @media (min-width: 900px) {
-  .page-band {
+  .band.page-band {
     padding-block: 44px 52px;
   }
 
@@ -534,15 +549,15 @@ main:has(> .page-bands) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .about-work > .page-band {
+  .about-work > .band.page-band {
     padding: 36px 40px 44px;
   }
 
-  .about-work > :first-child {
+  .about-work > .band.page-band:first-child {
     padding-left: var(--site-gutter);
   }
 
-  .about-work > :last-child {
+  .about-work > .band.page-band:last-child {
     padding-right: var(--site-gutter);
   }
 
@@ -559,15 +574,15 @@ main:has(> .page-bands) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .channels > .page-band {
+  .channels > .band.page-band {
     padding: 40px 48px 56px;
   }
 
-  .channels > :first-child {
+  .channels > .band.page-band:first-child {
     padding-left: var(--site-gutter);
   }
 
-  .channels > :last-child {
+  .channels > .band.page-band:last-child {
     padding-right: var(--site-gutter);
   }
 

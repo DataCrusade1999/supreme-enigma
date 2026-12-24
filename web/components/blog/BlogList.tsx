@@ -10,7 +10,7 @@ export type BlogListPost = {
 
 export function BlogList({ posts }: { posts: BlogListPost[] }) {
   return (
-    <ul className="mt-10">
+    <ul>
       {posts.map((post) => (
         // Same row rhythm as /projects: the title's Link stretches over the
         // whole row with `after:inset-0`, so the accessible name stays the post

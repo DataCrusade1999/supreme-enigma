@@ -33,7 +33,7 @@ export default async function ResumePage() {
               <div>
                 <h2>{entry.role}</h2>
                 <p className="job-org">{entry.org}</p>
-                <p>
+                <p className="job-dates">
                   {entry.start} to {entry.end}
                 </p>
               </div>

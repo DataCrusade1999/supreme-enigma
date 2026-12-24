@@ -26,11 +26,11 @@ export function Buoy() {
       <path d="M17 14h18v5H17z" fill="var(--site-red)" />
       <path d="M21 14V8a5 5 0 0 1 10 0v6z" fill="var(--site-yellow)" />
       <path d="M4 43h44l-4 17q-18 5-36 0z" fill="var(--site-red)" />
-      <path d="M5.4 49h41.2l-1.5 6.5H6.9z" fill="var(--site-paper)" />
+      <path d="M5.4 49h41.2l-1.5 6.5H6.9z" fill="var(--draw-foam, var(--site-paper))" />
       <path
         d="M0 63q6.5-5 13 0t13 0 13 0 13 0"
         fill="none"
-        stroke="var(--site-paper)"
+        stroke="var(--draw-foam, var(--site-paper))"
         strokeWidth="3"
       />
     </svg>
