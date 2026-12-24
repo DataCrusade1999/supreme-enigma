@@ -1,5 +1,15 @@
 import { test, expect } from "@playwright/test";
 
+test("a page inside a section shows which section it is in", async ({ page }) => {
+  await page.goto("/projects/riso-tape");
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  const thickness = (name: string) =>
+    nav
+      .getByRole("link", { name })
+      .evaluate((link) => parseFloat(getComputedStyle(link).textDecorationThickness));
+  expect(await thickness("Projects")).toBeGreaterThan(await thickness("Blog"));
+});
+
 test("header nav links navigate between pages", async ({ page }) => {
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Primary" });

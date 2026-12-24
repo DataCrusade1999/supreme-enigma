@@ -125,6 +125,15 @@
   --site-title: var(--site-paper);
   --site-title-2: var(--site-ink);
   --rt-component-nav-current-underline-color: var(--site-yellow);
+  --rt-color-link-underline-hover: var(--site-yellow);
+}
+
+/* The section a page is in is marked like the page itself: riso-tape 0.9.0
+ * styles only aria-current="page". */
+.site-page .rt-link[aria-current="true"] {
+  font-weight: 800;
+  text-decoration-color: var(--rt-component-nav-current-underline-color);
+  text-decoration-thickness: var(--rt-component-nav-current-underline-width);
 }
 
 /* The two inks behind a page's title, as on the home page's name. */

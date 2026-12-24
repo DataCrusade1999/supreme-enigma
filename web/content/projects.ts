@@ -1,7 +1,7 @@
 export type Project = {
   slug: string;
   name: string;
-  /** One or two sentences: the home page, the project list and nowhere else. */
+  /** One or two sentences, for lists of projects. */
   summary: string;
   /** Paragraphs for the project's own page. */
   about: string[];

@@ -25,13 +25,14 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="flex flex-wrap items-center gap-x-7 gap-y-2 px-(--site-gutter) py-3 text-lg font-bold">
+    <header className="flex [reading-flow:flex-visual] flex-wrap items-center gap-x-7 gap-y-2 px-(--site-gutter) py-3 text-lg font-bold">
       {pathname === "/" ? null : (
         <NextLink href="/" className="inline-flex min-h-11 items-center text-xl font-extrabold">
           Ashutosh Pandey
         </NextLink>
       )}
-      {/* Below `md` the links take the row under the name and the switch. */}
+      {/* Below `md` the links take the row under the name and the switch;
+       * reading-flow makes the Tab key follow, in browsers that support it. */}
       <nav
         aria-label="Primary"
         className="flex flex-wrap gap-x-6 max-md:order-last max-md:w-full md:gap-x-7"

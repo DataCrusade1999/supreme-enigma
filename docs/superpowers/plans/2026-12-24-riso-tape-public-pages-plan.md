@@ -4,9 +4,9 @@
 
 **Goal:** The shared header, footer and paper, and the about, projects, contact, resume and newsletter list pages, look like the approved design.
 
-**Architecture:** The `(site)` layout wraps every public page in `.site-paper`, a CSS class that sets riso-tape's `--rt-ground-*` and the text roles to the site's colours for light and dark. riso-tape's components read those variables, so they need no per-page styling. The textures are one component drawn behind the text.
+**Architecture:** The `(site)` layout wraps every public page in `.site-page`, a CSS class that sets riso-tape's `--rt-ground-*` and the text roles to the site's colours for light and dark. riso-tape's components read those variables, so they need no per-page styling. The textures are one component drawn behind the text.
 
-**Tech stack:** Next.js 16, Tailwind v4, `@datacrusade1999/riso-tape` 0.9.0 (`SiteHeader`, `Footer`, `SkipLink`, `Page`, `Section`, `Grid`, `Title`, `Link`, `Button`), Vitest, Playwright.
+**Tech stack:** Next.js 16, Tailwind v4, `@datacrusade1999/riso-tape` 0.9.0 (`SkipLink`, `Title`, `Link`, `Button`, `TextField`), Vitest, Playwright.
 
 **Spec:** `docs/superpowers/specs/2026-12-24-riso-tape-harbour-design.md`. Issue: #685 (includes #677).
 
@@ -48,7 +48,7 @@
 
 ### Task 3: The pages
 
-**Files:** `web/app/(site)/about`, `projects`, `contact`, `resume`, `newsletter/page.tsx`, new `web/components/site/PageTitle.tsx`. `PageMasthead` stays for the tool pages, blog and sign-in until their phases. `LoopRing` stays for sign-in and leaves about.
+**Files:** `web/app/(site)/about`, `projects`, `contact`, `resume`, `newsletter/page.tsx`, new `web/components/site/PageTitle.tsx`. `PageMasthead` is deleted, since nothing uses it any more. `LoopRing` stays for sign-in and leaves about.
 
 - [x] Tests: no bracketed placeholder on about or contact; the GitHub link is the real profile; LinkedIn is absent until there is an address; the resume's download button follows `pdfPublished`. Run them and see them fail.
 - [x] Rebuild the pages. Rows with no known content are left out rather than stubbed. Run the tests. Commit.
