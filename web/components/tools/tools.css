@@ -1,0 +1,1038 @@
+/*
+ * The tool pages (ToolFrame.tsx), on top of globals.css's .site-page and .band:
+ * colours at z-index -2, paper at -1, words above. Nothing between .site-page
+ * and a band may open a stacking context.
+ */
+
+/* ---- Sections ---- */
+
+/* The last one reaches the bottom of the window, so a page with little on it
+ * doesn't end halfway down. */
+.tool-page main > .tool-band:last-child {
+  flex: 1 0 auto;
+}
+
+.tool-page .tool-band {
+  --tool-line: var(--site-ink);
+  padding-block: 44px 52px;
+}
+
+.tool-main,
+.tool-sheet,
+.tool-dialog {
+  --site-ground: var(--site-paper);
+  --site-text: var(--site-ink);
+  --site-mark: var(--site-red);
+  --site-error-text: var(--site-red-deep);
+  --chart-1: var(--site-blue);
+  --chart-2: var(--site-red);
+}
+
+.tool-strong {
+  --site-ground: var(--site-ink);
+  --site-text: var(--site-paper);
+  --site-mark: var(--site-yellow);
+  --site-error-text: #ff9aa2;
+  --chart-1: var(--site-yellow);
+  --chart-2: var(--site-red);
+}
+
+.tool-ground {
+  --chart-1: var(--site-blue);
+  --chart-2: var(--site-red);
+}
+
+.tool-yellow,
+.tool-site {
+  --site-ground: var(--site-yellow);
+  --site-text: var(--site-ink);
+  --site-mark: var(--site-ink);
+  --site-error-text: var(--site-ink);
+  --site-title: var(--site-ink);
+  --site-title-1: var(--site-paper);
+  --site-title-2: var(--site-red);
+}
+
+.tool-red {
+  --site-ground: var(--site-red);
+  --site-text: var(--site-ink);
+  --site-mark: var(--site-ink);
+  --site-error-text: var(--site-ink);
+  --site-title: var(--site-paper);
+  --site-title-1: var(--site-ink);
+  --site-title-2: var(--site-yellow);
+}
+
+.tool-green {
+  --site-ground: var(--site-green);
+  --site-text: var(--site-paper);
+  --site-mark: var(--site-yellow);
+  --site-error-text: var(--site-paper);
+  --site-title: var(--site-paper);
+  --site-title-1: var(--site-ink);
+  --site-title-2: var(--site-yellow);
+}
+
+:root.dark .tool-main {
+  --site-ground: var(--site-pale);
+  --site-mark: var(--site-red-text);
+  --chart-2: var(--site-red-text);
+}
+
+:root.dark .tool-strong,
+:root.dark .tool-sheet {
+  --site-ground: var(--site-paper);
+  --site-text: var(--site-blue);
+  --site-mark: var(--site-red);
+  --site-error-text: var(--site-red-deep);
+  --chart-1: var(--site-blue);
+  --chart-2: var(--site-red);
+}
+
+:root.dark .tool-site {
+  --site-ground: var(--site-paper);
+  --site-text: var(--site-blue);
+  --site-mark: var(--site-red);
+  --site-title: var(--site-blue);
+  --site-title-1: var(--site-red);
+  --site-title-2: var(--site-ink);
+}
+
+/* DNS has no yellow. */
+.tool-page[data-tool="dns"] .tool-green {
+  --site-mark: var(--site-red);
+  --site-title-2: var(--site-red);
+}
+
+:root:not(.dark) .tool-page[data-tool="dns"] .tool-strong {
+  --site-mark: var(--site-red);
+  --chart-1: var(--site-paper);
+}
+
+/* What riso-tape's controls, tables and charts read beyond the public pages'
+ * list in globals.css. A dialog is outside the page, so it is here by name. */
+.tool-page,
+.tool-band,
+.tool-dialog {
+  --_rule: var(--site-text);
+  --rt-ink-navy: var(--site-ink);
+  --rt-paper-base: var(--site-paper);
+  --rt-ink-blue: var(--chart-1, var(--site-text));
+  --rt-ink-pink: var(--chart-2, var(--site-mark));
+  --rt-ground-paper-surface: var(--site-ground);
+  --rt-ground-paper-text: var(--site-text);
+  --rt-ground-paper-link: var(--site-text);
+  --rt-ground-paper-border: var(--site-text);
+  --rt-color-surface-sunk: color-mix(in srgb, var(--site-ink) 9%, var(--site-ground));
+  --rt-color-border-outline: var(--site-text);
+  --rt-color-border-row: color-mix(in srgb, var(--site-text) 55%, var(--site-ground));
+  --rt-color-border-disabled: color-mix(in srgb, var(--site-text) 60%, var(--site-ground));
+  --rt-color-text-disabled: color-mix(in srgb, var(--site-text) 70%, var(--site-ground));
+  --rt-color-state-ok: var(--site-text);
+  --rt-color-state-on-ok: var(--site-ground);
+  --rt-color-state-live: var(--site-ground);
+  --rt-color-state-down: var(--site-red);
+  --rt-color-state-danger: var(--site-red);
+  --rt-color-state-on-down: var(--site-ink);
+  --rt-color-state-on-danger: var(--site-ink);
+}
+
+.tool-page .rt-status {
+  --rt-ink-pink: var(--site-ground);
+}
+
+/* riso-tape draws "before" in this chart's key with the border's colour, and
+ * its bar with the row's. */
+.tool-page .rt-compare__key {
+  --rt-color-border-strong: var(--rt-ink-blue);
+}
+
+.tool-heading {
+  font-size: 1.875rem;
+  font-stretch: 75%;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.005em;
+}
+
+.tool-note {
+  font-size: 1rem;
+}
+
+.tool-error {
+  color: var(--site-error-text);
+  font-weight: 700;
+}
+
+.tool-page .tool-card {
+  min-width: 0;
+  padding: 28px 28px 32px;
+  border: 2px solid var(--tool-line);
+  border-radius: 6px;
+  box-shadow: 6px 6px 0 0 var(--tool-line);
+}
+
+.tool-card::before {
+  border-radius: 4px;
+}
+
+:root.dark .tool-page .tool-sheet {
+  --tool-line: var(--site-blue);
+}
+
+/* A dialog is a white sheet in both modes. */
+.tool-dialog {
+  background-color: var(--site-ground);
+  color: var(--site-text);
+}
+
+:root.dark .tool-dialog {
+  --chart-2: var(--site-red-text);
+  box-shadow: 8px 8px 0 0 var(--site-blue);
+}
+
+.tool-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+}
+
+.tool-facts > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  padding-block: 10px;
+  border-top: 1px solid var(--rt-color-border-row);
+}
+
+.tool-facts dt {
+  padding-right: 24px;
+}
+
+.tool-facts dd {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tool-list > li {
+  padding-block: 20px;
+  border-top: 2px solid var(--site-text);
+}
+
+.tool-list > li:last-child {
+  border-bottom: 2px solid var(--site-text);
+}
+
+.tool-list-thin > li,
+.tool-list-thin > li:last-child {
+  padding-block: 12px;
+  border-block-width: 1px;
+  border-color: var(--rt-color-border-row);
+}
+
+.tool-list-thin > li:not(:last-child) {
+  border-bottom: 0;
+}
+
+/* A point for every ten minutes of a day would be a rope of dots. */
+.tool-dense .rt-time__dot:not([data-active]) {
+  display: none;
+}
+
+/* ---- News Desk ---- */
+
+/* Beside a long list the card stays under the header. A sticky box is above
+ * the page's paper, so the card gets a grain of its own. */
+@media (min-width: 1120px) {
+  .tool-beside {
+    position: sticky;
+    top: 112px;
+  }
+
+  .tool-beside .tool-card::before {
+    background-image: url(/paper/grain.webp), url(/paper/tooth.webp);
+    background-size: 520px;
+  }
+}
+
+.tool-page .tool-beside .tool-card {
+  padding: 20px 16px 24px;
+  overflow-x: auto;
+}
+
+.tool-indicators .rt-table__td,
+.tool-indicators .rt-table__th {
+  padding-inline: 6px;
+}
+
+.tool-indicators .rt-table__td:not(.rt-table__rowhead) {
+  white-space: nowrap;
+}
+
+.tool-remove {
+  width: 28px;
+  height: 28px;
+  margin-left: 4px;
+  border-radius: 4px;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tool-remove:hover {
+  background-color: var(--rt-color-surface-sunk);
+}
+
+/* The answers scroll, and the question stays under them. */
+.tool-page .tool-chat {
+  position: fixed;
+  z-index: 20;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  width: min(30rem, calc(100vw - 32px));
+  /* On a low screen it stops below the header, which is drawn above it. */
+  max-height: min(80vh, 760px, calc(100dvh - 112px));
+  padding: 20px;
+}
+
+:root.dark .tool-page .tool-chat {
+  --site-ground: var(--site-pale);
+  --site-text: var(--site-ink);
+  --tool-line: var(--site-ink);
+}
+
+.tool-chat-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.tool-chat-ask {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 2px solid var(--site-text);
+}
+
+/* Level with the field, below its label. */
+.tool-chat-ask .rt-button {
+  margin-top: 31px;
+}
+
+.tool-chat-pin {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 12px;
+}
+
+/* ---- Money Planner ---- */
+
+.tool-answer {
+  font-size: clamp(2.5rem, 4.4vw, 3.5rem);
+  font-stretch: 75%;
+  font-weight: 800;
+  line-height: 1.04;
+}
+
+.tool-sums {
+  max-height: 28rem;
+  overflow: auto;
+}
+
+.tool-sums thead th {
+  position: sticky;
+  top: 0;
+  background-color: var(--site-ground);
+}
+
+.tool-sums .rt-table__td,
+.tool-sums .rt-table__th {
+  padding: 5px 8px;
+}
+
+.tool-sums .rt-table__td:not(:nth-child(2)) {
+  white-space: nowrap;
+}
+
+/* One rule for a day, not one for each of its events. */
+.tool-sums tbody tr {
+  border: 0;
+}
+
+.tool-sums tbody tr[data-day]:not(:first-child) {
+  border-top: 1px solid var(--rt-color-border-row);
+}
+
+.tool-page .tool-sums-box .rt-disclosure__body {
+  padding: 4px 0 0;
+  border: 0;
+}
+
+/* riso-tape spaces a chart's dates for a wide box down to 400px, where long
+ * ones run into each other (DataCrusade1999/riso-tape#452). */
+.tool-chat .rt-time__x > [data-wide] {
+  display: none;
+}
+
+/* Whole dates are longer still, so only the first and the last are printed. The
+ * line gets the room its end label had: the answer above has that amount. */
+.tool-balance .rt-time {
+  grid-template-columns: auto minmax(0, 1fr) 36px;
+}
+
+.tool-balance .rt-time__ends,
+.tool-balance .rt-time__x > span:not(:first-child, :last-child) {
+  display: none;
+}
+
+.tool-balance .rt-time__x > span {
+  display: inline;
+}
+
+/* A date field is as wide as its words unless it is told otherwise. */
+.tool-page .rt-field,
+.tool-page .rt-field__input {
+  min-width: 0;
+}
+
+@media (max-width: 599px) {
+  .tool-page .tool-card {
+    padding: 22px 16px 24px;
+  }
+
+  .tool-page .rt-field__input[type="date"] {
+    padding-inline: 8px;
+    font-size: 16px;
+  }
+
+  .tool-sums .rt-table {
+    font-size: 14px;
+  }
+
+  .tool-sums .rt-table__td,
+  .tool-sums .rt-table__th {
+    padding-inline: 4px;
+  }
+}
+
+/* ---- Files ---- */
+
+.tool-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 56px 24px;
+  border: 3px dashed var(--site-text);
+  border-radius: 6px;
+  text-align: center;
+}
+
+.tool-drop[data-row] {
+  flex-flow: row wrap;
+  gap: 14px 24px;
+  padding: 20px 24px;
+  text-align: left;
+}
+
+.tool-file-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.tool-page .tool-code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+/* ---- BGM Looper ---- */
+
+.tool-wave {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 150px;
+  border-block: 2px solid var(--site-text);
+}
+
+.tool-wave[data-seek] {
+  cursor: pointer;
+}
+
+.tool-wave > span {
+  flex: 1;
+  min-width: 0;
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--site-text) 38%, transparent);
+}
+
+.tool-wave > [data-played] {
+  background-color: var(--chart-1);
+}
+
+/* 240 bars are too thin for a narrow window. */
+@media (max-width: 899px) {
+  .tool-wave > :nth-child(even) {
+    display: none;
+  }
+}
+
+@media (min-width: 1120px) {
+  .tool-wave {
+    gap: 2px;
+  }
+}
+
+.tool-step-number {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: var(--site-red);
+  color: var(--site-ink);
+  font-weight: 800;
+}
+
+/* ---- Access ---- */
+
+.tool-grant {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 16px;
+}
+
+.tool-grant > :first-child,
+.tool-grant > .tool-grant-note {
+  grid-column: 1 / -1;
+}
+
+.tool-grant .rt-button {
+  justify-self: start;
+}
+
+@media (min-width: 900px) {
+  .tool-grant {
+    grid-template-columns: minmax(0, 1.5fr) 96px 96px minmax(0, 1.6fr) auto;
+  }
+
+  .tool-grant > :first-child,
+  .tool-grant > .tool-grant-note {
+    grid-column: auto;
+  }
+
+  /* An action without a count of uses. */
+  .tool-grant[data-uses="no"] {
+    grid-template-columns: minmax(0, 1.5fr) 96px minmax(0, 1.6fr) auto;
+  }
+}
+
+.tool-grants {
+  /* Holds the words for screen readers, which would widen the page. */
+  position: relative;
+  overflow-x: auto;
+}
+
+/* Its word in line with the column's heading. */
+.tool-grants td .rt-button {
+  padding-inline: 4px;
+}
+
+@media (max-width: 599px) {
+  .tool-grants .rt-table {
+    font-size: 14px;
+  }
+
+  .tool-grants .rt-table__td,
+  .tool-grants .rt-table__th {
+    padding-inline: 4px;
+  }
+
+  /* The day on one line and the time on the next. */
+  .tool-grants td:nth-child(3) {
+    min-width: 5.75rem;
+  }
+}
+
+/* Used up or expired. */
+.tool-spent {
+  color: var(--rt-color-text-disabled);
+}
+
+/* ---- Pictures ---- */
+
+.tool-still {
+  background: var(--art-day) center bottom / contain no-repeat;
+}
+
+:root.dark .tool-still {
+  background-image: var(--art-night);
+}
+
+/* The 3D view of the same thing, over its picture. */
+.tool-scene {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tool-scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.tool-row .tool-scene {
+  right: auto;
+  width: min(100%, var(--tools) * 142px);
+}
+
+.tool-still:has(> .tool-scene[data-on]),
+.tool-row:has(> .tool-scene[data-on]) .tool-still {
+  background-image: none;
+}
+
+/* ---- The banner on top of a tool ---- */
+
+.tool-page .tool-banner {
+  overflow: hidden;
+  padding: 22px 0 0;
+  border-block: 4px solid var(--site-ink);
+}
+
+.tool-banner-words {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 0 var(--site-gutter) 22px;
+}
+
+/* A long state may take two lines on a phone. */
+.tool-banner .rt-status {
+  white-space: normal;
+}
+
+.tool-banner-art {
+  position: relative;
+  height: 132px;
+  border-top: 4px solid var(--site-ink);
+}
+
+.tool-banner-art svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tool-banner-disc {
+  position: absolute;
+  right: calc(50% - 100px);
+  bottom: -100px;
+  width: 200px;
+  height: 200px;
+  border: 4px solid var(--site-ink);
+  border-radius: 50%;
+  background-color: var(--site-paper);
+}
+
+.tool-banner-object {
+  position: absolute;
+  right: calc(50% - 70px);
+  bottom: 0;
+  width: 140px;
+  height: 130px;
+}
+
+@media (min-width: 900px) {
+  .tool-page .tool-banner {
+    display: flex;
+    align-items: center;
+    min-height: 290px;
+    padding: 28px var(--site-gutter);
+  }
+
+  .tool-banner-words {
+    gap: 20px;
+    max-width: min(660px, 52vw);
+    padding: 0;
+  }
+
+  .tool-banner-art {
+    position: absolute;
+    inset: 0 max(0px, (100vw - 1440px) / 2) 0 auto;
+    width: min(640px, 44vw);
+    height: auto;
+    border: 0;
+  }
+
+  .tool-banner-art svg {
+    overflow: visible;
+  }
+
+  .tool-banner-disc {
+    right: 49px;
+    bottom: -190px;
+    width: 380px;
+    height: 380px;
+  }
+
+  .tool-banner-object {
+    right: 104px;
+    width: 270px;
+    height: 250px;
+  }
+}
+
+/* ---- The list of tools ---- */
+
+.tool-page .tool-shelf {
+  padding-top: 36px;
+  border-top: 4px solid var(--site-ink);
+}
+
+.tool-row {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  /* The objects stand on the shelf's edge. */
+  .tool-row {
+    position: relative;
+    display: grid;
+    grid-auto-columns: minmax(0, 142px);
+    grid-auto-flow: column;
+    height: 176px;
+    margin: -12px var(--site-gutter) 0;
+  }
+}
+
+.tool-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 32px;
+}
+
+.tool-cards .rt-tool-card {
+  border-color: var(--site-ink);
+  background-color: var(--site-paper);
+  box-shadow: 4px 4px 0 0 var(--site-ink);
+}
+
+:root.dark .tool-cards .rt-tool-card {
+  box-shadow: 4px 4px 0 0 var(--site-blue);
+}
+
+.tool-cards .rt-tool-card:hover {
+  box-shadow: 6px 6px 0 0 var(--site-ink);
+}
+
+:root.dark .tool-cards .rt-tool-card:hover {
+  box-shadow: 6px 6px 0 0 var(--site-blue);
+}
+
+.tool-icon {
+  --art-ground: var(--site-yellow);
+  --art-line: var(--site-ink);
+  --art-fill: var(--site-paper);
+  --art-second: var(--site-red);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 100%;
+  padding-right: 20px;
+  background-color: var(--art-ground);
+  color: var(--art-line);
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.tool-icon svg {
+  margin-left: -12px;
+}
+
+.tool-icon[data-kind="Audio"] {
+  --art-ground: var(--site-red);
+  --art-second: var(--site-yellow);
+}
+
+.tool-icon[data-kind="Network"] {
+  --art-ground: var(--site-green);
+  --art-line: var(--site-paper);
+  --art-fill: var(--site-green);
+  --art-second: var(--site-yellow);
+}
+
+.tool-icon[data-tool="dns"] {
+  --art-second: var(--site-red);
+}
+
+:root.dark .tool-icon[data-kind="Site"] {
+  --art-ground: var(--site-paper);
+}
+
+/* ---- The door ---- */
+
+.tool-gate {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.tool-gate-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 12px var(--site-gutter) 64px;
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+
+.tool-gate-words > :not(.tool-door, .tool-light) {
+  position: relative;
+  z-index: 1;
+}
+
+.tool-gate-words .site-title {
+  font-size: clamp(40px, 4.2vw, 56px);
+}
+
+/* The light from the open door, over the whole page: rays from the doorway,
+ * under the paper and the words, fainter the further they reach. Two sets, one
+ * brighter while the other is dimmer. */
+.tool-light {
+  /* The middle of the doorway, in the door's picture of 880 by 900. */
+  --x: calc(50% - 7px);
+  --y: 197px;
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  opacity: 0.8;
+  mask-image: radial-gradient(circle at var(--x) var(--y), #000 160px, rgb(0 0 0 / 0.22) 520px);
+  transition: opacity 600ms;
+  pointer-events: none;
+}
+
+.tool-light::before,
+.tool-light::after {
+  --ray: var(--site-yellow);
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(
+    from var(--turn, -3deg) at var(--x) var(--y),
+    var(--ray) 0 5.8deg,
+    transparent 6deg 29.8deg,
+    var(--ray) 30deg
+  );
+}
+
+.tool-light::after {
+  --turn: 12deg;
+}
+
+.tool-page:has(.tool-gate-words [data-look]:is(:hover, :focus-visible)) .tool-light {
+  opacity: 1;
+}
+
+/* On its chain the door lets less out. */
+.tool-page:has([data-door="chain"]) .tool-light {
+  opacity: 0.4;
+}
+
+/* The same rays carried on across the header, which covers the page's own. The
+ * header stays put while the page scrolls, so these move up with the page. */
+.tool-header-light {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  display: none;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.tool-page:has(.tool-gate .tool-light) .tool-header-light {
+  display: block;
+}
+
+.tool-header-light .tool-light {
+  /* The page's, and the 72px of the header. */
+  --y: 269px;
+  bottom: auto;
+  height: 1200px;
+}
+
+@supports (animation-timeline: scroll()) {
+  .tool-header-light .tool-light {
+    animation: tool-header-light linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 1000px;
+  }
+}
+
+@keyframes tool-header-light {
+  to {
+    transform: translateY(-1000px);
+  }
+}
+
+/* For a quarter of a minute, like the 3D view with nobody at the mouse. */
+@media (prefers-reduced-motion: no-preference) {
+  .tool-light::before,
+  .tool-light::after {
+    animation: tool-shimmer 2.5s ease-in-out 6 alternate;
+  }
+
+  .tool-light::after {
+    animation-direction: alternate-reverse;
+  }
+}
+
+@keyframes tool-shimmer {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* No edge: the picture fades into the page, and out before it meets the header. */
+.tool-door {
+  position: relative;
+  order: -1;
+  align-self: stretch;
+  height: 340px;
+  margin: 0 calc(-1 * var(--site-gutter));
+  background-position: center bottom;
+  background-size: auto 100%;
+  mask-image:
+    linear-gradient(to right, transparent, #000 22%, #000 78%, transparent),
+    linear-gradient(to top, transparent, #000 14%),
+    linear-gradient(to bottom, transparent, #000 24px);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+
+@media (min-width: 900px) {
+  .tool-gate {
+    justify-content: center;
+    /* The door is 900px tall and starts 40px up, behind the header. */
+    min-height: 860px;
+  }
+
+  .tool-gate-words {
+    max-width: 50%;
+    padding: 48px 48px 96px var(--site-gutter);
+  }
+
+  .tool-light {
+    --x: calc(100% - max(0px, (100vw - 1440px) / 2) - min(880px, 61vw) / 2 - 17px);
+    --y: 450px;
+    mask-image: radial-gradient(circle at var(--x) var(--y), #000 300px, rgb(0 0 0 / 0.3) 1100px);
+  }
+
+  .tool-header-light .tool-light {
+    --y: 530px;
+  }
+
+  .tool-door {
+    --fade: transparent 0, rgb(0 0 0 / 0.1) 5%, rgb(0 0 0 / 0.42) 13%, rgb(0 0 0 / 0.85) 21%, #000 27%;
+    position: absolute;
+    top: -40px;
+    right: max(0px, (100vw - 1440px) / 2);
+    width: 880px;
+    max-width: 61vw;
+    height: 900px;
+    margin: 0;
+    background-position: center top;
+    mask-image:
+      linear-gradient(to right, var(--fade)),
+      linear-gradient(to top, transparent, #000 10%),
+      linear-gradient(to bottom, transparent 40px, #000 76px);
+  }
+}
+
+/* Wider than the picture: it needs to fade on the right as well. */
+@media (min-width: 1441px) {
+  .tool-door {
+    mask-image:
+      linear-gradient(to right, var(--fade), #000 80%, transparent),
+      linear-gradient(to top, transparent, #000 10%),
+      linear-gradient(to bottom, transparent 40px, #000 76px);
+  }
+}
+
+/* The door opening over the first page after signing in. The script in <head>
+ * marks <html> before the first paint, and the page underneath is usable from
+ * the start. */
+.tool-arrival {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-arrived] .tool-arrival {
+    position: fixed;
+    z-index: 100;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    overflow: hidden;
+    background-color: var(--site-paper);
+    color: var(--site-ink);
+    font-size: 1.5rem;
+    font-weight: 700;
+    pointer-events: none;
+    animation: tool-arrive 1100ms ease-in forwards;
+  }
+
+  :root.dark[data-arrived] .tool-arrival {
+    background-color: var(--site-pale);
+  }
+
+  .tool-arrival .tool-still {
+    width: min(90vw, 620px);
+    aspect-ratio: 880 / 900;
+    mask-image: radial-gradient(closest-side, #000 55%, transparent);
+    animation: tool-enter 1100ms ease-in forwards;
+  }
+
+  .tool-arrival .tool-light {
+    --y: 47%;
+    z-index: 0;
+    opacity: 1;
+  }
+
+  .tool-arrival > :not(.tool-light) {
+    position: relative;
+  }
+}
+
+@keyframes tool-arrive {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes tool-enter {
+  to {
+    transform: scale(1.9);
+  }
+}

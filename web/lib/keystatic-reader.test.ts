@@ -1,18 +1,18 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { getReader } from "./keystatic-reader";
 
 describe("getReader", () => {
-  it("resolves content/blog relative to the repo root (not web/) and finds the seed post", async () => {
-    const reader = getReader();
-    const slugs = await reader.collections.blog.list();
-    expect(slugs).toContain("hello-world");
-
-    const entry = await reader.collections.blog.readOrThrow("hello-world");
-    expect(entry.title).toBe("Hello, World");
-    expect(entry.summary).toContain("Keystatic");
-    expect(entry.tags).toContain("meta");
-
-    const body = await entry.content();
-    expect(body).toContain("first post");
+  it("resolves content/ relative to the repo root (not web/)", () => {
+    expect(existsSync(path.join(getReader().repoPath, "web", "package.json"))).toBe(true);
   });
+
+  // Git doesn't keep an empty folder, so with no posts content/blog is missing.
+  it.each(["blog", "newsletter"] as const)(
+    "reads the %s as a list, also when its folder doesn't exist",
+    async (name) => {
+      expect(await getReader().collections[name].all()).toBeInstanceOf(Array);
+    },
+  );
 });

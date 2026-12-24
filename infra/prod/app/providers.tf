@@ -9,5 +9,5 @@ provider "aws" {
 }
 
 provider "vercel" {
-  api_token = var.vercel_api_token
+  api_token = ephemeral.aws_ssm_parameter.vercel_api_token.value
 }

@@ -1,10 +1,16 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button, Chip, RadioGroup, StatusBadge, TextArea, TextField } from "@datacrusade1999/riso-tape/react";
 import { generateKeypair } from "../../lib/vpn/keys";
 import { clientConfig, confFilename } from "../../lib/vpn/client-config";
 import { serverStatus, type Desired, type Peer, type ServerReport, type Settings } from "../../lib/vpn/model";
-import { ago, bytes } from "../../lib/format";
+import { ago } from "../../lib/format";
+import { vpnError } from "../../lib/vpn/errors";
+import { Band, Section } from "../tools/Band";
+import { ErrorText } from "../tools/ErrorText";
+import { ToolBanner } from "../tools/ToolBanner";
 import { NewPeerConfig } from "./NewPeerConfig";
+import { Traffic, trafficRows } from "./Traffic";
 
 const POLL_MS = 15_000;
 
@@ -16,6 +22,8 @@ export function VpnDashboard() {
   const [server, setServer] = useState<ServerReport | null>(null);
   const [now, setNow] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  // Kept apart from a change's error: the next poll that succeeds clears it.
+  const [loadFailed, setLoadFailed] = useState<{ why: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState("");
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -27,18 +35,24 @@ export function VpnDashboard() {
     try {
       const res = await fetch("/api/vpn");
       if (n !== latestLoad.current) return;
+      const body = await res.json().catch((err) => {
+        if (res.ok) throw err;
+        return {};
+      });
+      if (n !== latestLoad.current) return;
+      // This answer says whether the session has ended, so an older one that did goes.
+      setError((e) => (e === "unauthorized" ? null : e));
       if (!res.ok) {
-        setError("Couldn't load the VPN state.");
+        setLoadFailed({ why: vpnError(body.error) });
         return;
       }
-      const body = await res.json();
-      if (n !== latestLoad.current) return;
+      setLoadFailed(null);
       // Polls are eventually consistent (#625): the read right after a change can be
       // older than the `desired` that change returned, so keep the newer one.
       setDesired((prev) => (prev && body.desired.version < prev.version ? prev : body.desired));
       setServer(body.server ?? null);
     } catch {
-      if (n === latestLoad.current) setError("Couldn't load the VPN state.");
+      if (n === latestLoad.current) setLoadFailed({ why: null });
     } finally {
       // Failed polls move the clock too, so the last-seen time keeps ageing.
       if (n === latestLoad.current) setNow(Math.floor(Date.now() / 1000));
@@ -65,7 +79,7 @@ export function VpnDashboard() {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) setError(typeof data.error === "string" ? data.error : "The change failed.");
+      if (!res.ok) setError(vpnError(data.error) ?? "The change failed.");
       return { ok: res.ok, body: data };
     } catch {
       setError("The change failed.");
@@ -83,8 +97,10 @@ export function VpnDashboard() {
     if (!r.ok) return false;
     const d = r.body.desired as Desired;
     const peer = r.body.peer as Peer;
+    // The write's own read of the server, not the poll's, which can predate a VM rebuild (#642).
+    const fresh = (r.body.server as ServerReport | null) ?? server;
     setDesired(d);
-    setShown({ config: clientConfig({ privateKey, peer, settings: d.settings, server }), filename: confFilename(peer.name) });
+    setShown({ config: clientConfig({ privateKey, peer, settings: d.settings, server: fresh }), filename: confFilename(peer.name) });
     void load();
     return true;
   }
@@ -109,94 +125,138 @@ export function VpnDashboard() {
   const status = desired ? serverStatus(server, desired, now) : null;
   const canIssue = !!server && !busy;
 
-  return (
-    <div className="mt-10 flex flex-col gap-12">
-      {error ? <p role="alert" className="text-sm text-accent">{error}</p> : null}
+  const traffic = desired ? trafficRows(desired.peers, server) : [];
 
-      <section aria-label="Server">
-        <h2 className="text-xs uppercase tracking-[0.14em] text-muted">Server</h2>
-        <div className="mt-3 flex flex-col gap-1 text-sm">
-          {status && server ? (
+  return (
+    <>
+      <ToolBanner
+        tool="vpn"
+        title="VPN"
+        lead="Add and remove WireGuard devices on the San Jose exit, and see when each last connected."
+      >
+        {status && server ? (
+          <>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+              <StatusBadge status={status.online ? "live" : "down"} label={status.online ? "Online" : "Offline"} />
+              <span>{`Last seen ${ago(server.lastSeen, now)}`}</span>
+              {status.applying ? <span>Applying…</span> : null}
+            </div>
+            {status.certExpiresSoon ? <p className="font-bold">The server certificate expires in under 30 days.</p> : null}
+            {server.error ? <p className="font-bold">Agent error: {server.error}</p> : null}
+          </>
+        ) : null}
+      </ToolBanner>
+
+      <Band>
+        <div className="flex flex-col gap-12">
+          {error || loadFailed ? (
+            <div role="alert" className="tool-error flex flex-col gap-2">
+              {error ? <p><ErrorText error={error} /></p> : null}
+              {loadFailed ? <p><ErrorText what="Couldn't load the VPN state." error={loadFailed.why} /></p> : null}
+            </div>
+          ) : null}
+          {!desired && !loadFailed ? <p>Loading…</p> : null}
+          {desired && !server ? (
+            <p>The VPN server hasn&apos;t reported yet, so devices can&apos;t be added or re-issued.</p>
+          ) : null}
+          {desired ? (
             <>
-              <p>
-                {status.online ? "Online" : "Offline"} <span className="text-muted">— last seen {ago(server.lastSeen, now)}</span>
-                {status.applying ? <span className="text-muted"> · Applying…</span> : null}
-              </p>
-              {status.certExpiresSoon ? <p className="text-accent">The server certificate expires in under 30 days.</p> : null}
-              {server.error ? <p className="text-accent">Agent error: {server.error}</p> : null}
+              <Section label="Add a device">
+                <form
+                  aria-label="Add a device"
+                  className="flex flex-wrap items-end gap-4"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    // Enter in the field submits even while the button is disabled.
+                    if (!canIssue || name.trim() === "") return;
+                    if (await issue("/api/vpn/peers", name.trim())) setName("");
+                  }}
+                >
+                  <TextField
+                    label="Name"
+                    value={name}
+                    maxLength={40}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full sm:w-80"
+                  />
+                  <Button type="submit" variant="primary" disabled={!canIssue || name.trim() === ""}>
+                    Add peer
+                  </Button>
+                </form>
+              </Section>
+
+              <Section label="Devices">
+                {desired.peers.length === 0 ? <p>No devices yet.</p> : (
+                  <ul className="tool-list">
+                    {desired.peers.map((p) => {
+                      const st = server?.peers?.[p.publicKey];
+                      return (
+                        <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                              <strong className="text-xl">{p.name}</strong>
+                              {p.settingsVersion < desired.settingsVersion ? <Chip>Out of date, re-issue</Chip> : null}
+                            </div>
+                            <p>{p.address}, {st ? `connected ${ago(st.latestHandshake, now)}` : "never connected"}</p>
+                          </div>
+                          <div className="flex flex-wrap gap-3">
+                            <Button
+                              aria-label={`Re-issue ${p.name}`}
+                              disabled={!canIssue}
+                              onClick={() => void issue(`/api/vpn/peers/${encodeURIComponent(p.id)}/reissue`, null)}
+                            >
+                              Re-issue
+                            </Button>
+                            {confirming === p.id ? (
+                              <>
+                                <Button
+                                  variant="danger"
+                                  aria-label={`Confirm remove ${p.name}`}
+                                  disabled={busy}
+                                  onClick={() => void remove(p.id)}
+                                >
+                                  Confirm remove
+                                </Button>
+                                <Button variant="ghost" onClick={() => setConfirming(null)}>Cancel</Button>
+                              </>
+                            ) : (
+                              <Button
+                                variant="quiet-danger"
+                                aria-label={`Remove ${p.name}`}
+                                disabled={busy}
+                                onClick={() => setConfirming(p.id)}
+                              >
+                                Remove
+                              </Button>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </Section>
             </>
-          ) : desired ? (
-            <p className="text-muted">The VPN server hasn&apos;t reported yet, so devices can&apos;t be added or re-issued.</p>
-          ) : (
-            <p className="text-muted">Loading…</p>
-          )}
+          ) : null}
         </div>
-      </section>
+      </Band>
+
+      {traffic.length ? (
+        <Band kind="strong">
+          <Section label="Traffic">
+            <Traffic rows={traffic} />
+          </Section>
+        </Band>
+      ) : null}
 
       {desired ? (
-        <>
+        <Band kind="ground">
           <SettingsForm key={desired.settingsVersion} settings={desired.settings} disabled={busy} onSave={saveSettings} />
-
-          <section aria-label="Peers">
-            <h2 className="text-xs uppercase tracking-[0.14em] text-muted">Devices</h2>
-            <ul className="mt-3 flex flex-col">
-              {desired.peers.map((p) => {
-                const st = server?.peers?.[p.publicKey];
-                const stale = p.settingsVersion < desired.settingsVersion;
-                return (
-                  <li key={p.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-line py-4 text-sm">
-                    <span className="font-medium">{p.name}</span>
-                    <span className="text-muted">{p.address}</span>
-                    <span className="text-muted">{st ? ago(st.latestHandshake, now) : "never"}</span>
-                    {st ? <span className="text-muted">received {bytes(st.rxBytes)}</span> : null}
-                    {st ? <span className="text-muted">sent {bytes(st.txBytes)}</span> : null}
-                    {stale ? <span className="text-accent">Out of date — re-issue</span> : null}
-                    <span className="ml-auto flex gap-3">
-                      <button aria-label={`Re-issue ${p.name}`} className="text-accent hover:text-fg disabled:opacity-50" disabled={!canIssue}
-                        onClick={() => void issue(`/api/vpn/peers/${encodeURIComponent(p.id)}/reissue`, null)}>
-                        Re-issue
-                      </button>
-                      {confirming === p.id ? (
-                        <>
-                          <button aria-label={`Confirm remove ${p.name}`} className="text-accent hover:text-fg disabled:opacity-50" disabled={busy} onClick={() => void remove(p.id)}>
-                            Confirm remove
-                          </button>
-                          <button className="text-muted hover:text-fg" onClick={() => setConfirming(null)}>Cancel</button>
-                        </>
-                      ) : (
-                        <button aria-label={`Remove ${p.name}`} className="text-muted hover:text-fg disabled:opacity-50" disabled={busy} onClick={() => setConfirming(p.id)}>
-                          Remove
-                        </button>
-                      )}
-                    </span>
-                  </li>
-                );
-              })}
-              {desired.peers.length === 0 ? <li className="py-4 text-sm text-muted">No devices yet.</li> : null}
-            </ul>
-
-            <form
-              aria-label="Add a device"
-              className="mt-4 flex flex-wrap items-end gap-3 text-sm"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (await issue("/api/vpn/peers", name.trim())) setName("");
-              }}
-            >
-              <label className="flex flex-col gap-1" htmlFor="vpn-peer-name">
-                <span className="text-muted">Name</span>
-                <input id="vpn-peer-name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} className="border border-line bg-bg px-2 py-1" />
-              </label>
-              <button type="submit" className="text-accent hover:text-fg disabled:opacity-50" disabled={!canIssue || name.trim() === ""}>
-                Add peer
-              </button>
-            </form>
-          </section>
-        </>
+        </Band>
       ) : null}
 
       {shown ? <NewPeerConfig config={shown.config} filename={shown.filename} onClose={() => setShown(null)} /> : null}
-    </div>
+    </>
   );
 }
 
@@ -207,34 +267,47 @@ function SettingsForm({ settings, disabled, onSave }: { settings: Settings; disa
   const list = (s: string) => s.split(/[\s,]+/).filter(Boolean);
 
   return (
-    <form
-      aria-label="Settings"
-      className="flex flex-col gap-3 text-sm"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave({ dns: list(dns), tunnel, cidrs: list(cidrs) });
-      }}
-    >
-      <h2 className="text-xs uppercase tracking-[0.14em] text-muted">Settings</h2>
-      <label className="flex flex-col gap-1" htmlFor="vpn-dns">
-        <span className="text-muted">DNS servers, comma-separated</span>
-        <input id="vpn-dns" value={dns} onChange={(e) => setDns(e.target.value)} className="max-w-md border border-line bg-bg px-2 py-1" />
-      </label>
-      <fieldset className="flex gap-4">
-        <legend className="mb-1 text-muted">Tunnel</legend>
-        <label className="flex items-center gap-2"><input type="radio" name="tunnel" checked={tunnel === "full"} onChange={() => setTunnel("full")} />Full</label>
-        <label className="flex items-center gap-2"><input type="radio" name="tunnel" checked={tunnel === "split"} onChange={() => setTunnel("split")} />Split</label>
-      </fieldset>
-      {tunnel === "split" ? (
-        <label className="flex flex-col gap-1" htmlFor="vpn-cidrs">
-          <span className="text-muted">CIDRs sent through the VPN, one per line</span>
-          <textarea id="vpn-cidrs" rows={4} value={cidrs} onChange={(e) => setCidrs(e.target.value)} className="max-w-md border border-line bg-bg px-2 py-1" />
-        </label>
-      ) : null}
-      <div>
-        <button type="submit" className="text-accent hover:text-fg disabled:opacity-50" disabled={disabled}>Save settings</button>
-        <span className="ml-3 text-muted">Existing devices keep their old config until re-issued.</span>
-      </div>
-    </form>
+    <Section label="Settings">
+      <form
+        aria-label="Settings"
+        className="flex flex-col gap-8"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!disabled) onSave({ dns: list(dns), tunnel, cidrs: list(cidrs) });
+        }}
+      >
+        <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-12">
+          <TextField
+            label="DNS servers, comma-separated"
+            value={dns}
+            onChange={(e) => setDns(e.target.value)}
+            className="lg:col-span-4"
+          />
+          <RadioGroup
+            legend="Tunnel"
+            value={tunnel}
+            onValueChange={(value) => setTunnel(value as Settings["tunnel"])}
+            options={[
+              { value: "full", label: "Full" },
+              { value: "split", label: "Split" },
+            ]}
+            className="lg:col-span-3"
+          />
+          {tunnel === "split" ? (
+            <TextArea
+              label="CIDRs sent through the VPN, one per line"
+              rows={4}
+              value={cidrs}
+              onChange={(e) => setCidrs(e.target.value)}
+              className="lg:col-span-5"
+            />
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <Button type="submit" disabled={disabled}>Save settings</Button>
+          <span className="tool-note">Existing devices keep their old config until re-issued.</span>
+        </div>
+      </form>
+    </Section>
   );
 }

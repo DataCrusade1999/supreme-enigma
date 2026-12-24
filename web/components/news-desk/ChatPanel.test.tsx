@@ -27,7 +27,7 @@ describe("ChatPanel", () => {
 
   it("opens and closes", () => {
     open();
-    expect(screen.getByRole("textbox", { name: "Question" })).toHaveAttribute("placeholder", "Each question is answered on its own.");
+    expect(screen.getByRole("textbox", { name: "Question" })).toHaveAccessibleDescription("Each question is answered on its own.");
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("textbox", { name: "Question" })).not.toBeInTheDocument();
   });
@@ -38,7 +38,7 @@ describe("ChatPanel", () => {
     askQuestion("How is industrial output doing?");
     expect(await screen.findByText("IIP grew 6.7% in July 2026.")).toBeInTheDocument();
     expect(screen.getByText("Reading IIP filters…")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /IIP growth/ })).toBeInTheDocument();
+    expect(screen.getByRole("figure", { name: "IIP growth" })).toBeInTheDocument();
     const [, init] = vi.mocked(fetch).mock.calls[0] as unknown as [string, RequestInit];
     expect(JSON.parse(init.body as string)).toEqual({ question: "How is industrial output doing?" });
   });
@@ -93,6 +93,39 @@ describe("ChatPanel", () => {
       unit: "%",
     });
     expect(screen.getByText("Pinned. It fills in on the next Refresh.")).toBeInTheDocument();
+  });
+
+  it("says in words why a question was refused", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "quota_exhausted" }), { status: 403 })));
+    open();
+    askQuestion("IIP?");
+    expect(await screen.findByText("You've used every run your grant allowed.")).toBeInTheDocument();
+  });
+
+  it("offers to sign in again when the session has ended, for a question and for a pin", async () => {
+    const signedOut = () => new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url === "/api/news-desk/ask" ? ndjson(ANSWER) : signedOut())));
+    open();
+    askQuestion("IIP?");
+    fireEvent.click(await screen.findByRole("button", { name: "Pin" }));
+    expect(await screen.findByRole("link", { name: "Sign in again" })).toBeInTheDocument();
+
+    vi.stubGlobal("fetch", vi.fn(async () => signedOut()));
+    askQuestion("CPI?");
+    await waitFor(() => expect(screen.getAllByRole("link", { name: "Sign in again" })).toHaveLength(2));
+  });
+
+  it("says in words why a pin was refused", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url === "/api/news-desk/ask" ? ndjson(ANSWER) : new Response(JSON.stringify({ error: "no_tool_grant" }), { status: 403 }),
+      ),
+    );
+    open();
+    askQuestion("IIP?");
+    fireEvent.click(await screen.findByRole("button", { name: "Pin" }));
+    expect(await screen.findByText("You don't have access to that tool yet.")).toBeInTheDocument();
   });
 
   it("says why a pin failed", async () => {

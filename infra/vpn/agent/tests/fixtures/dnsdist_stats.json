@@ -39,7 +39,7 @@
   "latency-doq-avg10000": 0,
   "latency-doq-avg1000000": 0,
   "latency-dot-avg100": 0,
-  "latency-dot-avg1000": 0,
+  "latency-dot-avg1000": 14412.648,
   "latency-dot-avg10000": 0,
   "latency-dot-avg1000000": 0,
   "latency-slow": 0,

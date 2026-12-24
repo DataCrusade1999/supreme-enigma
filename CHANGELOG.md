@@ -7,6 +7,104 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Added
+
+- An email whenever a Parameter Store parameter is created, changed or deleted in
+  any of the three AWS accounts (#669).
+- Dev's and stage's account stacks publish the values their app stacks need as
+  Parameter Store parameters, so those can stop reading the whole state (#668).
+
+### Changed
+
+- Terraform reads its secrets from each account's Parameter Store instead of GitHub
+  secrets and local files, and only the Terraform and administrator roles can
+  decrypt them (#666).
+- The Lambda image is built once, on `dev`, and signed. Stage and production check
+  the signature and run the same image, byte for byte; each branch used to build
+  its own (#670).
+- The site uses the riso-tape design system's colours, fonts and breakpoints
+  (#680, #672).
+- Blog posts and newsletter issues have the site's look: a drawing beside the
+  title, plain ground under the text, and a style for everything a post can hold,
+  tables included. Posts link the newer and the older one and have the email
+  sign-up beside them, as issues did. The lists show the newest entry on its own
+  above the others, and dates are written out (#701).
+- New tools list, sign-in page and DNS, VPN, News Desk and Money Planner pages.
+  Each tool opens with a banner of its own, and the sign-in page is a door:
+  ajar before signing in, shut after a failed sign-in, on its chain while
+  access is being decided, locked without it, and opening once signed in.
+  Desktops that can run it get the door and the tools' objects in 3D (#690),
+  and the light from the open door spreads over the whole page and the bar at the top (#694).
+- BGM Looper, Access, Resume admin and Newsletter admin have the same header and
+  banner as the other tools. BGM Looper fills its waveform in as the track plays,
+  Access lists grants in a table, Resume admin says how a publish went beside the
+  button, and its preview shows the resume as the public page will (#698).
+- DNS, VPN, Ask MoSPI and Money Planner draw their numbers with riso-tape's
+  charts. The planner has a new one, the balance until the day the money is
+  there (#690).
+- New home page: a harbour with a building for each project, three buoys for
+  the steps a change goes through, and the release that is out. It is drawn
+  flat, and in 3D on desktops that can run it (#688).
+- The bar at the top is white in light mode and blue in dark mode on every page
+  with the new look, and all of it stays in view while the page scrolls (#692).
+  On the pages with the door it is pale blue in dark mode (#694).
+- The project, about, contact, resume, newsletter and blog pages open with a
+  drawing on the harbour's quay or in its sea, and have sections in the site's
+  colours. The sign-up at the end of the home page stands by the same sea (#696).
+- Pages are 1280px wide at most, and the home page's first screen fits the
+  window it is in (#688).
+- New header, footer and project, about, contact, resume and newsletter pages:
+  white paper in light mode (#685), pale blue in dark mode (#694). The footer is
+  dark blue in both and links to riso-tape, the design system the site is made with (#688).
+- The projects page lists this website, riso-tape and the private network
+  beside BGM Looper, each with its own details (#677).
+- A first visit follows the device's light or dark setting; it was always
+  dark. A saved choice still wins (#680).
+
+### Removed
+
+- The sample blog post. The blog says "Nothing here yet." until the first real
+  one (#688), and is in the menu only once there is one (#692).
+- The sample newsletter issue (#692).
+
+### Fixed
+
+- The tools say in words why a request was refused, such as a used-up or expired
+  grant, instead of showing a code or "Processing failed". BGM Looper links to
+  where to ask for more, and News Desk shows a failed refresh or removal in a
+  toast (#707).
+- VPN's errors are sentences instead of codes such as `full` and `conflict`.
+  Access, VPN and DNS say why their data couldn't be loaded, and every tool links
+  to the sign-in page, in a new tab, when the session has ended (#710).
+- BGM Looper stops and says so when storage refuses the upload. It went on to
+  the processing step, which used up one of a member's grants and showed the
+  wrong error. Access shows an error when its list or a change fails to reach
+  the server; it said "Loading…" for ever, or nothing (#700).
+- A picture added to a post or an issue in the content editor shows on the page
+  and in the email. It was saved where the site doesn't serve it, and an email
+  needs the full address, which links to the site's own pages now get too (#703).
+- A wrong address shows a page of the site, with the menu and a way home, not
+  Next.js's own (#692).
+- The names under "Things I run" are underlined, the paper reaches the bottom
+  of the sign-in pages, and creases are fewer and fainter where there is text
+  to read (#692).
+- `/tools/newsletter-admin` lists and sends issues on the deployed site; the
+  `content/` folder wasn't packed with the pages that read it after the build
+  (#688).
+- The `ops.sh` menu numbers run 1 to 20 in the order shown; the Private DNS
+  entries were numbered 18 to 20 but listed after Pi-hole (10).
+- `/tools/dns` shows the average response time of DNS over TLS queries; it
+  showed dnsdist's UDP average, mostly Pi-hole's own upstream lookups (#663).
+  Reaches the VM with `deploy-agent.sh`.
+- A VPN device added or re-issued right after the VM is rebuilt gets the new
+  server key and endpoint; the config was built from the dashboard's last
+  poll, up to 15 seconds old (#642).
+
+### Security
+
+- `semver` is updated to 6.3.2 and 7.8.6, which fix slow parsing of crafted
+  version ranges (GHSA-rfgr-cjwv-66j6, #682).
+
 ## [1.18.0] - 2026-12-07
 
 ### Added

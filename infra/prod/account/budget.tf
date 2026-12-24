@@ -7,7 +7,7 @@ resource "aws_sns_topic" "budget_alerts" {
 resource "aws_sns_topic_subscription" "budget_alerts_email" {
   topic_arn = aws_sns_topic.budget_alerts.arn
   protocol  = "email"
-  endpoint  = var.alert_email
+  endpoint  = data.aws_ssm_parameter.terraform["alert_email"].value
 }
 
 resource "aws_sns_topic_policy" "budget_alerts" {
@@ -42,14 +42,13 @@ resource "aws_sns_topic_policy" "budget_alerts" {
         }
       },
       {
-        # EventBridge rules that alert here, such as the #378 account-activity rules.
         Sid       = "EventBridgePublish"
         Effect    = "Allow"
         Principal = { Service = "events.amazonaws.com" }
         Action    = "SNS:Publish"
         Resource  = aws_sns_topic.budget_alerts.arn
         Condition = {
-          StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id }
+          ArnEquals = { "aws:SourceArn" = aws_cloudwatch_event_rule.parameter_changes.arn }
         }
       }
     ]
@@ -83,5 +82,36 @@ resource "aws_budgets_budget" "project" {
     threshold_type            = "PERCENTAGE"
     notification_type         = "ACTUAL"
     subscriber_sns_topic_arns = [aws_sns_topic.budget_alerts.arn]
+  }
+}
+
+# --- Parameter Store changes (#669): an email whenever a parameter is created, changed,
+#     relabelled or deleted in this account. EventBridge charges nothing for AWS service
+#     events, and a rule doesn't count against the 10 free CloudWatch alarms. ---
+
+resource "aws_cloudwatch_event_rule" "parameter_changes" {
+  name        = "${var.project_name}-parameter-changes"
+  description = "Any Parameter Store change in this account"
+
+  event_pattern = jsonencode({
+    source        = ["aws.ssm"]
+    "detail-type" = ["Parameter Store Change"]
+  })
+}
+
+resource "aws_cloudwatch_event_target" "parameter_changes" {
+  rule = aws_cloudwatch_event_rule.parameter_changes.name
+  arn  = aws_sns_topic.budget_alerts.arn
+
+  input_transformer {
+    input_paths = {
+      name      = "$.detail.name"
+      operation = "$.detail.operation"
+      time      = "$.time"
+      account   = "$.account"
+    }
+    # Not jsonencode(): it writes < and > as \u003c and \u003e, which EventBridge
+    # doesn't read as placeholders.
+    input_template = "\"Parameter Store, production (<account>): <operation> <name> at <time>. If neither you nor a Terraform run did this, look it up in CloudTrail.\""
   }
 }

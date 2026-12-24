@@ -12,7 +12,7 @@ vi.mock("../../../lib/decode-audio", () => ({ decodePeaks }));
 
 // CommandBar (rendered here because the tool sits outside the (site) group)
 // calls useRouter, which has no app router mounted under jsdom.
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/tools/bgm-looper" }));
 
 const RESULT = {
   downloadUrl: "https://s3/download",
@@ -76,6 +76,42 @@ describe("BGM Looper page", () => {
     await waitFor(() => {
       expect(document.querySelectorAll("[data-bar]")).toHaveLength(RESULT.peaks.length);
     });
+  });
+
+  it("jumps to where the waveform is clicked", async () => {
+    render(<Home />);
+    chooseFile();
+    await waitFor(() => expect(document.querySelector("audio")).toBeInTheDocument());
+    const audio = document.querySelector("audio")!;
+    Object.defineProperty(audio, "duration", { value: 100 });
+    const wave = document.querySelector("[data-bar]")!.parentElement!;
+    vi.spyOn(wave, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 100));
+
+    fireEvent.click(wave, { clientX: 120 });
+
+    expect(audio.currentTime).toBe(60);
+    expect(document.querySelectorAll("[data-played]")).toHaveLength(3);
+  });
+
+  it("marks the step that is running and the ones that are done", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ key: "uploads/abc.mp3", uploadUrl: "https://s3/upload" }),
+        })
+        .mockResolvedValueOnce({ ok: true })
+        .mockReturnValueOnce(new Promise(() => {})),
+    );
+    render(<Home />);
+    chooseFile();
+
+    const bar = await screen.findByRole("progressbar", { name: "Looping the track, step 3 of 3" });
+    expect(bar).toBeInTheDocument();
+    expect(screen.getByText("Running").closest("li")).toHaveAttribute("aria-current", "step");
+    expect(screen.getAllByText("Done")).toHaveLength(2);
   });
 
   it("reports what the pipeline decided", async () => {
@@ -235,6 +271,76 @@ describe("BGM Looper page", () => {
     // The upload succeeded before processing failed, so the file IS in the
     // bucket — the copy has to say when it goes away, not that nothing was kept.
     expect(screen.getByRole("alert")).toHaveTextContent(/deleted within 24 hours/i);
+  });
+
+  it("stops at an upload that storage refuses, without using up a grant", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ key: "uploads/abc.mp3", uploadUrl: "https://s3/upload" }),
+      })
+      .mockResolvedValueOnce({ ok: false, status: 403 })
+      .mockResolvedValueOnce({ ok: true, json: async () => RESULT });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<Home />);
+    chooseFile();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The upload was rejected by storage.");
+    expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain("/api/looper/process");
+  });
+
+  /** Refuses the given request (0: the upload link, 2: processing) with a code from the proxy. */
+  function refuseAt(call: number, error: string, status = 403) {
+    const answers: unknown[] = [
+      { ok: true, json: async () => ({ key: "uploads/abc.mp3", uploadUrl: "https://s3/upload" }) },
+      { ok: true },
+    ];
+    answers[call] = { ok: false, status, json: async () => ({ error }) };
+    const fetchMock = vi.fn();
+    answers.forEach((answer) => fetchMock.mockResolvedValueOnce(answer));
+    vi.stubGlobal("fetch", fetchMock);
+  }
+
+  it.each([
+    [0, "quota_exhausted", "You've used every run your grant allowed."],
+    [2, "quota_exhausted", "You've used every run your grant allowed."],
+    [2, "grant_expired", "Your grant for that has expired."],
+  ])("says why request %i was refused with %s, and how to ask for more", async (call, code, message) => {
+    refuseAt(call, code);
+    render(<Home />);
+    chooseFile();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(message);
+    expect(alert).not.toHaveTextContent(code);
+    expect(alert).toHaveTextContent("To ask for it, write to");
+    expect(screen.getByRole("link", { name: "access@ashutosh-pandey.com" }).getAttribute("href")).toContain(
+      "subject=Access%20request%3A%20BGM%20Looper%20looper%3Aprocess",
+    );
+    expect(screen.queryByRole("button", { name: /try this file again/i })).not.toBeInTheDocument();
+  });
+
+  it("links to the sign-in page and keeps the file when the session has ended", async () => {
+    refuseAt(0, "unauthorized", 401);
+    render(<Home />);
+    chooseFile();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("You've been signed out.");
+    const link = screen.getByRole("link", { name: "Sign in again" });
+    expect(link).toHaveAttribute("href", "/login?next=/tools/bgm-looper");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("button", { name: /try this file again/i })).toBeInTheDocument();
+  });
+
+  it("offers the file again when access couldn't be checked", async () => {
+    refuseAt(2, "authorization_unavailable", 503);
+    render(<Home />);
+    chooseFile();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Access can't be checked right now.");
+    expect(screen.getByRole("button", { name: /try this file again/i })).toBeInTheDocument();
   });
 
   it("offers the failed file again after an error", async () => {

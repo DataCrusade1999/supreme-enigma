@@ -11,18 +11,19 @@ Per-resource detail and the reasoning behind each quirk is in
 ## Prerequisites
 
 - Shared prerequisites in [README.md](README.md#shared-prerequisites).
-- Six stacks in three accounts, each with its own state and its own gitignored
-  `terraform.tfvars` (copy that directory's `terraform.tfvars.example`):
+- Six stacks in three accounts, each with its own state. The secrets come from
+  the account's Parameter Store ([Store the secrets](#store-the-secrets)); the
+  `account` stacks take the rest from a gitignored `terraform.tfvars` (copy that
+  directory's `terraform.tfvars.example`):
   - Production, 223376380711, profile `personal`: `infra/prod/account` (the
-    one-of-each resources, applied from `main` only; seven required variables)
-    and `infra/prod/app` (main's bucket, Lambda, alarm and Vercel env vars;
-    only `vercel_api_token`).
+    one-of-each resources, applied from `main` only; `github_repo`,
+    `google_client_id`) and `infra/prod/app` (main's bucket, Lambda, alarm and
+    Vercel env vars; no variables to set).
   - Dev, 624586968135, profile `personal-dev`, and stage, 792682047320,
     profile `personal-stage`: `infra/<env>/account` (OIDC, CI roles,
-    ECR, SNS, SES, Cognito and Verified Permissions; `vercel_api_token`,
-    `alert_email`, `google_client_id`, `google_client_secret`) and
+    ECR, SNS, SES, Cognito and Verified Permissions; `google_client_id`) and
     `infra/<env>/app` (the bucket, Lambda, alarm, resume grant and
-    preview Vercel vars; only `vercel_api_token`). Each nonprod account keeps
+    preview Vercel vars; no variables to set). Each nonprod account keeps
     its state in its own `bgm-looper-tf-state-<account id>`.
 
   A fresh clone fails with `No value for required variable` until they are set.
@@ -32,6 +33,47 @@ Per-resource detail and the reasoning behind each quirk is in
   Terraform uses whatever the environment provides. Every provider sets
   `allowed_account_ids`, so the wrong profile fails with
   `AWS account ID not allowed` before changing anything.
+
+## Store the secrets
+
+Terraform reads four secrets from each account's Parameter Store, under
+`/bgm-looper/terraform/`: `vercel_api_token`, `openrouter_api_key`,
+`google_client_secret` and `alert_email`. They are stored by hand, never by
+Terraform. A stack whose parameter is missing fails its plan, so store all four
+before the first apply of a new account.
+
+Cap the OpenRouter key's spend in the OpenRouter dashboard; Terraform can't set
+that and the AWS budget doesn't cover it. `alert_email` gets the alarm emails and
+is the Cognito owner user. After an account's first apply, confirm the SNS
+subscription from its inbox, and on dev and stage the SES identity too.
+
+To store or rotate one, in each account that uses it (Git Bash; the value is
+not shown as you type, and the temporary file is deleted either way):
+
+```bash
+(
+  name=openrouter_api_key; profile=personal-dev
+  read -rsp "Value: " value; echo
+  file=$(cygpath -m "$(mktemp)"); trap 'rm -f "$file"' EXIT
+  jq -n --arg n "$name" --arg v "$value" \
+    '{Name: ("/bgm-looper/terraform/" + $n), Value: $v, Type: "SecureString", Overwrite: true}' > "$file"
+  aws ssm put-parameter --cli-input-json "file://$file" \
+    --profile "$profile" --region us-east-1
+)
+```
+
+Set the repository secret to the same value too, for example
+`gh secret set TF_VAR_OPENROUTER_API_KEY`, for as long as `terraform.yml` passes
+it. `stage` and `main` apply with the repository secrets until #666 has reached
+them, and the workflow uses `TF_VAR_ALERT_EMAIL` to hide the owner's address in
+public logs and comments.
+
+A new value reaches Vercel or Cognito on the stack's next apply. Dispatch it for
+each affected stack: `gh workflow run terraform.yml --ref dev -f stack=dev/app`.
+
+Only the Terraform roles and the administrator role can decrypt these
+parameters. The `protect-parameter-secrets` SCP in the `aws-org` repo enforces
+it, so an `-ro` profile gets `AccessDeniedException`.
 
 ## Plan before every merge
 
@@ -53,7 +95,7 @@ for s in prod/account:personal prod/app:personal \
          dev/account:personal-dev dev/app:personal-dev \
          stage/account:personal-stage stage/app:personal-stage; do
   d=${s%%:*}; p=${s##*:}
-  (cd infra/$d && AWS_PROFILE=$p terraform init -input=false && AWS_PROFILE=$p terraform plan -var-file=terraform.tfvars)
+  (cd infra/$d && AWS_PROFILE=$p terraform init -input=false && AWS_PROFILE=$p terraform plan)
 done
 ```
 
@@ -104,7 +146,7 @@ From the directory of the stack that changed, under that stack's profile:
 
 ```bash
 cd infra/dev/app   # or infra/prod/account, infra/prod/app, infra/<env>/account
-AWS_PROFILE=personal-dev terraform apply -var-file=terraform.tfvars
+AWS_PROFILE=personal-dev terraform apply
 ```
 
 When a change touches both stacks of one account, apply the base first:
@@ -149,6 +191,7 @@ Healthy (checked 2026-09-15):
 
 Dev and stage each have their own `bgm-looper-budget-alerts` topic, with an
 email subscription and no budget. It carries their Lambda's invocation alarm.
+All three topics also carry an email for every Parameter Store change (#669).
 Check those topics the same way, with that account's ARN
 (`arn:aws:sns:us-east-1:<account id>:bgm-looper-budget-alerts`) and
 `--profile personal-dev` or `personal-stage`.
@@ -171,7 +214,7 @@ for s in dev/app:personal-dev dev/account:personal-dev \
          stage/app:personal-stage stage/account:personal-stage \
          prod/app:personal prod/account:personal; do
   d=${s%%:*}; p=${s##*:}
-  (cd infra/$d && AWS_PROFILE=$p terraform destroy -var-file=terraform.tfvars)
+  (cd infra/$d && AWS_PROFILE=$p terraform destroy)
 done
 ```
 
@@ -267,12 +310,12 @@ A bare `terraform apply` will not work. The order:
    with the IDs written down before it:
 
    ```bash
-   terraform import -var-file=terraform.tfvars 'vercel_dns_record.zoho_mx["10"]' <team_id>/<record_id>
+   terraform import 'vercel_dns_record.zoho_mx["10"]' <team_id>/<record_id>
    ```
 
    and the same for `zoho_mx["20"]`, `zoho_mx["50"]`, `zoho_verification`,
    `zoho_dkim`, `apex_spf` and `dmarc`. Import evaluates the configuration, so
-   without `-var-file` it stops on the stack's seven required variables. An
+   it needs the stored secrets and `terraform.tfvars` in place. An
    apply with these records out of state creates a second `v=spf1` TXT at the
    apex, a permerror that gets the domain's mail rejected, plus duplicate MX
    records and a second `_dmarc` TXT, which receivers treat as no DMARC policy.
@@ -285,7 +328,11 @@ A bare `terraform apply` will not work. The order:
    In any of the three, the first pass can stop at `SES identity … is not
    verified for sending yet` while DKIM verifies. Wait a few minutes and run
    the same pass again.
-3. Push each branch so CI builds and pushes an image into that account's ECR.
+3. Push each branch, `dev`, then `stage`, then `main`, so CI copies the image into
+   that account's ECR. GHCR keeps every image and signature through a teardown;
+   `dev` builds one only if this content has none. `main` needs the signature
+   `stage` gives after updating its function: if this content never ran on
+   `stage`, apply `infra/stage/app` (step 4) and rerun `stage`'s `deploy` first.
 4. `infra/prod/app`, `infra/dev/app`, `infra/stage/app`.
 
 The step that catches people is `bootstrap_image_tag` in `infra/prod/app/main.tf`

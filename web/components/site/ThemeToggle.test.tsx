@@ -1,7 +1,7 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeToggle } from "./ThemeToggle";
-import { COMMANDS } from "../../lib/site/commands";
+import { setTheme } from "../../lib/site/theme";
 
 describe("ThemeToggle", () => {
   beforeEach(() => {
@@ -9,56 +9,25 @@ describe("ThemeToggle", () => {
     localStorage.clear();
   });
 
-  it("names the mode the click will produce, not the current one", () => {
+  // CSS shows one of the two from the class on <html>, so the label is right in
+  // the server's HTML. e2e/theme.spec.ts checks which one is visible.
+  it("carries both labels, for CSS to pick from", () => {
     render(<ThemeToggle />);
-    expect(screen.getByRole("button")).toHaveAttribute(
-      "aria-label",
-      "Switch to light mode",
-    );
-
-    document.documentElement.classList.remove("dark");
-    render(<ThemeToggle />);
-    expect(screen.getAllByRole("button")[1]).toHaveAttribute(
-      "aria-label",
-      "Switch to dark mode",
-    );
+    expect(screen.getByText("Day")).toHaveClass("theme-dark-only");
+    expect(screen.getByText("Night")).toHaveClass("theme-light-only");
   });
 
-  it("switches from dark to light and persists the choice", () => {
+  it("switches from the theme the page is in, and saves the choice", () => {
     render(<ThemeToggle />);
-    fireEvent.click(screen.getByRole("button"));
+    const button = screen.getByRole("button");
 
-    expect(document.documentElement.classList.contains("dark")).toBe(false);
+    fireEvent.click(button);
+    expect(document.documentElement).not.toHaveClass("dark");
     expect(localStorage.getItem("theme")).toBe("light");
-  });
 
-  it("switches back from light to dark", () => {
-    document.documentElement.classList.remove("dark");
-    render(<ThemeToggle />);
-    fireEvent.click(screen.getByRole("button"));
-
-    expect(document.documentElement.classList.contains("dark")).toBe(true);
-    expect(localStorage.getItem("theme")).toBe("dark");
-  });
-
-  it("stays in sync when the theme is changed externally via a command-bar command", () => {
-    render(<ThemeToggle />);
-    expect(screen.getByRole("button")).toHaveAccessibleName("Switch to light mode");
-
-    const theme = COMMANDS.find((command) => command.id === "theme");
-    act(() => theme?.run({ push: vi.fn() }));
-
-    expect(screen.getByRole("button")).toHaveAccessibleName("Switch to dark mode");
-    expect(document.documentElement.classList.contains("dark")).toBe(false);
-  });
-
-  it("transitions the rotation, not just the opacity, on the interaction curve", () => {
-    // Tailwind v4 compiles `rotate-0`/`-rotate-90` to the standalone `rotate`
-    // property, not to `transform`, so `rotate` has to be named in the
-    // arbitrary transition list or the icon swap snaps instead of turning.
-    const { container } = render(<ThemeToggle />);
-    for (const icon of Array.from(container.querySelectorAll("svg"))) {
-      expect(icon).toHaveClass("transition-[opacity,rotate]");
-    }
+    // Something else, such as the command bar, changes it in between.
+    act(() => setTheme("dark"));
+    fireEvent.click(button);
+    expect(document.documentElement).not.toHaveClass("dark");
   });
 });

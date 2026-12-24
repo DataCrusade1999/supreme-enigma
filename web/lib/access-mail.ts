@@ -5,15 +5,7 @@ import type { Grant } from "./authz/grants";
 import { GRANTS, TOOLS, toolHref } from "./route-gate";
 import { formatUntil, formatUses } from "./access-format";
 import { renderEmail, type EmailParts } from "./access-mail-layout";
-
-/** The host these emails link to and name: production's domain, dev's and stage's
- * own subdomains, and a feature-branch preview's deployment URL (#541). */
-function siteHost(): string {
-  if (process.env.VERCEL_ENV !== "preview") return "ashutosh-pandey.com";
-  const branch = process.env.VERCEL_GIT_COMMIT_REF;
-  if (branch === "dev" || branch === "stage") return `${branch}.ashutosh-pandey.com`;
-  return process.env.VERCEL_URL ?? "ashutosh-pandey.com";
-}
+import { siteHost } from "./site/host";
 
 let client: SESv2Client | null = null;
 const ses = () => (client ??= new SESv2Client({ region: process.env.APP_AWS_REGION!, ...awsCredentials() }));

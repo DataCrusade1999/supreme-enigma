@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>B3, dark mode</title>
+<script src="./support.js"></script>
+<script src="harbour.min.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&amp;family=Shrikhand&amp;display=swap">
+<style>
+body{margin:0}
+.pg{--bg:#ffffff;--ink:#0a0a0f;--ink2:#c21a00;--name:#d91e00;--blue:#2b2b33;--pink:#ff4326;--dark:#0a0a0f;--glass:#0a0a0f;--disc:#ffc400;--quay:#0a0a0f;--sea:#0a0a0f;--beam:0;--mix:multiply;--wear:.85}
+.pg[data-mode="night"]{--bg:#0c2269;--ink:#f1f2ee;--ink2:#91c1db;--name:#f1f2ee;--dark:#91c1db;--glass:#f1f2ee;--disc:#ff4326;--quay:#142254;--sea:#0a337a;--beam:1;--mix:normal;--wear:.35}
+a{color:var(--ink);text-decoration-thickness:3px;text-underline-offset:6px}a:hover{color:var(--ink2);text-decoration-color:#ff4326}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.town{display:grid;overflow:hidden;grid-template-columns:repeat(4,minmax(0,1fr))}@media (max-width:960px){.town{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:560px){.town{grid-template-columns:minmax(0,1fr)}.sign{padding-inline:16px!important}}
+.plot{display:flex;flex-direction:column;color:#ffffff;text-decoration:none}
+.plot:focus-visible{outline-offset:-6px;outline-color:#ff4326}
+.sign{transition:background-color 110ms}.plot:hover .sign{background:#ff4326;color:#0a0a0f}
+.plot svg.b{transition:transform 110ms}.plot:hover svg.b{transform:translateY(-6px)}
+.wheel{transform-box:fill-box;transform-origin:center;animation:turn 60s linear infinite}@keyframes turn{to{transform:rotate(360deg)}}
+.ship{animation:bob 5s ease-in-out infinite alternate}@keyframes bob{from{transform:translateY(0) rotate(-1deg)}to{transform:translateY(5px) rotate(1deg)}}
+@media (prefers-reduced-motion:reduce){.wheel,.ship{animation:none}.sign,.plot svg.b{transition:none}}
+.pg a.plot:hover, .pg a.plot:hover .sign, .pg a.plot:hover .sign * { color: #ffffff } .pg a.plot:hover strong { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 5px }
+.paper{position:absolute;inset:0;pointer-events:none;z-index:3}
+.crease{background:url(@@crease.webp@@) center top/max(100%,900px) auto repeat-y}
+.grain{background:url(@@grain-one.webp@@) 0 0/520px}
+.tooth{background:url(@@tooth.webp@@) 0 0/520px}
+
+.wear{opacity:var(--wear);background:url(@@crumpled-wear.webp@@) center top/max(100%,900px) auto repeat-y}
+.pg h2,.sign>*,ol li>*,form,p,.pg header{position:relative;z-index:4}
+.pg{--s1:#ffc400;--s2:#0a0a0f;--h1:#ffc400;--h2:#e02000}.pg[data-mode="night"]{--s1:#ff4326;--s2:#91c1db;--h1:#ff4326;--h2:#91c1db}
+.pg h1{text-shadow:.042em .042em 0 var(--s1),.084em .084em 0 var(--s2)}
+.pg h2{letter-spacing:.022em;text-shadow:.036em .036em 0 var(--h1),.072em .072em 0 var(--h2)}
+.pg #hs{--h1:#ff4326;--h2:#ffc400}.pg[data-mode="night"] #hs{--h2:#91c1db}
+.pg[data-mode="day"]{--wear:.7;--sea:#00695c}
+.pg[data-mode="night"]{--bg:#1a0be0;--ink:#ffffff;--ink2:#ffffff;--name:#ffffff;--blue:#ffc400;--dark:#ffffff;--glass:#fff0b8;--disc:#ff4326;--sea:#00695c;--beam:1;--mix:normal;--wear:.7;--s1:#ffc400;--s2:#0a0a0f}
+.pg[data-mode="night"] .sheet{--ink:#1a0be0;--ink2:#1a0be0;--h1:#ffc400;--h2:#ff4326;background:#ffffff;color:var(--ink)}
+.pg #hs,.pg[data-mode="night"] #hs{--h1:#ffc400;--h2:#0a0a0f}
+.pg .run,.pg .plot .sign,.pg a.plot:hover .sign{background:#ffc400!important;color:#0a0a0f}.pg a.plot:hover .sign *{color:#0a0a0f}.pg .run h2{--h1:#ffffff;--h2:#ff4326}
+.town{--mix:normal}@media not all and (min-width:900px) and (hover:hover) and (pointer:fine){.run{margin-top:32px}}
+.pg h1,.pg a:not(.plot),.pg li,.pg footer{position:relative;z-index:4}.pg form input{background:transparent!important}
+</style>
+</helmet>
+<div class="pg" data-mode="{{mode}}" style="position: relative; isolation: isolate; overflow: hidden; min-height: 100vh; background: var(--bg); color: var(--ink); font-family: 'Bricolage Grotesque', 'Trebuchet MS', sans-serif; font-size: 18px; line-height: 1.5">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; padding: 12px clamp(16px, 3.5vw, 64px); font-weight: 700">
+<nav aria-label="Primary" style="flex: 1 1 280px; display: flex; flex-wrap: wrap; gap: 0 28px">
+<a href="#projects" style="display: inline-flex; align-items: center; min-height: 44px">Projects</a>
+<a href="#writing" style="display: inline-flex; align-items: center; min-height: 44px">Blog</a>
+<a href="#newsletter" style="display: inline-flex; align-items: center; min-height: 44px">Newsletter</a>
+<a href="#resume" style="display: inline-flex; align-items: center; min-height: 44px">Resume</a>
+<a href="#about" style="display: inline-flex; align-items: center; min-height: 44px">About</a>
+<a href="#contact" style="display: inline-flex; align-items: center; min-height: 44px">Contact</a>
+</nav>
+<button type="button" onClick="{{toggle}}" style="min-height: 44px; padding: 0 16px; border: 2px solid var(--ink); border-radius: 6px; background: transparent; color: var(--ink); font: inherit; cursor: pointer">{{toggleLabel}}</button>
+</header>
+
+<section style="position: relative">
+<div style="position: relative; padding: 32px clamp(16px, 3.5vw, 64px) 0">
+<svg aria-hidden="true" viewBox="0 0 300 300" style="position: absolute; top: 10px; right: 7%; width: clamp(76px, 21vw, 340px)"><circle cx="150" cy="150" r="146" fill="var(--disc)"/></svg>
+<h1 style="position: relative; margin: 0; color: var(--name); font-family: Shrikhand, 'Bricolage Grotesque', sans-serif; font-size: clamp(28px, 10vw, 220px); font-weight: 400; line-height: 1.1; white-space: nowrap; mix-blend-mode: var(--mix)">Ashutosh Pandey</h1>
+<p ref="{{wordsRef}}" style="width: fit-content; position: relative; margin: 16px 0 0; font-size: clamp(22px, 2.1vw, 32px); font-weight: 700; line-height: 1.2">I build small tools, check every change and keep them running.</p>
+</div>
+<sc-if value="{{is3d}}" hint-placeholder-val="{{ true }}"><div style="height: clamp(420px, 44vw, 860px)"></div><canvas ref="{{heroRef}}" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none"></canvas></sc-if>
+</section>
+
+<section id="projects" aria-labelledby="hp" style="position: relative">
+<div class="run" style="padding: 28px clamp(16px, 3.5vw, 64px) 4px"><h2 id="hp" style="margin: 0; font-size: clamp(38px, 4.2vw, 64px); font-weight: 800; font-stretch: 75%; line-height: 1.05">Things I run</h2></div>
+<div class="town">
+
+<a class="plot" href="#site" onMouseEnter="{{look0}}" onMouseLeave="{{wide}}" onFocus="{{look0}}" onBlur="{{wide}}">
+<sc-if value="{{flat}}" hint-placeholder-val="{{ false }}"><svg class="b" aria-hidden="true" viewBox="0 0 360 380" preserveAspectRatio="xMidYMax meet" style="overflow: visible; display: block; width: 100%; height: clamp(230px, 26vw, 460px)">
+<path d="M112 106L-300 20V200zM128 106L1700 4V236z" fill="#91c1db" fill-opacity="0.3" style="opacity: var(--beam)"/>
+<path d="M88 380l14-240h36l14 240z" fill="#ff4326"/>
+<path d="M98 210l2-34h40l2 34zM93 292l2-36h50l2 36z" fill="var(--dark)"/>
+<path d="M84 128h72v14H84z" fill="var(--dark)"/><path d="M104 88h32v40h-32z" fill="var(--glass)"/><path d="M96 90q24-44 48 0z" fill="var(--blue)"/>
+<path d="M112 346h16v34h-16z" fill="#ffffff"/>
+<path d="M176 304h136v76H176z" fill="var(--blue)"/><path d="M164 306l36-44h88l36 44z" fill="var(--dark)"/>
+<path d="M196 326h26v26h-26zM264 326h26v26h-26z" fill="var(--glass)"/>
+</svg></sc-if>
+<span class="sign" style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 22px 24px 26px clamp(16px, 3.5vw, 64px); background: var(--quay)"><strong style="font-size: 28px; font-weight: 800; line-height: 1.1">This website</strong><span>Three copies in three accounts. A change has to pass on two before it reaches this one.</span></span>
+</a>
+
+<a class="plot" href="#riso-tape" onMouseEnter="{{look1}}" onMouseLeave="{{wide}}" onFocus="{{look1}}" onBlur="{{wide}}">
+<sc-if value="{{flat}}" hint-placeholder-val="{{ false }}"><svg class="b" aria-hidden="true" viewBox="0 0 360 380" preserveAspectRatio="xMidYMax meet" style="display: block; width: 100%; height: clamp(230px, 26vw, 460px)">
+<path d="M272 120h34v260h-34z" fill="#ff4326"/><path d="M266 112h46v16h-46zM272 160h34v14h-34z" fill="var(--dark)"/>
+<path d="M34 380V256l66-54v54l66-54v54l66-54v178z" fill="#ff4326" transform="translate(9 -7)"/>
+<path d="M34 380V256l66-54v54l66-54v54l66-54v178z" fill="var(--blue)" style="mix-blend-mode: var(--mix)"/>
+<path d="M56 284h40v30H56zM114 284h40v30h-40zM172 284h40v30h-40z" fill="var(--glass)"/>
+<path d="M108 336h52v44h-52z" fill="#ffffff"/>
+</svg></sc-if>
+<span class="sign" style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 22px 24px 26px; background: var(--quay)"><strong style="font-size: 28px; font-weight: 800; line-height: 1.1">riso-tape</strong><span>The design system behind this page. Every colour pair is checked and every release is signed.</span></span>
+</a>
+
+<a class="plot" href="#network" onMouseEnter="{{look2}}" onMouseLeave="{{wide}}" onFocus="{{look2}}" onBlur="{{wide}}">
+<sc-if value="{{flat}}" hint-placeholder-val="{{ false }}"><svg class="b" aria-hidden="true" viewBox="0 0 360 380" preserveAspectRatio="xMidYMax meet" style="display: block; width: 100%; height: clamp(230px, 26vw, 460px)">
+<path d="M128 78a34 34 0 0 1 0-48M192 78a34 34 0 0 0 0-48M108 96a62 62 0 0 1 0-84M212 96a62 62 0 0 0 0-84" fill="none" stroke="#ff4326" stroke-width="9"/>
+<circle cx="160" cy="54" r="13" fill="#ff4326"/>
+<path d="M160 66L104 380M160 66l56 314M143 162h34M130 236h60M116 312h88M143 162l47 74M177 162l-47 74M130 236l74 76M190 236l-74 76M116 312l100 68M204 312l-100 68" fill="none" stroke="var(--dark)" stroke-width="7"/>
+<path d="M230 304h100v76H230z" fill="var(--blue)"/><path d="M222 290h116v18H222z" fill="var(--dark)"/>
+<path d="M250 326h26v24h-26zM290 326h22v54h-22z" fill="var(--glass)"/>
+</svg></sc-if>
+<span class="sign" style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 22px 24px 26px; background: var(--quay)"><strong style="font-size: 28px; font-weight: 800; line-height: 1.1">Private network</strong><span>A VPN with its own encrypted DNS, and an alarm for when it stops answering.</span></span>
+</a>
+
+<a class="plot" href="#bgm-looper" onMouseEnter="{{look3}}" onMouseLeave="{{wide}}" onFocus="{{look3}}" onBlur="{{wide}}">
+<sc-if value="{{flat}}" hint-placeholder-val="{{ false }}"><svg class="b" aria-hidden="true" viewBox="0 0 360 380" preserveAspectRatio="xMidYMax meet" style="display: block; width: 100%; height: clamp(230px, 26vw, 460px)">
+<path d="M180 206L112 380M180 206l68 174M84 376h192" fill="none" stroke="var(--dark)" stroke-width="10"/>
+<g class="wheel"><circle cx="180" cy="206" r="112" fill="none" stroke="var(--blue)" stroke-width="11"/><path d="M180 94v224M68 206h224M101 127l158 158M259 127L101 285" stroke="var(--blue)" stroke-width="5"/>
+<g fill="#ff4326"><circle cx="180" cy="94" r="19"/><circle cx="180" cy="318" r="19"/><circle cx="68" cy="206" r="19"/><circle cx="292" cy="206" r="19"/><circle cx="101" cy="127" r="19"/><circle cx="259" cy="285" r="19"/><circle cx="259" cy="127" r="19"/><circle cx="101" cy="285" r="19"/></g></g>
+<circle cx="180" cy="206" r="15" fill="var(--dark)"/>
+</svg></sc-if>
+<span class="sign" style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 22px clamp(16px, 3.5vw, 64px) 26px 24px; background: var(--quay)"><strong style="font-size: 28px; font-weight: 800; line-height: 1.1">BGM Looper</strong><span>Turns a music track into one that loops without a seam.</span></span>
+</a>
+</div>
+</section>
+
+<section aria-labelledby="hs" style="background: var(--sea); color: #ffffff">
+<div style="background: var(--bg)"><sc-if value="{{is3d}}" hint-placeholder-val="{{ true }}"><canvas ref="{{shipRef}}" aria-hidden="true" style="display: block; width: 100%; height: clamp(340px, 34vw, 640px)"></canvas></sc-if></div>
+<div style="padding: 28px clamp(16px, 3.5vw, 64px) 48px">
+<h2 id="hs" style="margin: 0; font-size: clamp(38px, 4.2vw, 64px); font-weight: 800; font-stretch: 75%; line-height: 1.05">How a change ships</h2>
+<sc-if value="{{flat}}" hint-placeholder-val="{{ false }}"><svg class="ship" aria-hidden="true" viewBox="0 0 330 140" style="display: block; width: clamp(200px, 24vw, 350px)">
+<path d="M52 56h44v34H52zM146 56h44v34h-44zM99 20h44v34H99z" fill="#ff4326"/><path d="M99 56h44v34H99zM193 56h44v34h-44z" fill="#ffc400"/><path d="M52 20h44v34H52zM146 20h44v34h-44z" fill="#ffffff"/>
+<path d="M250 34h44v56h-44z" fill="#ffffff"/><path d="M258 44h28v12h-28z" fill="#0a0a0f"/><path d="M264 10h14v24h-14z" fill="#ff4326"/>
+<path d="M14 92h304l-30 44H40z" fill="#0a0a0f"/><path d="M20 101h292l-7 10H27z" fill="#ff4326"/>
+</svg></sc-if>
+<ol style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 24px 32px; margin: 20px 0 0; padding: 0; list-style: none">
+<sc-for list="{{stops}}" as="s" hint-placeholder-count="3">
+<li onMouseEnter="{{s.go}}" onMouseLeave="{{s.back}}" style="display: grid; grid-template-columns: 36px 1fr; gap: 0 14px; padding-top: 18px; border-top: 4px dotted #ffffff"><svg aria-hidden="true" width="36" height="50" viewBox="0 0 36 50"><path d="M15 2h6v14h-6zM11 14h14l7 26H4z" fill="#ff4326"/><path d="M8.300 24h19.400l2.200 8H6.100z" fill="#ffffff"/><path d="M0 40h36v6H0z" fill="#0a0a0f"/></svg><span><strong style="display: block; font-size: 24px; line-height: 1.2">{{s.name}}</strong>{{s.text}}</span></li>
+</sc-for>
+</ol>
+</div>
+</section>
+
+<div class="sheet" style="display: flex; flex-wrap: wrap; gap: 48px 72px; padding: 56px clamp(16px, 3.5vw, 64px) 64px">
+<section id="writing" aria-labelledby="hw" style="flex: 7 1 460px; min-width: 0">
+<h2 id="hw" style="margin: 0 0 12px; font-size: clamp(38px, 4.2vw, 64px); font-weight: 800; font-stretch: 75%; line-height: 1.05">Writing</h2>
+<ul style="display: grid; gap: 18px; margin: 0; padding: 0; list-style: none">
+<li><a href="#post" style="font-size: 26px; font-weight: 800; line-height: 1.2">[POST TITLE]</a><span style="display: block; color: var(--ink2)">[DATE]</span></li>
+<li><a href="#post" style="font-size: 26px; font-weight: 800; line-height: 1.2">[POST TITLE]</a><span style="display: block; color: var(--ink2)">[DATE]</span></li>
+</ul>
+</section>
+<section id="newsletter" aria-labelledby="hn" style="flex: 5 1 340px; min-width: 0">
+<h2 id="hn" style="margin: 0 0 12px; font-size: clamp(38px, 4.2vw, 64px); font-weight: 800; font-stretch: 75%; line-height: 1.05">New posts by email</h2>
+<form>
+<label for="em" style="display: block; margin-bottom: 8px; font-weight: 700">Email</label>
+<div style="display: flex; flex-wrap: wrap; gap: 12px"><input id="em" type="email" autocomplete="email" style="box-sizing: border-box; flex: 1 1 220px; min-width: 0; min-height: 50px; padding: 0 14px; border: 2px solid var(--ink); border-radius: 6px; background: #ffffff; color: #0a0a0f; font: inherit"><button type="button" style="min-height: 50px; padding: 0 22px; border: 2px solid var(--ink); border-radius: 6px; background: #ff4326; color: #0a0a0f; font: inherit; font-weight: 800; cursor: pointer">Subscribe</button></div>
+</form>
+</section>
+</div>
+
+<footer style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 28px; padding: 14px clamp(16px, 3.5vw, 64px); font-size: 16px">
+<span>© 2026 Ashutosh Pandey</span>
+<span style="display: flex; flex-wrap: wrap; gap: 0 24px"><a href="#source" style="display: inline-flex; align-items: center; min-height: 44px">Source</a><a href="#changelog" style="display: inline-flex; align-items: center; min-height: 44px">Changelog</a><a href="#tools" style="display: inline-flex; align-items: center; min-height: 44px">Sign in</a></span>
+</footer>
+<div class="paper wear" aria-hidden="true"></div>
+<div class="paper tooth" aria-hidden="true"></div>
+<div class="paper crease" aria-hidden="true"></div>
+<div class="paper grain" aria-hidden="true"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2240}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { night: true, is3d: innerWidth >= 900 && !!window.WebGL2RenderingContext };
+this.heroRef = (el) => { this.hero = el; };
+this.shipRef = (el) => { this.voyage = el; };
+this.wordsRef = (el) => { this.words = el; };
+}
+componentDidMount() {
+if (this.state.is3d) this.begin(0);
+}
+begin(tries) {
+if (this.gone) return;
+if (!window.Harbour || !this.hero || !this.voyage) {
+if (tries > 60) this.setState({ is3d: false });
+else setTimeout(() => this.begin(tries + 1), 100);
+return;
+}
+try {
+this.scene = window.Harbour.mount({ hero: this.hero, voyage: this.voyage, words: this.words, inks: {"day": {"pink": ["#ff4326", "#0a0a0f"], "blue": ["#2b2b33", "#0a0a0f"], "dark": ["#0a0a0f", "#2b2b33"], "paper": ["#ffffff", "#2b2b33"], "sky": ["#1a0be0", "#0a0a0f"], "glass": ["#0a0a0f", "#0a0a0f"], "quay": ["#ffffff", "#0a0a0f"], "sea": ["#00695c", "#003f38"], "foam": ["#ffffff", "#ffffff"]}, "night": {"pink": ["#ff4326", "#0a0a0f"], "blue": ["#ffc400", "#0a0a0f"], "dark": ["#0a0a0f", "#4a4a5c"], "steel": ["#ff4326", "#0a0a0f"], "paper": ["#ffffff", "#1a0be0"], "sky": ["#8b9bff", "#0a0a0f"], "glass": ["#fff0b8", "#fff0b8"], "quay": ["#ffffff", "#0a0a0f"], "sea": ["#00695c", "#003f38"], "foam": ["#ffffff", "#ffffff"], "beam": ["#ffffff", "#ffffff"]}}, still: matchMedia('(prefers-reduced-motion: reduce)').matches });
+if (this.state.night) this.scene.night(true);
+} catch (e) { this.setState({ is3d: false }); }
+}
+componentWillUnmount() { this.gone = true; if (this.scene) this.scene.dispose(); }
+look(i) { if (this.scene) this.scene.focus(i); }
+sail(i) { if (this.scene) this.scene.sail(i); }
+renderVals() {
+const { night, is3d } = this.state;
+return {
+is3d, flat: !is3d, heroRef: this.heroRef, shipRef: this.shipRef, wordsRef: this.wordsRef,
+mode: night ? 'night' : 'day',
+toggleLabel: night ? 'Day' : 'Night',
+toggle: () => { if (this.scene) this.scene.night(!night); this.setState({ night: !night }); },
+look0: () => this.look(0), look1: () => this.look(1), look2: () => this.look(2), look3: () => this.look(3), wide: () => this.look(-1),
+stops: [
+{ name: 'dev', text: 'Scanned, linted and tested.' },
+{ name: 'stage', text: 'Used by hand, then tested again on Windows and macOS.' },
+{ name: 'main', text: 'v1.18.0, out since 7 December 2026.' }
+].map((s, i) => ({ ...s, go: () => this.sail(i), back: () => this.sail(2) }))
+};
+}
+}
+</script>
+</body>
+</html>

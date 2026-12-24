@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import ToolsPage from "./page";
 import { TOOLS } from "../../lib/route-gate";
 
@@ -21,6 +21,9 @@ vi.mock("../../lib/authz/my-grants", () => ({
 // An async server component: resolve its JSX first, then render (TESTING.md).
 const hub = (query: Record<string, string> = {}) => ToolsPage({ searchParams: Promise.resolve(query) });
 
+// The header's switch has a status line of its own.
+const inPage = () => within(screen.getByRole("main"));
+
 describe("ToolsPage", () => {
   it("renders the hub heading", async () => {
     render(await hub());
@@ -35,6 +38,11 @@ describe("ToolsPage", () => {
         tool.href,
       );
     }
+  });
+
+  it("stands one picture on the shelf for each tool", async () => {
+    const { container } = render(await hub());
+    expect(container.querySelectorAll(".tool-row > .tool-still")).toHaveLength(TOOLS.length);
   });
 
   it("prints each tool's blurb", async () => {
@@ -62,12 +70,12 @@ describe("ToolsPage", () => {
     ["failed", "The passkey was not added."],
   ])("reports passkey=%s", async (passkey, message) => {
     render(await hub({ passkey }));
-    expect(screen.getByRole("status")).toHaveTextContent(message);
+    expect(inPage().getByRole("status")).toHaveTextContent(message);
   });
 
   it("shows no passkey message otherwise", async () => {
     render(await hub({ passkey: "anything" }));
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(inPage().queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("lists only the tools visibleTools returns", async () => {

@@ -1,133 +1,178 @@
 "use client";
 
-import { useState } from "react";
+import {
+  Disclosure,
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+  TimeSeries,
+} from "@datacrusade1999/riso-tape/react";
+import { useState, type ReactNode } from "react";
 import type { AffordResult } from "../../lib/money-planner";
-import type { IsoDate } from "../../lib/money-planner-dates";
+import { parseIso, type IsoDate } from "../../lib/money-planner-dates";
+import { Card } from "../tools/Band";
 import { formatAway, formatInr, formatLongDate, formatShortDate } from "./format";
+
+type Timeline = Extract<AffordResult, { kind: "date" }>["timeline"];
 
 export function ResultPanel({
   result,
   targetName,
+  price,
+  net,
   today,
 }: {
   result: AffordResult;
   targetName: string;
+  price: number;
+  /** What is left over in an average month. */
+  net: number;
   today: IsoDate;
 }) {
-  const [showTimeline, setShowTimeline] = useState(false);
   const thing = targetName.trim() || "it";
 
-  if (result.kind === "invalid") {
-    return (
-      <div className="border border-line p-6">
-        <p className="text-xs uppercase tracking-[0.14em] text-muted">Not ready</p>
-        <ul className="mt-3 flex flex-col gap-1.5 text-sm text-fg">
-          {result.problems.map((problem) => (
-            <li key={problem}>{problem}</li>
-          ))}
-        </ul>
-      </div>
-    );
-  }
+  return (
+    <>
+      <Card kind="yellow">
+        <div className="flex flex-col gap-3">
+          <Answer result={result} thing={thing} today={today} />
+          {/* The number that explains every answer above. */}
+          {Number.isFinite(net) && <p className="tool-note">{formatInr(net)} spare a month, on average.</p>}
+        </div>
+      </Card>
+      {result.kind === "date" ? <BalanceChart timeline={result.timeline} price={price} today={today} /> : null}
+      {result.kind === "date" ? <Breakdown timeline={result.timeline} /> : null}
+    </>
+  );
+}
 
-  if (result.kind === "already") {
-    return (
-      <div className="border border-line p-6">
-        <p className="text-xs uppercase tracking-[0.14em] text-muted">The answer</p>
-        <p className="mt-3 font-display text-4xl leading-tight">You can buy {thing} today.</p>
-      </div>
-    );
-  }
+function Answer({ result, thing, today }: { result: AffordResult; thing: string; today: IsoDate }) {
+  const say = (heading: string, answer: ReactNode) => (
+    <>
+      <p>{heading}</p>
+      <p className="tool-answer">{answer}</p>
+    </>
+  );
 
-  if (result.kind === "unreachable") {
-    return (
-      <div className="border border-line p-6">
-        <p className="text-xs uppercase tracking-[0.14em] text-muted">The answer</p>
-        <p className="mt-3 font-display text-4xl leading-tight">
-          {result.reason === "negative"
-            ? `Not on this budget — you are ${formatInr(Math.abs(result.monthlyNet))} short each month.`
-            : result.reason === "break-even"
-              ? "Not on this budget — it breaks even, with nothing left over to save."
-              : `More than ten years away at ${formatInr(result.monthlyNet)} spare a month.`}
-        </p>
-      </div>
-    );
+  switch (result.kind) {
+    case "invalid":
+      return (
+        <>
+          <p className="tool-heading">Not ready</p>
+          <ul className="flex flex-col gap-1.5">
+            {result.problems.map((problem) => (
+              <li key={problem}>{problem}</li>
+            ))}
+          </ul>
+        </>
+      );
+    case "already":
+      return say("The answer", `You can buy ${thing} today.`);
+    case "unreachable":
+      return say(
+        "The answer",
+        result.reason === "negative"
+          ? `Not on this budget: you are ${formatInr(Math.abs(result.monthlyNet))} short each month.`
+          : result.reason === "break-even"
+            ? "Not on this budget: it breaks even, with nothing left over to save."
+            : `More than ten years away at ${formatInr(result.monthlyNet)} spare a month.`,
+      );
+    case "date":
+      return (
+        <>
+          {say(`You can buy ${thing} on`, formatLongDate(result.date))}
+          <p>
+            {formatAway(today, result.date)}, {formatInr(result.balanceThen)} in hand that day.
+          </p>
+        </>
+      );
   }
+}
+
+/** Whole days, so the line is spaced by the calendar. */
+function dayNumber(date: IsoDate): number {
+  const { year, month, day } = parseIso(date);
+  return Date.UTC(year, month - 1, day) / 86_400_000;
+}
+
+function BalanceChart({ timeline, price, today }: { timeline: Timeline; price: number; today: IsoDate }) {
+  if (timeline.length === 0) return null;
+  // The balance each day ends on, from today's.
+  const days = new Map<IsoDate, number>([[today, timeline[0].balanceAfter - timeline[0].delta]]);
+  for (const event of timeline) days.set(event.date, event.balanceAfter);
+  const points = [...days].map(([date, balance]) => ({
+    label: formatShortDate(date),
+    at: dayNumber(date),
+    values: [balance],
+  }));
+  // riso-tape's line starts at zero. The table under it has every balance.
+  if (points.length < 2 || points.some((p) => p.values[0] < 0)) return null;
 
   return (
-    <div className="border border-line p-6">
-      <p className="text-xs uppercase tracking-[0.14em] text-muted">You can buy {thing} on</p>
-      <p className="mt-3 font-display text-5xl leading-[0.95]">{formatLongDate(result.date)}</p>
-      <p className="mt-3 text-sm text-muted">
-        {formatAway(today, result.date)} — {formatInr(result.balanceThen)} in hand that day.
-      </p>
+    <Card>
+      <div className={points.length > 24 ? "tool-balance tool-dense" : "tool-balance"}>
+        <TimeSeries
+          title="Balance until then"
+          groupLabel="Date"
+          series={[{ label: "Balance", slot: "plain" }]}
+          marker={{ label: "Price", value: price }}
+          formatValue={formatInr}
+          points={points}
+        />
+      </div>
+    </Card>
+  );
+}
 
-      <button
-        type="button"
-        className="mt-6 text-[0.6875rem] uppercase tracking-[0.16em] text-muted hover:text-accent"
-        onClick={() => setShowTimeline((open) => !open)}
-      >
-        {showTimeline ? "Hide how this adds up" : "How this adds up"}
-      </button>
-
-      {showTimeline ? (
-        // Scrolls inside the panel: ten years of monthly events is hundreds of
-        // rows, and the answer above should stay in reach. The header sticks to
-        // the top of this box, not the page. The scrollbar is hidden; wheel,
-        // touch and keyboard scrolling still work.
-        <div className="mt-4 max-h-[28rem] overflow-auto border-t border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <table className="w-full border-collapse text-sm">
-            <caption className="sr-only">How the balance reaches the price, event by event</caption>
-            <thead className="sticky top-0 bg-bg">
-              <tr className="text-left text-[0.6875rem] uppercase tracking-[0.14em] text-muted">
-                <th scope="col" className="border-b border-line py-2 pr-3 sm:pr-4 font-normal">
-                  Date
-                </th>
-                <th scope="col" className="border-b border-line py-2 pr-3 sm:pr-4 font-normal">
-                  Item
-                </th>
-                <th scope="col" className="border-b border-line py-2 pr-3 sm:pr-4 text-right font-normal">
-                  Amount
-                </th>
-                <th scope="col" className="border-b border-line py-2 text-right font-normal">
-                  Balance
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.timeline.map((event, index) => {
-                // Several events share a day (every bill due on the 1st). The
-                // date is shown once, on the first of them, with a rule above
-                // it; the rest keep it for screen readers only.
-                const firstOfDay = index === 0 || result.timeline[index - 1].date !== event.date;
-                return (
-                  <tr
-                    key={`${event.date}-${event.label}-${index}`}
-                    className={firstOfDay && index > 0 ? "border-t border-line" : undefined}
-                  >
-                    <td className="py-1.5 pr-3 align-top tabular-nums text-muted sm:whitespace-nowrap sm:pr-4">
-                      <span className={firstOfDay ? undefined : "sr-only"}>
-                        {formatShortDate(event.date)}
-                      </span>
-                    </td>
-                    <td className="py-1.5 pr-3 align-top sm:pr-4">{event.label}</td>
-                    <td
-                      className={`whitespace-nowrap py-1.5 pr-3 text-right align-top tabular-nums sm:pr-4 ${
-                        event.delta < 0 ? "text-muted" : "text-accent"
-                      }`}
-                    >
-                      {formatInr(event.delta)}
-                    </td>
-                    <td className="whitespace-nowrap py-1.5 text-right align-top tabular-nums">
-                      {formatInr(event.balanceAfter)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-    </div>
+function Breakdown({ timeline }: { timeline: Timeline }) {
+  // Ten years of rows are not redrawn at every key press while nobody sees them.
+  const [open, setOpen] = useState(false);
+  return (
+    <Card className="tool-sums-box">
+      <Disclosure look="link" summary="How this adds up" onToggle={(e) => setOpen(e.currentTarget.open)}>
+        {/* Scrolls inside the panel: ten years of monthly events is hundreds of
+          * rows, and the answer above should stay in reach. The header sticks to
+          * the top of this box, not the page. */}
+        {open ? (
+          <div className="tool-sums" role="group" aria-label="How this adds up" tabIndex={0}>
+            <Table>
+              <TableCaption visuallyHidden>How the balance reaches the price, event by event</TableCaption>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Date</TableHeaderCell>
+                  <TableHeaderCell>Item</TableHeaderCell>
+                  <TableHeaderCell align="end">Amount</TableHeaderCell>
+                  <TableHeaderCell align="end">Balance</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {timeline.map((event, index) => {
+                  // Several events share a day (every bill due on the 1st). The
+                  // date is shown once, on the first of them, with a rule above
+                  // it; the rest keep it for screen readers only.
+                  const firstOfDay = index === 0 || timeline[index - 1].date !== event.date;
+                  return (
+                    <TableRow key={`${event.date}-${event.label}-${index}`} data-day={firstOfDay ? "" : undefined}>
+                      <TableCell>
+                        <span className={firstOfDay ? undefined : "sr-only"}>{formatShortDate(event.date)}</span>
+                      </TableCell>
+                      <TableCell>{event.label}</TableCell>
+                      <TableCell align="end" className={event.delta < 0 ? undefined : "font-bold"}>
+                        {formatInr(event.delta)}
+                      </TableCell>
+                      <TableCell align="end">{formatInr(event.balanceAfter)}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        ) : null}
+      </Disclosure>
+    </Card>
   );
 }

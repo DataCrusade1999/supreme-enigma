@@ -14,26 +14,9 @@ variable "project_name" {
   default = "bgm-looper"
 }
 
-variable "vercel_api_token" {
-  type      = string
-  sensitive = true
-}
-
 variable "github_repo" {
   description = "owner/repo of this project on GitHub, for Vercel git integration"
   type        = string
-}
-
-variable "alert_email" {
-  description = "Address that receives budget threshold notifications. The SNS email subscription must be confirmed manually from the inbox after the first apply."
-  type        = string
-  sensitive   = true
-}
-
-variable "openrouter_api_key" {
-  description = "OpenRouter key used for resume extraction. Its blast radius is OpenRouter credit only — cap the key's spend limit in the OpenRouter dashboard as a backstop the app cannot override."
-  type        = string
-  sensitive   = true
 }
 
 variable "openrouter_model" {
@@ -52,11 +35,6 @@ variable "news_desk_model" {
 # Console (spec 2026-09-28-cognito-login-design.md §5).
 variable "google_client_id" {
   type = string
-}
-
-variable "google_client_secret" {
-  type      = string
-  sensitive = true
 }
 
 # false only for the first apply of the pool, then back to true:

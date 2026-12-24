@@ -140,7 +140,7 @@ resource "vercel_dns_record" "zoho_dkim" {
 # longer depends on that since production access was granted. SES emailed a link
 # to this address on first apply; it had to be clicked once.
 resource "aws_sesv2_email_identity" "owner" {
-  email_identity = var.alert_email
+  email_identity = data.aws_ssm_parameter.terraform["alert_email"].value
 }
 
 # --- Bounces and complaints (#510) ---

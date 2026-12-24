@@ -24,9 +24,9 @@ module "account" {
   # A known string, not a lookup: this stack never reads production's state (spec §3).
   dns_domain = "ashutosh-pandey.com"
 
-  alert_email          = var.alert_email
+  alert_email          = data.aws_ssm_parameter.terraform["alert_email"].value
   google_client_id     = var.google_client_id
-  google_client_secret = var.google_client_secret
+  google_client_secret = data.aws_ssm_parameter.terraform["google_client_secret"].value
   webauthn_enabled     = var.webauthn_enabled
 
   # Zoho DKIM for this subdomain, from the Zoho console (#542).
