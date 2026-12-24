@@ -11,6 +11,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 - An email whenever a Parameter Store parameter is created, changed or deleted in
   any of the three AWS accounts (#669).
+- Dev's and stage's account stacks publish the values their app stacks need as
+  Parameter Store parameters, so those can stop reading the whole state (#668).
 
 ### Changed
 
