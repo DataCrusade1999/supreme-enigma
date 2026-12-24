@@ -315,6 +315,7 @@ describe("BGM Looper page", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(message);
     expect(alert).not.toHaveTextContent(code);
+    expect(alert).toHaveTextContent("To ask for it, write to");
     expect(screen.getByRole("link", { name: "access@ashutosh-pandey.com" }).getAttribute("href")).toContain(
       "subject=Access%20request%3A%20BGM%20Looper%20looper%3Aprocess",
     );

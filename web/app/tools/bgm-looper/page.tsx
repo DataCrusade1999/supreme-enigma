@@ -317,7 +317,7 @@ export default function Home() {
                   </p>
                 ) : (
                   <p>
-                    To ask for more, write to{" "}
+                    To ask for it, write to{" "}
                     <Link inline href={requestAccessHref("Access request: BGM Looper looper:process")}>
                       {ACCESS_EMAIL}
                     </Link>

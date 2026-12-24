@@ -266,6 +266,23 @@ describe("Resume admin page", () => {
   });
 
   it.each([
+    [false, 504],
+    [true, 200],
+  ])("says the extraction failed when the answer isn't JSON (ok: %s)", async (ok, status) => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", uploadUrl: "https://s3/A" }) })
+        .mockResolvedValueOnce({ ok: true })
+        .mockResolvedValueOnce({ ok, status, json: () => Promise.reject(new SyntaxError("Unexpected token")) }),
+    );
+    render(<ResumeAdminPage />);
+    choosePdf("a.pdf");
+    expect(await screen.findByText("Extraction failed.")).toBeInTheDocument();
+  });
+
+  it.each([
     ["the upload", 0],
     ["reading it", 2],
     ["saving the draft", 3],

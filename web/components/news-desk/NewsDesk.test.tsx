@@ -139,6 +139,19 @@ describe("NewsDesk", () => {
     expect(screen.queryByRole("button", { name: /retry/i })).not.toBeInTheDocument();
   });
 
+  it("clears a failed removal once a refresh succeeds, and offers no retry that would fail again", async () => {
+    vi.stubGlobal("fetch", refusing("not pinned", 404));
+    const pin = { ...SNAPSHOT.indicators[0], id: "pin-1", label: "IIP manufacturing" };
+    render(<NewsDesk initial={{ ...SNAPSHOT, indicators: [pin] }} problem={null} nowIso={NOW} />, { wrapper: ToastProvider });
+    fireEvent.click(screen.getByRole("button", { name: "Remove IIP manufacturing" }));
+    expect(await screen.findByText("not pinned")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(SNAPSHOT), { status: 200 })));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(screen.queryByText("Couldn't remove IIP manufacturing.")).not.toBeInTheDocument());
+  });
+
   it("retries a failed refresh from its toast, which then closes", async () => {
     vi.stubGlobal("fetch", refusing("refresh failed", 500));
     render(<NewsDesk initial={null} problem={null} nowIso={NOW} />, { wrapper: ToastProvider });

@@ -88,9 +88,9 @@ export default function ResumeAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ draftId: id }),
       });
-      const extracted = await extractRes.json();
+      const extracted = await extractRes.json().catch(() => ({}));
 
-      if (!extractRes.ok) {
+      if (!extractRes.ok || !extracted.resume) {
         // A 422 means the model replied but the result failed the schema. The
         // route returns what it actually got as `raw`; putting that in the
         // editor lets the owner fix it by hand instead of re-extracting.

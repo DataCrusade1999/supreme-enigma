@@ -5,7 +5,7 @@ import { Button, Disclosure, FilterChip, SegmentedControl, useToast } from "@dat
 import { formatAge } from "../../lib/news-desk/format";
 import { TOPICS, type Topic } from "../../lib/news-desk/tags";
 import { regionOf, type IndicatorValue, type Region, type Snapshot } from "../../lib/news-desk/types";
-import { canRetry, errorText } from "../../lib/refusals";
+import { canRetry, errorText, isRefusal } from "../../lib/refusals";
 import { Band, Card } from "../tools/Band";
 import { ToolBanner } from "../tools/ToolBanner";
 import { ChatPanel } from "./ChatPanel";
@@ -39,28 +39,32 @@ export function NewsDesk({
   // handler, which runs in the browser alone.
   const [now, setNow] = useState(() => new Date(nowIso));
 
-  /** One toast per action, so a second failure replaces the first. */
-  function fail(id: string, title: string, error: unknown, again: () => void) {
+  /** One toast per action, so a second failure replaces the first. No status means
+   * no answer came back. The routes answer 503 when they aren't configured. */
+  function fail(id: string, title: string, again: () => void, error: unknown, status?: number) {
+    const mayPass = isRefusal(error) ? canRetry(error) : !status || (status >= 500 && status !== 503);
     toast.show({
       id,
       kind: "error",
       title,
       description: errorText(error) ?? undefined,
-      retry: canRetry(error) ? again : undefined,
+      retry: mayPass ? again : undefined,
     });
   }
 
   async function refresh() {
-    const failed = (error: unknown) => fail("refresh", "Couldn't refresh.", error, refresh);
+    const failed = (error: unknown, status?: number) => fail("refresh", "Couldn't refresh.", refresh, error, status);
     setRefreshing(true);
     toast.dismiss("refresh");
     try {
       const res = await fetch("/api/news-desk/refresh", { method: "POST" });
       const body = await res.json().catch(() => null);
       if (!res.ok) {
-        failed(body?.error ?? `Status ${res.status}`);
+        failed(body?.error ?? `Status ${res.status}`, res.status);
         return;
       }
+      // The new list settles any removal that failed.
+      snapshot?.indicators.forEach((v) => toast.dismiss(v.id));
       setSnapshot(body as Snapshot);
       setNow(new Date());
     } catch {
@@ -72,13 +76,13 @@ export function NewsDesk({
 
   async function remove(id: string) {
     const label = snapshot?.indicators.find((v) => v.id === id)?.label ?? "the indicator";
-    const failed = (error: unknown) => fail(id, `Couldn't remove ${label}.`, error, () => remove(id));
+    const failed = (error: unknown, status?: number) => fail(id, `Couldn't remove ${label}.`, () => remove(id), error, status);
     toast.dismiss(id);
     try {
       const res = await fetch(`/api/news-desk/indicators/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
-        failed(body?.error ?? `Status ${res.status}`);
+        failed(body?.error ?? `Status ${res.status}`, res.status);
         return;
       }
       setSnapshot((s) => (s ? { ...s, indicators: s.indicators.filter((v) => v.id !== id) } : s));
