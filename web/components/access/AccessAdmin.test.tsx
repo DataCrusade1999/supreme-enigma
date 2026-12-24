@@ -168,6 +168,14 @@ describe("AccessAdmin", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("expected a pending user, found a member one");
   });
 
+  it("says in words why a change was refused", async () => {
+    render(<AccessAdmin />);
+    await screen.findByText("pending@example.com");
+    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "unauthorized" }) });
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss pending@example.com" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("You've been signed out. Sign in again.");
+  });
+
   /** Answers the first directory load, holds every later one and every change
    * until released. */
   function held() {

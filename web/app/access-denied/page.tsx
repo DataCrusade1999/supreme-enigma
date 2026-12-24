@@ -2,16 +2,8 @@ import NextLink from "next/link";
 import { Link } from "@datacrusade1999/riso-tape/react";
 import { Door, Gate } from "../../components/tools/Door";
 import { ACCESS_EMAIL, requestAccessHref } from "../../lib/authz/access-request";
+import { isRefusal, REFUSALS } from "../../lib/refusals";
 import { TOOLS } from "../../lib/route-gate";
-
-const MESSAGES: Record<string, string> = {
-  forbidden: "This account can't open that.",
-  no_grant: "That uses paid services, and needs a separate grant.",
-  quota_exhausted: "You've used every run your grant allowed.",
-  no_tool_grant: "You don't have access to that tool yet.",
-  grant_expired: "Your grant for that has expired.",
-  authorization_unavailable: "Access can't be checked right now.",
-};
 
 const TOOL_NAMES: Record<string, string> = { hub: "Tools hub", ...Object.fromEntries(TOOLS.map((t) => [t.id, t.name])) };
 // Only the action shapes the gate produces; anything else is dropped from the subject.
@@ -23,7 +15,7 @@ export default async function AccessDeniedPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { reason, tool, action } = await searchParams;
-  const message = (typeof reason === "string" && MESSAGES[reason]) || MESSAGES.forbidden;
+  const message = REFUSALS[isRefusal(reason) ? reason : "forbidden"];
   const toolName = typeof tool === "string" ? TOOL_NAMES[tool] : undefined;
   const actionId = typeof action === "string" && ACTION.test(action) ? action : undefined;
   const subject = ["Access request:", toolName, actionId].filter(Boolean).join(" ");

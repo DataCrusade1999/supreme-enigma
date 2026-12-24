@@ -1,3 +1,4 @@
+import { ToastProvider } from "@datacrusade1999/riso-tape/react";
 import { NewsDesk } from "../../../components/news-desk/NewsDesk";
 import { ToolFrame } from "../../../components/tools/ToolFrame";
 import { isStorageConfigured, readSnapshot } from "@/lib/news-desk/store";
@@ -23,8 +24,10 @@ export default async function NewsDeskPage() {
   }
 
   return (
-    <ToolFrame tool="news-desk">
-      <NewsDesk initial={initial} problem={problem} nowIso={new Date().toISOString()} />
-    </ToolFrame>
+    <ToastProvider>
+      <ToolFrame tool="news-desk">
+        <NewsDesk initial={initial} problem={problem} nowIso={new Date().toISOString()} />
+      </ToolFrame>
+    </ToastProvider>
   );
 }

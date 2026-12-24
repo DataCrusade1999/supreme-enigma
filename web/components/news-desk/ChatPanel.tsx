@@ -5,8 +5,13 @@ import { Button, TextField } from "@datacrusade1999/riso-tape/react";
 import type { AnswerEvent, AskEvent, ChartQuery } from "../../lib/news-desk/chat-types";
 import { readNdjson } from "../../lib/news-desk/ndjson";
 import type { IndicatorValue } from "../../lib/news-desk/types";
+import { errorText, isRefusal } from "../../lib/refusals";
 import { Card } from "../tools/Band";
 import { SeriesChart } from "./SeriesChart";
+
+/** A refusal is a sentence of its own; any other failure says what it stopped. */
+const failure = (what: string, error: unknown, status: number) =>
+  isRefusal(error) ? errorText(error)! : `${what}: ${errorText(error) ?? `status ${status}`}`;
 
 type Entry = { id: number; question: string; steps: string[]; answer?: AnswerEvent; error?: string; done: boolean };
 
@@ -37,7 +42,7 @@ export function ChatPanel({ onPinned }: { onPinned: (row: IndicatorValue) => voi
       });
       if (!res.ok || !res.body) {
         const body = await res.json().catch(() => null);
-        update(id, (e) => ({ ...e, error: `Could not ask: ${body?.error ?? `status ${res.status}`}` }));
+        update(id, (e) => ({ ...e, error: failure("Could not ask", body?.error, res.status) }));
         return;
       }
       await readNdjson(res.body, (raw) => {
@@ -126,7 +131,7 @@ function PinForm({ query, onPinned }: { query: ChartQuery; onPinned: (row: Indic
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) {
-        setStatus({ saving: false, message: `Could not pin: ${body?.error ?? `status ${res.status}`}` });
+        setStatus({ saving: false, message: failure("Could not pin", body?.error, res.status) });
         return;
       }
       onPinned(body.indicator as IndicatorValue);

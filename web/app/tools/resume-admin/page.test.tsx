@@ -264,4 +264,49 @@ describe("Resume admin page", () => {
     );
     expect(screen.queryByText(/production deployment/i)).not.toBeInTheDocument();
   });
+
+  it.each([
+    [false, 504],
+    [true, 200],
+  ])("says the extraction failed when the answer isn't JSON (ok: %s)", async (ok, status) => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", uploadUrl: "https://s3/A" }) })
+        .mockResolvedValueOnce({ ok: true })
+        .mockResolvedValueOnce({ ok, status, json: () => Promise.reject(new SyntaxError("Unexpected token")) }),
+    );
+    render(<ResumeAdminPage />);
+    choosePdf("a.pdf");
+    expect(await screen.findByText("Extraction failed.")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["the upload", 0],
+    ["reading it", 2],
+    ["saving the draft", 3],
+    ["publishing", 4],
+  ])("says in words why %s was refused", async (_, refusedAt) => {
+    const answers: unknown[] = [
+      { ok: true, json: async () => ({ draftId: "A", uploadUrl: "https://s3/A" }) },
+      { ok: true },
+      { ok: true, json: async () => ({ draftId: "A", resume: VALID }) },
+      { ok: true },
+      { ok: true },
+    ];
+    answers[refusedAt] = { ok: false, status: 401, json: async () => ({ error: "unauthorized" }) };
+    const fetchMock = vi.fn();
+    answers.forEach((answer) => fetchMock.mockResolvedValueOnce(answer));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<ResumeAdminPage />);
+    choosePdf("a.pdf");
+    if (refusedAt > 2) {
+      const publish = await screen.findByRole("button", { name: /^publish$/i });
+      await waitFor(() => expect(isOff(publish)).toBe(false));
+      fireEvent.click(publish);
+    }
+    expect(await screen.findByText("You've been signed out. Sign in again.")).toBeInTheDocument();
+  });
 });

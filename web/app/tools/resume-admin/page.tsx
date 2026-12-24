@@ -6,6 +6,7 @@ import { Band, Section } from "../../../components/tools/Band";
 import { DropZone } from "../../../components/tools/DropZone";
 import { ToolBanner } from "../../../components/tools/ToolBanner";
 import { ToolFrame } from "../../../components/tools/ToolFrame";
+import { errorText, isRefusal } from "../../../lib/refusals";
 import { resumeSchema } from "../../../lib/resume-schema";
 
 type Status = "idle" | "uploading" | "extracting" | "review" | "publishing" | "done" | "error";
@@ -65,7 +66,7 @@ export default function ResumeAdminPage() {
         throw new Error(
           urlRes.status === 413
             ? "That PDF is over the 5 MB limit."
-            : (message ?? "Could not start the upload."),
+            : (errorText(message) ?? "Could not start the upload."),
         );
       }
       const { draftId: id, uploadUrl } = await urlRes.json();
@@ -87,9 +88,9 @@ export default function ResumeAdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ draftId: id }),
       });
-      const extracted = await extractRes.json();
+      const extracted = await extractRes.json().catch(() => ({}));
 
-      if (!extractRes.ok) {
+      if (!extractRes.ok || !extracted.resume) {
         // A 422 means the model replied but the result failed the schema. The
         // route returns what it actually got as `raw`; putting that in the
         // editor lets the owner fix it by hand instead of re-extracting.
@@ -101,7 +102,7 @@ export default function ResumeAdminPage() {
           setStatus("review");
           return;
         }
-        throw new Error(extracted.error ?? "Extraction failed.");
+        throw new Error(errorText(extracted.error) ?? "Extraction failed.");
       }
 
       setJson(JSON.stringify(extracted.resume, null, 2));
@@ -136,7 +137,8 @@ export default function ResumeAdminPage() {
       return false;
     }
     if (!res.ok) {
-      setError("The server rejected those corrections.");
+      const { error: message } = await res.json().catch(() => ({ error: null }));
+      setError(isRefusal(message) ? errorText(message) : "The server rejected those corrections.");
       setStatus("error");
       return false;
     }
@@ -162,7 +164,7 @@ export default function ResumeAdminPage() {
     }
     if (!res.ok) {
       const { error: message } = await res.json().catch(() => ({ error: null }));
-      setError(message ?? "Publishing failed.");
+      setError(errorText(message) ?? "Publishing failed.");
       setStatus("error");
       return;
     }
