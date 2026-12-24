@@ -40,6 +40,9 @@ permissions:
 env:
   AWS_REGION: us-east-1
   ECR_REPOSITORY: bgm-looper-lambda
+  # The Lambda image's one home (#670). dev builds it; each branch's account gets
+  # a copy in its own ECR, because Lambda only runs images from there.
+  IMAGE: ghcr.io/datacrusade1999/bgm-looper-lambda
 
 jobs:
   # Everything that gates `deploy` and `release`, in one job. GitHub bills
@@ -528,16 +531,28 @@ jobs:
             echo "releasable=true" >> "$GITHUB_OUTPUT"
           fi
 
+  # Builds the Lambda image on dev only. stage and main run the same image, byte
+  # for byte, after checking who signed it (#670).
   deploy:
     needs: [test, changes]
     runs-on: ubuntu-24.04
+    # One deploy at a time per branch: two would build one key twice, or let the
+    # older image finish last. `queue: max` because the default cancels a waiting
+    # job when another arrives, and the cancelled one can be the newer.
+    concurrency:
+      group: deploy-${{ github.ref_name }}
+      cancel-in-progress: false
+      queue: max
     # Required for OIDC: id-token: write is what lets the job mint the token
-    # aws-actions/configure-aws-credentials exchanges for the role. Declaring a
-    # permissions block replaces the repo default outright rather than adding to
-    # it, so contents: read has to be listed too or actions/checkout fails.
+    # aws-actions/configure-aws-credentials exchanges for the role, and the one
+    # cosign signs with. packages: write is for the image and its signatures in
+    # GHCR. Declaring a permissions block replaces the repo default outright
+    # rather than adding to it, so contents: read has to be listed too or
+    # actions/checkout fails.
     permissions:
       id-token: write
       contents: read
+      packages: write
     # A custom `if:` replaces the default `if: success()` entirely, so
     # the test job's success is checked explicitly here rather than assumed.
     # `changes` only runs (and is only needed) on push — on workflow_dispatch
@@ -546,7 +561,7 @@ jobs:
     # bgm-looper-ci-deploy role's OIDC trust policy is StringEquals on the
     # three permanent branches' refs, so any other branch fails at
     # configure-aws-credentials, and the `case` below has no default arm, so
-    # TAG_PREFIX would be empty even if it got that far. Skipping is the
+    # its outputs would be empty even if it got that far. Skipping is the
     # honest result; a red deploy on a branch that can never deploy is noise.
     if: always() && contains(fromJSON('["main", "dev", "stage"]'), github.ref_name) && needs.test.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.lambda == 'true'))
     steps:
@@ -556,12 +571,113 @@ jobs:
         id: env
         run: |
           case "${{ github.ref_name }}" in
-            main)  echo "function_name=bgm-looper-processor"       >> "$GITHUB_OUTPUT"; echo "tag_prefix=main"  >> "$GITHUB_OUTPUT"; echo "role_arn=arn:aws:iam::223376380711:role/bgm-looper-ci-deploy" >> "$GITHUB_OUTPUT" ;;
-            dev)   echo "function_name=bgm-looper-processor-dev"   >> "$GITHUB_OUTPUT"; echo "tag_prefix=dev"   >> "$GITHUB_OUTPUT"; echo "role_arn=arn:aws:iam::624586968135:role/bgm-looper-ci-deploy" >> "$GITHUB_OUTPUT" ;;
-            stage) echo "function_name=bgm-looper-processor-stage" >> "$GITHUB_OUTPUT"; echo "tag_prefix=stage" >> "$GITHUB_OUTPUT"; echo "role_arn=arn:aws:iam::792682047320:role/bgm-looper-ci-deploy" >> "$GITHUB_OUTPUT" ;;
+            main)  FN=bgm-looper-processor;       ACCOUNT=223376380711; SIGNED_ON=stage ;;
+            dev)   FN=bgm-looper-processor-dev;   ACCOUNT=624586968135; SIGNED_ON=dev ;;
+            stage) FN=bgm-looper-processor-stage; ACCOUNT=792682047320; SIGNED_ON=dev ;;
           esac
+          KEY=$(bash .github/scripts/lambda-build-key.sh HEAD)
+          {
+            echo "function_name=$FN"
+            echo "role_arn=arn:aws:iam::$ACCOUNT:role/bgm-looper-ci-deploy"
+            # The branch whose run must have signed the image before it runs here.
+            echo "signed_on=$SIGNED_ON"
+            echo "key=$KEY"
+          } >> "$GITHUB_OUTPUT"
+
+      # sigstore/cosign-installer isn't on the repo's action allowlist. Dependabot
+      # doesn't see this version: bump it by hand, with the checksum from the
+      # release's cosign_checksums.txt.
+      - name: Install cosign
+        env:
+          VERSION: v3.1.7
+          SHA256: 51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/cosign" "https://github.com/sigstore/cosign/releases/download/$VERSION/cosign-linux-amd64"
+          echo "$SHA256  $RUNNER_TEMP/cosign" | sha256sum --check
+          sudo install -m 0755 "$RUNNER_TEMP/cosign" /usr/local/bin/cosign
+
+      # skopeo and cosign read this login too.
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # The key's own tag comes last, after the signature, so an image under it is
+      # always a finished one and a rerun can't point the key at a second digest.
+      - name: Build and sign the image, unless this key has one
+        if: github.ref_name == 'dev'
+        env:
+          KEY: ${{ steps.env.outputs.key }}
+        run: |
+          # Ends the step if the key has an image, or if GHCR's answer doesn't
+          # settle it. $1: the answers that mean it has none.
+          stop_if_built() {
+            if ERR=$(skopeo inspect "docker://$IMAGE:$KEY" 2>&1 >/dev/null); then
+              echo "Build key $KEY already has an image: nothing to sign."
+              exit 0
+            fi
+            if ! grep -qE "$1" <<<"$ERR"; then
+              echo "::error::Can't tell whether build key $KEY has an image, so not giving it a second one: $ERR"
+              exit 1
+            fi
+          }
+          # GHCR can say "denied" for a package that doesn't exist yet.
+          stop_if_built "manifest unknown|name unknown|denied"
+          # Lambda refuses an image index, which attestations would turn this into.
+          # The key is a label too, so the signature covers which key this is for.
+          docker build --provenance=false --sbom=false \
+            --label "build-key=$KEY" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            -t "$IMAGE:unsigned-$KEY" lambda
+          docker push "$IMAGE:unsigned-$KEY"
+          # The push made the package if there was none, so "denied" is now a fault.
+          stop_if_built "manifest unknown"
+          REF=$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:unsigned-$KEY")
+          skopeo inspect --raw "docker://$REF" | jq -e 'has("layers")' >/dev/null \
+            || { echo "::error::$REF is not a single image, so Lambda can't run it."; exit 1; }
+          cosign sign --yes "$REF"
+          skopeo copy --preserve-digests "docker://$REF" "docker://$IMAGE:$KEY"
+
+      # Two pushes can finish out of order, and a rerun can be of an old commit.
+      # Compares keys, not commits: a later push that touches neither lambda/ nor
+      # deploy.yml moves the head but has no deploy of its own.
+      - name: Check that the branch still wants this image
+        id: head
+        env:
+          KEY: ${{ steps.env.outputs.key }}
+        run: |
+          git fetch --quiet --depth=1 origin "$GITHUB_REF_NAME"
+          HEAD_KEY=$(bash .github/scripts/lambda-build-key.sh FETCH_HEAD)
+          if [ "$HEAD_KEY" = "$KEY" ]; then
+            echo "wanted=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "wanted=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not deployed: $GITHUB_REF_NAME has moved on to build key $HEAD_KEY. That key's own run has to succeed for it to deploy."
+          fi
+
+      - name: Verify the image
+        id: image
+        if: steps.head.outputs.wanted == 'true'
+        env:
+          KEY: ${{ steps.env.outputs.key }}
+          SIGNED_ON: ${{ steps.env.outputs.signed_on }}
+        run: |
+          DIGEST=$(skopeo inspect --format '{{.Digest}}' "docker://$IMAGE:$KEY") \
+            || { echo "::error::No image for build key $KEY. Only dev builds: get dev's deploy for this content green, then rerun this job."; exit 1; }
+          cosign verify "$IMAGE@$DIGEST" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/deploy.yml@refs/heads/$SIGNED_ON" >/dev/null \
+            || { echo "::error::$DIGEST has no signature from $SIGNED_ON's deploy, so it doesn't run on $GITHUB_REF_NAME. Get $SIGNED_ON's deploy green, then rerun this job."; exit 1; }
+          # A tag can be moved to an older signed image; the label can't.
+          BUILT_FOR=$(skopeo inspect --config "docker://$IMAGE@$DIGEST" | jq -r '.config.Labels["build-key"]')
+          if [ "$BUILT_FOR" != "$KEY" ]; then
+            echo "::error::The image tagged $KEY was built for $BUILT_FOR."
+            exit 1
+          fi
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
 
       - name: Configure AWS credentials
+        if: steps.head.outputs.wanted == 'true'
         uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
           role-to-assume: ${{ steps.env.outputs.role_arn }}
@@ -580,43 +696,64 @@ jobs:
       # Unpin once aws-actions/amazon-ecr-login#1303 ships (see #174).
       - name: Log in to ECR
         id: ecr-login
+        if: steps.head.outputs.wanted == 'true'
         uses: aws-actions/amazon-ecr-login@d539f0932e70871a027e9d5a9d8fc38589180a64 # v2.1.6
 
-      - name: Build, tag, and push image
-        working-directory: lambda
+      # The branch prefix is what the repo's lifecycle rule goes by. The repo is
+      # IMMUTABLE, so a tag that is already there can't be pushed again.
+      - name: Copy the image to this account's ECR
+        if: steps.head.outputs.wanted == 'true'
         env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+          KEY: ${{ steps.env.outputs.key }}
           REGISTRY: ${{ steps.ecr-login.outputs.registry }}
-          TAG_PREFIX: ${{ steps.env.outputs.tag_prefix }}
         run: |
-          set +e
-          TAG="${TAG_PREFIX}-${{ github.sha }}"
-          OUT=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$TAG" 2>&1)
-          RC=$?
-          set -e
-          if [ $RC -eq 0 ]; then
-            echo "Image $TAG already pushed (job retry on the same commit) — skipping build/push. The repo is IMMUTABLE, so re-pushing the same tag would fail."
-          elif echo "$OUT" | grep -q "ImageNotFoundException"; then
-            docker build -t "$REGISTRY/$ECR_REPOSITORY:$TAG" .
-            docker push "$REGISTRY/$ECR_REPOSITORY:$TAG"
+          TAG="$GITHUB_REF_NAME-$KEY"
+          if OUT=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$TAG" 2>&1); then
+            # The lifecycle rule keeps only the image pushed last. After a change
+            # and its revert on one day, the old image is still here but isn't
+            # that one, and would be deleted under the running function.
+            NEWEST=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --filter tagStatus=TAGGED \
+              --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageDigest' --output text)
+            if [ "$NEWEST" != "$DIGEST" ]; then
+              echo "::error::$TAG is in ECR but isn't the newest image there, so the lifecycle rule would delete it while it runs. Delete it and rerun this job: docs/runbooks/stale-lambda-recovery.md#the-image-is-in-ecr-but-is-not-the-newest"
+              exit 1
+            fi
+            echo "$TAG is already in ECR."
+          elif grep -q "ImageNotFoundException" <<<"$OUT"; then
+            skopeo copy --preserve-digests "docker://$IMAGE@$DIGEST" "docker://$REGISTRY/$ECR_REPOSITORY:$TAG"
           else
-            echo "describe-images failed for an unexpected reason (not \"image not found\"), refusing to guess whether it's safe to push:"
-            echo "$OUT"
+            echo "::error::describe-images failed for a reason other than a missing image: $OUT"
             exit 1
           fi
 
       - name: Update Lambda function code
+        id: update
+        if: steps.head.outputs.wanted == 'true'
         env:
+          DIGEST: ${{ steps.image.outputs.digest }}
           REGISTRY: ${{ steps.ecr-login.outputs.registry }}
           FUNCTION_NAME: ${{ steps.env.outputs.function_name }}
-          TAG_PREFIX: ${{ steps.env.outputs.tag_prefix }}
         run: |
-          if aws lambda get-function --function-name "$FUNCTION_NAME" >/dev/null 2>&1; then
+          if OUT=$(aws lambda get-function --function-name "$FUNCTION_NAME" 2>&1); then
             aws lambda update-function-code \
               --function-name "$FUNCTION_NAME" \
-              --image-uri "$REGISTRY/$ECR_REPOSITORY:${TAG_PREFIX}-${{ github.sha }}"
+              --image-uri "$REGISTRY/$ECR_REPOSITORY@$DIGEST"
+            aws lambda wait function-updated-v2 --function-name "$FUNCTION_NAME"
+            echo "deployed=true" >> "$GITHUB_OUTPUT"
+          elif ! grep -q "ResourceNotFoundException" <<<"$OUT"; then
+            echo "::error::get-function failed for a reason other than a missing function: $OUT"
+            exit 1
           else
             echo "Lambda function $FUNCTION_NAME does not exist yet — skipping update-function-code (expected before its terraform apply has run)."
           fi
+
+      # Last, so an image that never deployed on stage can't reach main.
+      - name: Sign the image as promoted
+        if: steps.update.outputs.deployed == 'true' && github.ref_name != 'dev'
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
 
   release:
     needs: [test, deploy, changes]

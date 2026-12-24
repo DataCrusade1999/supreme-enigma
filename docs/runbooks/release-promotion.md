@@ -101,14 +101,8 @@ no new frontend deployment. That is correct behaviour, not a failed deploy.
 
 Backend, per environment:
 
-```bash
-aws lambda get-function --function-name bgm-looper-processor \
-  --query 'Code.ImageUri' --output text --profile personal --region us-east-1
-```
-
-Confirm the tag's sha is on the branch and that no `lambda/` change is
-missing from it — the procedure is in
-[stale-lambda-recovery.md](stale-lambda-recovery.md#detect).
+Confirm that the function runs the image of the branch's build key — the
+commands are in [stale-lambda-recovery.md](stale-lambda-recovery.md#detect).
 
 On `main` only, a release is cut, in this order: a `chore(changelog): release
 vX.Y.Z` commit on `main`, a `chore/changelog-sync-vX.Y.Z` PR back into `dev`,
@@ -161,9 +155,10 @@ There is no one-command rollback. In order of preference:
 2. **Revert forward** — `git revert` on `dev`, PR it, then promote through
    `stage` to `main` as above. Slower, but it is the only path that keeps all
    three branches consistent.
-3. **Lambda** — ECR keeps only the last image per branch prefix, so there is
-   no previous image to point at. Recovery is a rebuild from git history:
-   revert on `dev`, promote, and let CI build a new image.
+3. **Lambda** — revert on `dev` and promote. If `deploy.yml` is also back to
+   what it was, the old image is still in GHCR and nothing is rebuilt. Within a
+   day of the bad deploy the job stops at the ECR copy; see
+   [stale-lambda-recovery.md](stale-lambda-recovery.md#the-image-is-in-ecr-but-is-not-the-newest).
 
 Never reset or force-push `stage` or `main` to roll back. The
 `permanent-branches` ruleset blocks force-pushes, but the repository admin

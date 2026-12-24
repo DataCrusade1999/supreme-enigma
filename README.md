@@ -128,7 +128,7 @@ docs/runbooks/            Operator checklists — release promotion, incident
                           triage, stale-Lambda recovery, Terraform apply/teardown
 docs/superpowers/specs/   Design specs, one per phase
 docs/superpowers/plans/   TDD implementation plans, checkbox-tracked
-.github/workflows/        CI/CD — tests, per-branch Lambda image build/push,
+.github/workflows/        CI/CD — tests, Lambda image build and promotion,
                           and (main only) tag + GitHub Release
 ```
 
@@ -180,7 +180,7 @@ only `vercel_api_token`, and each env stack `vercel_api_token` and
 variable` until each is set. Export the stack's profile first
 (`AWS_PROFILE=personal` for production's stacks, `personal-dev` or
 `personal-stage` for the nonprod ones); no backend block names a profile. The
-Lambda container image is built and pushed by GitHub Actions, never locally,
+Lambda container image is built by GitHub Actions on `dev`, never locally,
 so bootstrap order matters. Below is production; dev and stage follow the same
 order in their own accounts, with the steps in
 [docs/runbooks/infra-apply-teardown.md](docs/runbooks/infra-apply-teardown.md#recovery-applying-from-scratch-afterwards).
@@ -211,8 +211,10 @@ order in their own accounts, with the steps in
    role through OIDC, so there is no access key to distribute and no GitHub
    secret to set.
 
-4. **Push to `main`** — CI tests, then builds and pushes the Lambda image to
-   production's ECR.
+4. **Push to `main`** — CI tests, then copies the Lambda image from GHCR to
+   production's ECR. `dev` must have built that image and `stage` deployed it
+   first, so bring those accounts up before production, or rely on the images
+   already in GHCR.
 
 5. **Apply the environment stack** — main's Lambda function, bucket and env
    vars, now that the image exists:

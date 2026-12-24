@@ -64,7 +64,8 @@ own resume.
 
 **In each account:**
 - An ECR repo `bgm-looper-lambda` holding that branch's images
-  (`main-<sha>`, `dev-<sha>` or `stage-<sha>`), tag mutability `IMMUTABLE`
+  (`main-<build key>`, `dev-…` or `stage-…`), copied from the one image `dev`
+  built and signed in GHCR (#670), tag mutability `IMMUTABLE`
   (no `:latest`, dropped 2026-08-06), lifecycle **keep-1**
 - An exec role for the function (`bgm-looper-lambda-exec-<env>`), scoped to
   its own bucket
@@ -150,7 +151,8 @@ besides WireGuard's UDP 51820. Design:
 `.github/workflows/deploy.yml`: `changes` job on push (whether `lambda/`
 changed) → one `test` job (Trivy, lint, Vitest, pytest, Linux Playwright;
 skipped on a `dev` push that does not touch `lambda/`, and on docs-only PRs)
-→ `deploy` job (build/push image, `update-function-code`)
+→ `deploy` job (on `dev`, build and sign the image in GHCR; on every branch,
+verify its signature, copy it to that account's ECR, `update-function-code`)
 → `release` job (main-only: auto-version from Conventional Commits, updates
 `CHANGELOG.md`, creates GitHub Release, opens changelog-sync PR to `dev`). Windows and macOS
 Playwright run only on PRs into `main`; `promotion-guard.yml` checks every
