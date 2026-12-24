@@ -279,16 +279,21 @@ export function createWorld() {
     add(ink, SHIP, box(0.98, 0.5, 1.02, -0.7 + column * 1.04, 0.62 + row * 0.53, 0));
   }
 
-  // The three buoys, one for each step.
+  // The three buoys, one for each step: a hull, an open tower and a lamp.
   for (const part of BUOYS) {
-    add(
-      "red",
-      part,
-      cylinder(0.62, 0.62, 0.34, 0, -0.1, 0),
-      cylinder(0.2, 0.27, 0.35, 0, 0.62, 0),
-      new SphereGeometry(0.17, 12, 8).translate(0, 1.3, 0),
-    );
-    add("paper", part, cylinder(0.27, 0.36, 0.38, 0, 0.24, 0), cylinder(0.07, 0.12, 0.25, 0, 0.97, 0));
+    add("red", part, cylinder(0.66, 0.54, 0.34, 0, -0.14, 0, 24), cylinder(0.24, 0.24, 0.07, 0, 1.2, 0, 14));
+    add("red", part, cylinder(0.52, 0.56, 0.07, 0, 0.33, 0, 24));
+    add("paper", part, cylinder(0.6, 0.66, 0.13, 0, 0.2, 0, 24));
+    for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      add(
+        "red",
+        part,
+        bar([a * 0.32, 0.3, b * 0.32], [a * 0.13, 1.22, b * 0.13], 0.075),
+        bar([a * 0.23, 0.74, b * 0.23], [a * -b * 0.23, 0.74, a * b * 0.23], 0.06),
+      );
+    }
+    add("glass", part, cylinder(0.12, 0.12, 0.2, 0, 1.27, 0, 12));
+    add("red", part, new ConeGeometry(0.19, 0.14, 14).translate(0, 1.54, 0));
   }
 
   const parts = Array.from({ length: PART_COUNT }, () => new Matrix4());

@@ -3,6 +3,7 @@ import { Link, Title } from "@datacrusade1999/riso-tape/react";
 import { BUILDINGS } from "../../components/home/Buildings";
 import { HarbourStage } from "../../components/home/HarbourStage";
 import { Buoy, Ship } from "../../components/home/Ship";
+import { Bottle } from "../../components/newsletter/Bottle";
 import { SubscribeForm } from "../../components/newsletter/SubscribeForm";
 import { projects } from "../../content/projects";
 import { getReader } from "../../lib/keystatic-reader";
@@ -123,6 +124,7 @@ export default async function HomePage() {
           <BandTitle id="by-email">New posts by email</BandTitle>
           <SubscribeForm variant="home" />
         </section>
+        {newest.length > 0 ? null : <Bottle />}
       </div>
     </HarbourStage>
   );

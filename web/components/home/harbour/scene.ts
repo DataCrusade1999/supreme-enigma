@@ -5,6 +5,8 @@ import { createWorld, fieldOfView, SHOTS, STOPS, WIDE, type Mode } from "./world
 /** Without mouse movement for this long, the picture stands still. */
 const IDLE_MS = 20_000;
 const MAX_RATIO = 1.5;
+/** The lowest thing in the harbour: the bottom of the ship's near side. */
+const KEEL = new Vector3(0, -0.35, 6.1);
 
 export type HarbourOptions = {
   harbour: HTMLCanvasElement;
@@ -62,19 +64,40 @@ export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: 
   let turn = false;
   let awake = performance.now() + IDLE_MS;
 
-  /** Slides the picture down until nothing tall stands in front of the words. */
-  function clearWords(width: number, height: number, ease: number) {
+  /** Where the words end, and the highest point of the harbour under them. */
+  function headroom(width: number, height: number) {
     const frame = harbour.getBoundingClientRect();
     const line = words.getBoundingClientRect();
-    const floor = line.bottom - frame.top + 14;
     const edge = line.right - frame.left + 24;
     harbourCamera.clearViewOffset();
     harbourCamera.updateMatrixWorld();
-    let need = 0;
+    let top = height;
     for (const tip of world.tall) {
       point.copy(tip).project(harbourCamera);
-      if (((point.x + 1) / 2) * width < edge) need = Math.max(need, floor - ((1 - point.y) / 2) * height);
+      if (((point.x + 1) / 2) * width < edge) top = Math.min(top, ((1 - point.y) / 2) * height);
     }
+    return { floor: line.bottom - frame.top + 14, top };
+  }
+
+  /** Zooms out on a low picture, so that the ship still fits below the words. */
+  function fitHarbour() {
+    const width = harbour.clientWidth;
+    const height = harbour.clientHeight;
+    if (!width || !height) return;
+    harbourCamera.aspect = width / height;
+    harbourCamera.fov = fieldOfView(32, 1.62, harbourCamera.aspect);
+    harbourCamera.zoom = 1;
+    harbourCamera.position.copy(WIDE.position);
+    harbourCamera.lookAt(WIDE.target);
+    const { floor, top } = headroom(width, height);
+    const bottom = ((1 - point.copy(KEEL).project(harbourCamera).y) / 2) * height;
+    harbourCamera.zoom = Math.min(1, (height - floor - 10) / (bottom - top));
+  }
+
+  /** Slides the picture down until nothing tall stands in front of the words. */
+  function clearWords(width: number, height: number, ease: number) {
+    const { floor, top } = headroom(width, height);
+    const need = Math.max(0, floor - top);
     drop = drop === null ? need : drop + (need - drop) * ease;
     harbourCamera.setViewOffset(width, height, 0, -drop, width, height);
   }
@@ -112,6 +135,7 @@ export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: 
       Math.max(harbour.clientHeight, voyage.clientHeight, 1),
       false,
     );
+    fitHarbour();
   }
 
   function frame(ms: number) {
@@ -138,7 +162,7 @@ export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: 
     harbourCamera.position.set(position.x + eased.x * 2.6, position.y - eased.y * 1.1, position.z);
     harbourCamera.lookAt(target);
     voyageCamera.position.set(-9.5 + eased.x * 0.8, 3.1, 12.2);
-    voyageCamera.lookAt(3.4, 1.5 - eased.y * 0.2, 2.4);
+    voyageCamera.lookAt(3.4, 1.2 - eased.y * 0.2, 2.4);
 
     boost += ((look === 3 ? 1 : 0) - boost) * ease;
     spin += step * (0.1 + boost * 0.7);

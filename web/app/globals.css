@@ -80,7 +80,8 @@
  * (long reading) keeps riso-tape's own colours and has no texture.
  */
 .site-page {
-  --site-gutter: clamp(16px, 3.5vw, 64px);
+  /* Content is 1280px wide at most, in the middle; colours go to the edges. */
+  --site-gutter: max(clamp(16px, 3.5vw, 48px), (100vw - 1280px) / 2);
   position: relative;
   isolation: isolate;
 }
@@ -131,6 +132,69 @@
   --rt-component-field-placeholder: color-mix(in srgb, var(--site-text) 80%, var(--site-ground));
 
   color: var(--site-text);
+}
+
+/* Stays at the top while the page scrolls, on its own strip of the paper. On a
+ * phone the row with the name scrolls away and the links stay. */
+.site-header {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  background-color: var(--rt-color-surface-page);
+}
+
+.site-header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    url(/paper/grain.webp) 0 0 / 520px,
+    url(/paper/tooth.webp) 0 0 / 520px,
+    url(/paper/wear.webp) center top / max(100%, 900px) auto;
+  pointer-events: none;
+}
+
+:root.dark .site-header::before {
+  opacity: 0.6;
+}
+
+.site-page:has([data-plain-paper]) .site-header::before {
+  display: none;
+}
+
+/* A rule under it once something has scrolled beneath. */
+.site-header::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background-color: var(--rt-color-text-primary);
+}
+
+@supports (animation-timeline: scroll()) {
+  .site-header::after {
+    animation: header-rule linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 48px;
+  }
+}
+
+@keyframes header-rule {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Links and fields reached from the keyboard stop below the header. */
+:root:has(.site-header) {
+  scroll-padding-top: 6rem;
+}
+
+@media (max-width: 899.98px) {
+  .site-header:has(.site-header-name) {
+    top: -3.5rem;
+  }
 }
 
 /* The section a page is in is marked like the page itself: riso-tape 0.9.0
@@ -246,6 +310,8 @@ summary {
   --draw-dark: var(--site-ink);
   --draw-glass: var(--site-ink);
   --draw-sun: var(--site-yellow);
+  --draw-hull: var(--site-ink);
+  --draw-stripe: var(--site-red);
   --draw-beam: 0;
 }
 
@@ -270,13 +336,13 @@ summary {
   position: absolute;
   z-index: -2;
   top: 2px;
-  right: 7%;
-  width: clamp(128px, 20.5vw, 340px);
+  right: calc(var(--site-gutter) + 3%);
+  width: clamp(128px, min(20.5vw, 34svh), 270px);
 }
 
 .home .home-name {
   font-family: Shrikhand, var(--rt-font-family-text);
-  font-size: clamp(52px, 9.8vw, 220px);
+  font-size: clamp(52px, min(9.6vw, 17svh), 134px);
   font-stretch: 100%;
   font-weight: 400;
   line-height: 1.1;
@@ -285,7 +351,7 @@ summary {
 .home-line {
   width: fit-content;
   margin-top: 16px;
-  font-size: clamp(22px, 2.1vw, 32px);
+  font-size: clamp(22px, 2.1vw, 28px);
   font-weight: 700;
   line-height: 1.2;
 }
@@ -307,7 +373,7 @@ summary {
 }
 
 .band .site-title {
-  font-size: clamp(40px, 4.2vw, 64px);
+  font-size: clamp(40px, 4.2vw, 56px);
   letter-spacing: 0.022em;
   text-shadow:
     0.036em 0.036em 0 var(--site-title-1),
@@ -330,30 +396,15 @@ summary {
 }
 
 .band-ships {
-  --site-ground: var(--site-green);
+  --site-ground: var(--site-ink);
   --site-text: var(--site-paper);
   --site-mark: var(--site-yellow);
   --site-title: var(--site-paper);
-  --site-title-1: var(--site-yellow);
-  --site-title-2: var(--site-ink);
+  --site-title-1: var(--site-red);
+  --site-title-2: var(--site-yellow);
+  --draw-hull: var(--site-red);
+  --draw-stripe: var(--site-paper);
   padding-bottom: 48px;
-}
-
-/* Over the paper: its white flecks lie behind white text here too. Fades in, so
- * there is no edge against the sea above. */
-.band-ships::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: linear-gradient(transparent, var(--site-green) 28px);
-  opacity: 0.58;
-  pointer-events: none;
-}
-
-.band-ships svg {
-  position: relative;
-  z-index: 0;
 }
 
 /* White in both modes. */
@@ -463,8 +514,8 @@ summary {
 
 .band-ships li {
   display: grid;
-  grid-template-columns: 36px 1fr;
-  gap: 0 14px;
+  grid-template-columns: 52px 1fr;
+  gap: 0 16px;
   padding-top: 18px;
   border-top: 4px dotted currentcolor;
 }
@@ -498,6 +549,24 @@ summary {
   margin-top: 8px;
 }
 
+/* Beside the sign-up while there are no posts to stand there. */
+.bottle {
+  display: none;
+  width: 100%;
+}
+
+@media (min-width: 900px) {
+  .bottle {
+    position: relative;
+    z-index: -2;
+    display: block;
+    flex: 1 1 340px;
+    align-self: center;
+    max-width: 520px;
+    margin-left: auto;
+  }
+}
+
 .stage {
   display: none;
 }
@@ -507,6 +576,14 @@ summary {
 }
 
 @media (min-width: 900px) {
+  /* One screen: the name, the whole harbour and the top of the next band, on
+   * a small laptop as on a large monitor. */
+  .hero {
+    display: flex;
+    flex-direction: column;
+    height: clamp(540px, 100svh - 8.5rem, 860px);
+  }
+
   .hero-words {
     padding-bottom: 0;
   }
@@ -532,11 +609,12 @@ summary {
   }
 
   .stage-harbour {
-    height: clamp(420px, 44vw, 860px);
+    flex: 1;
+    min-height: 0;
   }
 
   .stage-voyage {
-    height: clamp(340px, 34vw, 640px);
+    height: clamp(300px, min(34vw, 52svh), 480px);
   }
 
   .drawing {
@@ -584,9 +662,9 @@ summary {
   .stage-harbour .drawing {
     --sea: 20%;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 32px;
-    padding: 0 var(--site-gutter) calc(clamp(420px, 44vw, 860px) * 0.2);
+    grid-template: minmax(0, 1fr) var(--sea) / repeat(4, minmax(0, 1fr));
+    column-gap: 32px;
+    padding: 0 var(--site-gutter);
   }
 
   .stage-harbour .drawing::before {
@@ -597,7 +675,7 @@ summary {
     align-self: end;
     position: relative;
     width: 100%;
-    max-height: 100%;
+    height: 100%;
   }
 
   .stage-voyage .drawing {
@@ -611,8 +689,8 @@ summary {
   }
 
   .stage-voyage .draw-buoy {
-    bottom: 22%;
-    width: clamp(48px, 5vw, 84px);
+    bottom: 16%;
+    width: clamp(56px, 6vw, 92px);
   }
 
   .stage-voyage .draw-buoy:nth-child(1) {
@@ -629,8 +707,8 @@ summary {
 
   .stage-voyage .draw-ship {
     right: 8%;
-    bottom: 24%;
-    width: clamp(260px, 28vw, 500px);
+    bottom: 12%;
+    width: clamp(260px, 28vw, 400px);
   }
 }
 
