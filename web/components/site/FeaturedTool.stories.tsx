@@ -13,7 +13,7 @@ type Story = StoryObj<typeof meta>;
 // The real project data, the same fixture FeaturedTool.test.tsx uses. A second
 // set of sample copy would drift from what the home page actually renders.
 export const Default: Story = {
-  args: { project: projects[0] },
+  args: { project: projects.find(({ slug }) => slug === "bgm-looper")! },
 };
 
 export const ShortDescription: Story = {
@@ -21,8 +21,10 @@ export const ShortDescription: Story = {
     project: {
       slug: "example",
       name: "Example",
-      description: "One line.",
-      href: "/tools/example",
+      summary: "One line.",
+      about: ["One line."],
+      links: [{ label: "Open the tool", href: "/tools/example" }],
+      builtWith: [],
     },
   },
 };

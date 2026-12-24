@@ -8,7 +8,7 @@ export function PostBody({
   children: React.ReactNode;
 }) {
   return (
-    <article>
+    <article data-plain-paper>
       <p className="text-[0.6875rem] uppercase tracking-[0.16em] tabular-nums text-accent">
         {date}
       </p>

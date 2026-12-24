@@ -7,6 +7,8 @@ async function expectTheme(page: Page, theme: "light" | "dark") {
   else await expect(html).not.toHaveClass(/\bdark\b/);
 }
 
+const label = { light: "Switch to Day mode", dark: "Switch to Night mode" };
+
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`on a device set to ${colorScheme}`, () => {
     test.use({ colorScheme });
@@ -18,14 +20,13 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto("/");
       await expectTheme(page, colorScheme);
 
-      // The toggle is an icon button: its accessible name is the mode the
-      // click will produce, not the current one.
+      // The button is named after the mode the click will bring.
       await page
-        .getByRole("button", { name: `Switch to ${other} mode`, exact: true })
+        .getByRole("button", { name: label[other], exact: true })
         .click();
       await expectTheme(page, other);
       await expect(
-        page.getByRole("button", { name: `Switch to ${colorScheme} mode`, exact: true }),
+        page.getByRole("button", { name: label[colorScheme], exact: true }),
       ).toBeVisible();
 
       await page.getByRole("link", { name: "About" }).click();

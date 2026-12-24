@@ -4,12 +4,8 @@ import { setTheme } from "../lib/site/theme";
 
 /**
  * Applies the theme the way the site does: setTheme writes `dark` and
- * `data-theme` on <html> and dispatches THEME_CHANGE_EVENT. Deliberately not @storybook/addon-themes —
- * its withThemeByClassName writes the class from a storybook/preview-api
- * useEffect, which fires after the story has rendered, so ThemeToggle's
- * mount-time read of the class would see the previous theme and nothing would
- * tell it to look again. This runs as a parent effect (after the toggle's own
- * mount effect) and the event is what brings the toggle back in sync.
+ * `data-theme` on <html>. Not @storybook/addon-themes, which writes only one
+ * of the two.
  */
 export function SiteTheme({
   theme,

@@ -9,9 +9,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// The component reads document.documentElement.classList.contains("dark") on
-// mount and re-reads on THEME_CHANGE_EVENT. withSiteTheme's setTheme call
-// fires that event after this mount, so each Chromatic mode shows the icon
-// that matches its page — the two modes exercise both icon states from this
-// single story.
+// CSS picks the word from the class on <html>, so the two Chromatic modes show
+// both.
 export const Default: Story = {};

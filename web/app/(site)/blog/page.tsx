@@ -1,6 +1,6 @@
 import { getReader } from "../../../lib/keystatic-reader";
 import { BlogList } from "../../../components/blog/BlogList";
-import { PageMasthead } from "../../../components/site/PageMasthead";
+import { PageTitle } from "../../../components/site/PageTitle";
 
 export default async function BlogPage() {
   const reader = getReader();
@@ -11,7 +11,7 @@ export default async function BlogPage() {
 
   return (
     <section>
-      <PageMasthead eyebrow="Writing" title="Blog" />
+      <PageTitle>Blog</PageTitle>
       <BlogList
         posts={sorted.map(({ slug, entry }) => ({
           slug,

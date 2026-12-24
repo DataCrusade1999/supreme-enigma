@@ -1,46 +1,19 @@
-import Link from "next/link";
+import NextLink from "next/link";
 import { notFound } from "next/navigation";
+import { Button, Link } from "@datacrusade1999/riso-tape/react";
 import { projects } from "../../../../content/projects";
-import { PageMasthead } from "../../../../components/site/PageMasthead";
+import { PageTitle } from "../../../../components/site/PageTitle";
 import { ProjectDemoGif } from "../../../../components/site/ProjectDemoGif";
 
-// The pipeline's real order, read from lambda/src/looper/: pipeline.py runs
-// trim_silence(top_db=40.0) → normalize_loudness(target_lufs=-14.0) →
-// find_loop_point (librosa beat tracking) → crossfade_loop, whose fade_sec
-// defaults to 0.05 and whose sin/cos ramps make it equal-power.
-const STEPS = [
-  {
-    title: "Trim at top_db 40",
-    detail: "Leading and trailing near-silence comes off before anything else.",
-  },
-  {
-    title: "Normalize to −14.0 LUFS",
-    detail: "One loudness target, so every track comes back at the same level.",
-  },
-  {
-    title: "Beat-aligned loop point",
-    detail:
-      "Beat-tracked candidates are scored on how well the tail matches the head.",
-  },
-  {
-    title: "50 ms equal-power crossfade",
-    detail: "Sine/cosine ramps blend the tail into the head at constant power.",
-  },
-];
-
-// No `Project` field backs these yet, and this task adds only `demoGif` — they
-// are page constants quoted from the repo the way the home page quotes its
-// pipeline settings. They become fields when a second project exists.
-const BUILT_WITH = ["Next.js", "TypeScript", "Python 3.12", "AWS Lambda", "S3"];
-
-const SETTINGS = [
-  { label: "Loudness target", value: "−14.0 LUFS" },
-  { label: "Crossfade", value: "50 ms" },
-  { label: "Silence trim", value: "top_db 40" },
-];
+const SECTION_HEADING = "text-2xl font-extrabold leading-tight";
 
 export async function generateStaticParams() {
   return projects.map((project) => ({ slug: project.slug }));
+}
+
+/** next/link for this site's pages, a plain anchor for everyone else's. */
+function anchor({ label, href }: { label: string; href: string }) {
+  return href.startsWith("/") ? <NextLink href={href}>{label}</NextLink> : <a href={href}>{label}</a>;
 }
 
 export default async function ProjectDetailPage({
@@ -53,118 +26,89 @@ export default async function ProjectDetailPage({
   if (!project) {
     notFound();
   }
+  const [action, ...links] = project.links;
 
   return (
     <article>
-      <Link
-        href="/projects"
-        className="group inline-flex min-h-11 items-center gap-2 text-xs uppercase tracking-[0.14em] text-muted transition-colors duration-200 ease-out hover:text-fg motion-reduce:transition-none"
-      >
-        <span
-          aria-hidden="true"
-          className="transition-transform duration-200 ease-out group-hover:-translate-x-2 motion-reduce:transition-none"
-        >
-          ←
-        </span>
-        All projects
+      <Link asChild nav>
+        <NextLink href="/projects">All projects</NextLink>
       </Link>
 
-      <div className="mt-6">
-        <PageMasthead
-          eyebrow="Project"
-          title={project.name}
-          right={
-            <Link
-              href={project.href}
-              className="group inline-flex min-h-11 items-center gap-2 bg-fg px-3 text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-bg transition-colors duration-200 ease-out hover:bg-accent motion-reduce:transition-none"
-            >
-              Open the tool
-              <span
-                aria-hidden="true"
-                className="transition-transform duration-200 ease-out group-hover:translate-x-2 motion-reduce:transition-none"
-              >
-                →
-              </span>
-            </Link>
-          }
-        />
+      <div className="mt-4">
+        <PageTitle>{project.name}</PageTitle>
       </div>
 
-      <div className="mt-12 grid grid-cols-12 gap-6">
-        {/* Omitted, not stubbed, while the recording does not exist — the
-         * columns either side keep their place so nothing shifts when it
-         * lands. Design spec §8. */}
-        {project.demoGif ? (
-          <div className="col-span-12 md:col-span-8">
-            <ProjectDemoGif
-              src={project.demoGif}
-              alt={`${project.name} demo`}
-              width={1280}
-              height={720}
-              priority
-            />
-          </div>
-        ) : null}
+      <div className="mt-8 grid gap-x-16 gap-y-12 md:grid-cols-12">
+        <div className="md:col-span-7">
+          {project.about.map((paragraph) => (
+            <p key={paragraph} className="mb-4 max-w-[60ch] text-lg">
+              {paragraph}
+            </p>
+          ))}
 
-        <div className="col-span-12 mt-8 md:col-span-3 md:col-start-10 md:mt-0">
-          <p className="border-b border-line pb-2 text-xs uppercase tracking-[0.14em] text-muted">
-            Built with
-          </p>
-          <ul className="text-sm">
-            {BUILT_WITH.map((item) => (
-              <li key={item} className="border-b border-line py-3">
-                {item}
-              </li>
+          {action ? (
+            <p className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-4">
+              <Button asChild variant="primary">
+                {anchor(action)}
+              </Button>
+              {links.map((link) => (
+                <Link key={link.href} asChild>
+                  {anchor(link)}
+                </Link>
+              ))}
+            </p>
+          ) : null}
+
+          {project.demoGif ? (
+            <div className="mt-12">
+              <ProjectDemoGif
+                src={project.demoGif}
+                alt={`${project.name} demo`}
+                width={1280}
+                height={720}
+                priority
+              />
+            </div>
+          ) : null}
+
+          {project.steps ? (
+            <section className="mt-14">
+              <h2 id="how-it-works" className={SECTION_HEADING}>
+                How it works
+              </h2>
+              <ol aria-labelledby="how-it-works" className="mt-5 grid gap-6">
+                {project.steps.map((step) => (
+                  <li key={step.title} className="border-t-4 border-dotted border-current pt-4">
+                    <h3 className="text-xl font-extrabold">{step.title}</h3>
+                    <p className="mt-1 max-w-[60ch]">{step.detail}</p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+        </div>
+
+        <div className="md:col-span-4 md:col-start-9">
+          <h2 className={SECTION_HEADING}>Built with</h2>
+          <ul className="mt-3 grid gap-1">
+            {project.builtWith.map((item) => (
+              <li key={item}>{item}</li>
             ))}
           </ul>
 
-          <p className="mt-8 border-b border-line pb-2 text-xs uppercase tracking-[0.14em] text-muted">
-            Settings
-          </p>
-          <dl className="text-sm">
-            {SETTINGS.map((setting) => (
-              <div
-                key={setting.label}
-                className="flex items-baseline justify-between gap-4 border-b border-line py-3"
-              >
-                <dt className="text-muted">{setting.label}</dt>
-                <dd className="text-right tabular-nums">{setting.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </div>
-
-      <div className="mt-14 grid grid-cols-12 gap-6">
-        <p className="col-span-12 text-base leading-relaxed text-fg/80 md:col-span-5">
-          {project.description}
-        </p>
-
-        <div className="col-span-12 mt-10 md:col-span-6 md:col-start-7 md:mt-0">
-          <p
-            id="how-it-works"
-            className="border-b-2 border-rule-heavy pb-2 text-xs uppercase tracking-[0.14em] text-muted"
-          >
-            How it works
-          </p>
-          <ol aria-labelledby="how-it-works">
-            {STEPS.map((step, index) => (
-              <li
-                key={step.title}
-                className="grid grid-cols-12 gap-4 border-b border-line py-5"
-              >
-                <span className="col-span-2 text-sm tabular-nums text-accent">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <div className="col-span-10">
-                  <p className="font-display text-2xl leading-tight">{step.title}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-muted">
-                    {step.detail}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
+          {project.facts ? (
+            <>
+              <h2 className={`mt-10 ${SECTION_HEADING}`}>Details</h2>
+              <dl className="mt-3 grid gap-3">
+                {project.facts.map((fact) => (
+                  <div key={fact.label}>
+                    <dt className="font-bold">{fact.label}</dt>
+                    <dd className="tabular-nums">{fact.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          ) : null}
         </div>
       </div>
     </article>

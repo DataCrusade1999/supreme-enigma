@@ -26,6 +26,9 @@ describe("the site's own colours", () => {
     ["--site-ink", "--site-yellow", TEXT],
     ["--site-paper", "--site-green", TEXT],
     ["--site-ink", "--site-red", TEXT],
+    // Underlines on hover and on the current page.
+    ["--site-red", "--site-paper", LARGE],
+    ["--site-yellow", "--site-blue", LARGE],
     // Only the name crosses the sun.
     ["--site-paper", "--site-red", LARGE],
     ["--site-red-text", "--site-yellow", LARGE],
