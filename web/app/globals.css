@@ -76,7 +76,7 @@
 
 /*
  * The public pages: white paper by day, pale blue by night. The header at
- * night and the footer are the only dark blue behind text. riso-tape's
+ * night (not at the door) and the footer are the only dark blue behind text. riso-tape's
  * components read these variables, so everything inside .site-page takes the
  * site's colours without styling of its own. A page that sets data-plain-paper
  * (long reading) keeps riso-tape's own colours and has no texture, except in
@@ -114,6 +114,13 @@
   --site-mark: var(--site-yellow);
 }
 
+/* At the door there is no footer to match, and the light crosses the header. */
+:root.dark .site-header[data-pale] {
+  --site-ground: var(--site-pale);
+  --site-text: var(--site-ink);
+  --site-mark: var(--site-red-text);
+}
+
 /* A variable is worked out where it is declared, so a band with its own
  * --site-* colours needs these again. */
 .site-page:not(:has([data-plain-paper])),
@@ -149,7 +156,7 @@
 }
 
 /* Stays at the top while the page scrolls, on its own strip of the paper: white
- * by day, blue by night, the same on every page. */
+ * by day, blue by night, the same on every page but the ones with the door. */
 .site-header {
   position: sticky;
   z-index: 10;
@@ -168,7 +175,7 @@
   pointer-events: none;
 }
 
-:root.dark .site-header::before {
+:root.dark .site-header:not([data-pale])::before {
   background: url(/paper/tooth.webp) 0 0 / 520px;
   opacity: 0.6;
 }

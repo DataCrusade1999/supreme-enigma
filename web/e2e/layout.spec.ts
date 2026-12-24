@@ -33,7 +33,7 @@ const TOOL_PATHS = ["/access-denied", "/tools", "/tools/dns", "/tools/vpn", "/to
 
 for (const width of [390, 1280]) {
   for (const [colorScheme, colour] of [["light", "rgb(255, 255, 255)"], ["dark", "rgb(26, 11, 224)"]] as const) {
-    test(`the header is one colour and stays put on every page, ${colorScheme} at ${width}px`, async ({ page, baseURL }) => {
+    test(`the header has its colour and stays put on every page, ${colorScheme} at ${width}px`, async ({ page, baseURL }) => {
       test.slow();
       await page.emulateMedia({ colorScheme });
       // Low enough that every page scrolls.
@@ -44,7 +44,9 @@ for (const width of [390, 1280]) {
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
         expect(await page.evaluate(() => window.scrollY), path).toBeGreaterThan(0);
         const header = page.locator(".site-header");
-        await expect(header, path).toHaveCSS("background-color", colour);
+        const atTheDoor = path === "/login" || path === "/access-denied";
+        const expected = atTheDoor && colorScheme === "dark" ? "rgb(221, 225, 255)" : colour;
+        await expect(header, path).toHaveCSS("background-color", expected);
         await expect(header, path).toBeInViewport({ ratio: 1 });
         expect(await header.evaluate((el) => el.getBoundingClientRect().top), path).toBe(0);
       }

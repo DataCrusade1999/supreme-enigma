@@ -709,11 +709,6 @@
   height: 1200px;
 }
 
-/* White words on blue: on a phone they are close to the door. */
-:root.dark .tool-page .tool-header-light .tool-light {
-  opacity: 0.4;
-}
-
 @supports (animation-timeline: scroll()) {
   .tool-header-light .tool-light {
     animation: tool-header-light linear both;
@@ -783,10 +778,6 @@
 
   .tool-header-light .tool-light {
     --y: 530px;
-  }
-
-  :root.dark .tool-page:not(:has([data-door="chain"])) .tool-header-light .tool-light {
-    opacity: 0.6;
   }
 
   .tool-door {
