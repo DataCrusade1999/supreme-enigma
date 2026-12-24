@@ -23,8 +23,9 @@ git tags / GitHub Releases cut automatically by the `release` job in
 - New home page: a harbour with a building for each project, three buoys for
   the steps a change goes through, and the release that is out. It is drawn
   flat, and in 3D on desktops that can run it (#688).
-- The links at the top of the public pages stay in view while the page scrolls.
-  Pages are 1280px wide at most, and the home page's first screen fits the
+- The bar at the top is white in light mode and blue in dark mode on every page
+  with the new look, and all of it stays in view while the page scrolls (#692).
+- Pages are 1280px wide at most, and the home page's first screen fits the
   window it is in (#688).
 - New header, footer and project, about, contact, resume and newsletter pages:
   white paper in light mode, blue paper in dark mode (#685). The footer is blue

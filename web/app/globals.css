@@ -78,7 +78,8 @@
  * The public pages: white paper by day, blue paper by night. riso-tape's
  * components read these variables, so everything inside .site-page takes the
  * site's colours without styling of its own. A page that sets data-plain-paper
- * (long reading) keeps riso-tape's own colours and has no texture.
+ * (long reading) keeps riso-tape's own colours and has no texture, except in
+ * the header, which is the same on every page.
  */
 .site-page {
   /* Content is 1280px wide at most, in the middle; colours go to the edges. */
@@ -87,7 +88,8 @@
   isolation: isolate;
 }
 
-.site-page:not(:has([data-plain-paper])) {
+.site-page:not(:has([data-plain-paper])),
+.site-header {
   --site-ground: var(--site-paper);
   --site-text: var(--site-ink);
   --site-mark: var(--site-red);
@@ -97,7 +99,8 @@
   background-color: var(--site-ground);
 }
 
-:root.dark .site-page:not(:has([data-plain-paper])) {
+:root.dark .site-page:not(:has([data-plain-paper])),
+:root.dark .site-header {
   --site-ground: var(--site-blue);
   --site-text: var(--site-paper);
   --site-mark: var(--site-yellow);
@@ -107,6 +110,7 @@
 /* A variable is worked out where it is declared, so a band with its own
  * --site-* colours needs these again. */
 .site-page:not(:has([data-plain-paper])),
+.site-header,
 .band,
 .tool-dialog,
 .site-footer {
@@ -137,8 +141,8 @@
   color: var(--site-text);
 }
 
-/* Stays at the top while the page scrolls, on its own strip of the paper. On a
- * phone the row with the name scrolls away and the links stay. */
+/* Stays at the top while the page scrolls, on its own strip of the paper: white
+ * by day, blue by night, the same on every page. */
 .site-header {
   position: sticky;
   z-index: 10;
@@ -153,21 +157,13 @@
   inset: 0;
   background:
     url(/paper/grain.webp) 0 0 / 520px,
-    url(/paper/crease.webp) center top / max(100%, 900px) auto,
-    url(/paper/tooth.webp) 0 0 / 520px,
-    url(/paper/wear.webp) center top / max(100%, 900px) auto;
+    url(/paper/tooth.webp) 0 0 / 520px;
   pointer-events: none;
 }
 
 :root.dark .site-header::before {
-  background:
-    url(/paper/crease.webp) center top / max(100%, 900px) auto,
-    url(/paper/tooth.webp) 0 0 / 520px;
+  background: url(/paper/tooth.webp) 0 0 / 520px;
   opacity: 0.6;
-}
-
-.site-page:has([data-plain-paper]) .site-header::before {
-  display: none;
 }
 
 /* A rule under it once something has scrolled beneath. */
@@ -197,13 +193,7 @@
 
 /* Links and fields reached from the keyboard stop below the header. */
 :root:has(.site-header) {
-  scroll-padding-top: 7rem;
-}
-
-@media (max-width: 899.98px) {
-  .site-header:has(.site-header-name) {
-    top: -3.25rem;
-  }
+  scroll-padding-top: 9rem;
 }
 
 /* Blue in both modes, so it never runs into a white section above it. */
@@ -270,16 +260,6 @@
 .site-page:not(:has(.home)) :is(.paper-crease, .paper-wear) {
   background-size: max(215%, 1900px) auto;
   opacity: 0.4;
-}
-
-.site-page:not(:has(.home)) .site-header::before {
-  background:
-    url(/paper/grain.webp) 0 0 / 520px,
-    url(/paper/tooth.webp) 0 0 / 520px;
-}
-
-:root.dark .site-page:not(:has(.home)) .site-header::before {
-  background: url(/paper/tooth.webp) 0 0 / 520px;
 }
 
 :root.dark .paper-tooth {

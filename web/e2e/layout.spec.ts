@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { signIn } from "./session";
 
 const PATHS = [
   "/",
@@ -28,15 +29,27 @@ test("a link inside a sentence is underlined", async ({ page }) => {
   );
 });
 
+const TOOL_PATHS = ["/access-denied", "/tools", "/tools/dns", "/tools/vpn", "/tools/news-desk", "/tools/money-planner"];
+
 for (const width of [390, 1280]) {
-  test(`the links stay at the top while the page scrolls, at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 });
-    for (const path of ["/", "/projects/this-website"]) {
-      await page.goto(path);
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await expect(page.getByRole("navigation", { name: "Primary" })).toBeInViewport({ ratio: 1 });
-    }
-  });
+  for (const [colorScheme, colour] of [["light", "rgb(255, 255, 255)"], ["dark", "rgb(26, 11, 224)"]] as const) {
+    test(`the header is one colour and stays put on every page, ${colorScheme} at ${width}px`, async ({ page, baseURL }) => {
+      test.slow();
+      await page.emulateMedia({ colorScheme });
+      // Low enough that every page scrolls.
+      await page.setViewportSize({ width, height: 400 });
+      for (const path of [...PATHS, ...TOOL_PATHS]) {
+        if (path === TOOL_PATHS[0]) await signIn(page, baseURL!);
+        await page.goto(path);
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        expect(await page.evaluate(() => window.scrollY), path).toBeGreaterThan(0);
+        const header = page.locator(".site-header");
+        await expect(header, path).toHaveCSS("background-color", colour);
+        await expect(header, path).toBeInViewport({ ratio: 1 });
+        expect(await header.evaluate((el) => el.getBoundingClientRect().top), path).toBe(0);
+      }
+    });
+  }
 }
 
 test("the first screen holds the whole harbour on any desktop", async ({ page }) => {
