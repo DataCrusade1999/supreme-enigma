@@ -35,9 +35,9 @@
 
 **Files:** `content/blog/hello-world.mdx` (deleted), `web/app/(site)/blog/`, `web/lib/keystatic-reader.test.ts`, `web/components/blog/BlogList.tsx`, `web/e2e/`.
 
-- [ ] Tests first: `BlogPage` with no posts shows "Nothing here yet." and no list.
-- [ ] Delete the post. Check that the reader returns an empty list when the folder is missing.
-- [ ] Point the reader, accessibility, page and warm-up tests at the newsletter sample or an empty blog.
+- [x] Tests first: `BlogPage` with no posts shows "Nothing here yet." and no list.
+- [x] Delete the post. Check that the reader returns an empty list when the folder is missing.
+- [x] Point the reader, accessibility, page and warm-up tests at the newsletter sample or an empty blog.
 
 ### Task 2: The release line
 
@@ -45,29 +45,29 @@
 
 **Produces:** `releaseLine(): Promise<string>`.
 
-- [ ] Tests first: a release gives "v1.18.0, out since 7 December 2026."; a 500, a timeout, a thrown error and a body without the fields each give "What you are looking at."
-- [ ] `fetch` GitHub's latest release with `next: { revalidate: 3600 }` and a 3 second timeout. Dates in UTC. The page sets `revalidate = 3600`, so a failure is retried within the hour.
+- [x] Tests first: a release gives "v1.18.0, out since 7 December 2026."; a 500, a timeout, a thrown error and a body without the fields each give "What you are looking at."
+- [x] `fetch` GitHub's latest release with `next: { revalidate: 3600 }` and a 3 second timeout. Dates in UTC. The page sets `revalidate = 3600`, so a failure is retried within the hour.
 
 ### Task 3: The flat page
 
 **Files:** `web/app/(site)/page.tsx`, new `web/components/home/` (`Buildings.tsx`, `Ship.tsx`, `BandTitle.tsx`), `web/app/globals.css`, `web/components/newsletter/SubscribeForm.tsx`, `web/lib/portfolio-tokens.test.ts`, `web/app/layout.tsx` (description).
 
-- [ ] Tests first: the name, four links in the spec's order, three steps, the release line, the sign-up, no Writing heading while there are no posts and the two newest once there are.
-- [ ] Build it. Below 900px one drawing sits above each project; from 900px the four stand in the stage.
-- [ ] Delete `FeaturedTool` and the waveform's animations if nothing else uses them.
+- [x] Tests first: the name, four links in the spec's order, three steps, the release line, the sign-up, no Writing heading while there are no posts and the two newest once there are.
+- [x] Build it. Below 900px one drawing sits above each project; from 900px the four stand in the stage.
+- [x] Delete `FeaturedTool` and the waveform's animations if nothing else uses them.
 
 ### Task 4: The 3D scene
 
 **Files:** new `web/components/home/HarbourStage.tsx` and `web/components/home/harbour/` (`material.ts`, `model.ts`, `scene.ts`), `web/e2e/harbour.spec.ts`, `web/playwright.config.ts`.
 
-- [ ] Tests first: every ink is one mesh and both views together stay under 30; the shader line is still in riso-tape's material; the stage doesn't import the scene when `canRender3D` is false; a failed or lost scene shows the drawings; the mode is read after the import and followed afterwards.
-- [ ] Port `prototype/harbour.js`.
-- [ ] Browser tests: no 3D file requested on a phone, a touch screen or with reduced motion; the scene appears with motion on; the drawings return after a lost context and after a resize below 900px.
+- [x] Tests first: every ink is one mesh and both views together stay under 30; the shader line is still in riso-tape's material; the stage doesn't import the scene when `canRender3D` is false; a failed or lost scene shows the drawings; the mode is read after the import and followed afterwards.
+- [x] Port `prototype/harbour.js`.
+- [x] Browser tests: no 3D file requested on a phone, a touch screen or with reduced motion; the scene appears with motion on; the drawings return after a lost context and after a resize below 900px.
 
 ### Task 5: Whole-page checks
 
-- [ ] Look at 320, 390, 768, 1440 and 1920 in both modes and compare with the approved pictures.
+- [x] Look at 320, 390, 768, 1440 and 1920 in both modes and compare with the approved pictures.
 - [ ] Contrast behind text with the paper on, every band, both modes.
-- [ ] Draw calls, frame time, size of the 3D code, layout shift.
+- [x] Draw calls, frame time, size of the 3D code, layout shift.
 - [ ] Vitest, lint, `tsc`, Storybook, Playwright.
 - [ ] `CHANGELOG.md`, `.claude/rules/web.md`. `/code-review` at medium effort.

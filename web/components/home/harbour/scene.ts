@@ -47,7 +47,10 @@ export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: 
   let request = 0;
   let ready = false;
   let ratio = Math.min(window.devicePixelRatio || 1, MAX_RATIO);
-  let slowSince: number | null = null;
+  // The usual time between frames, and whether the two views take turns.
+  let pace = 1 / 60;
+  let turns = false;
+  let turn = false;
   let awake = performance.now() + IDLE_MS;
 
   /** Slides the picture down until nothing tall stands in front of the words. */
@@ -104,12 +107,15 @@ export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: 
   function frame(ms: number) {
     const time = ms / 1000;
     const step = Math.min(0.05, last ? time - last : 0.016);
-    // Under 40 frames a second for two seconds: draw fewer pixels.
-    if (last && time - last > 0.025) slowSince ??= time;
-    else slowSince = null;
-    if (slowSince !== null && time - slowSince > 2 && ratio > 1) {
-      ratio = 1;
-      fit();
+    // Under 53 frames a second over a second or two: draw fewer pixels, and if
+    // that isn't enough, one view a frame.
+    pace += (step - pace) * 0.015;
+    if (pace > 0.019 && !turns) {
+      if (ratio > 1) {
+        ratio = 1;
+        fit();
+      } else turns = true;
+      pace = 1 / 60;
     }
     last = time;
 
@@ -130,8 +136,11 @@ export function mountHarbour({ harbour, voyage, words, mode, onReady, onLost }: 
     world.pose({ time, spin, shipX, calling: look === 2 });
 
     renderer.info.reset();
-    if (inView.get(harbour)) draw(harbour, harbourCamera, Math.min(1, ease * 2));
-    if (inView.get(voyage)) draw(voyage, voyageCamera);
+    const both = inView.get(harbour) && inView.get(voyage);
+    turn = !turn;
+    const only = both && turns ? (turn ? harbour : voyage) : null;
+    if (inView.get(harbour) && only !== voyage) draw(harbour, harbourCamera, Math.min(1, ease * 2));
+    if (inView.get(voyage) && only !== harbour) draw(voyage, voyageCamera);
     if (!ready) {
       ready = true;
       onReady();

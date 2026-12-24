@@ -293,7 +293,7 @@ summary {
 .band {
   position: relative;
   padding: 28px var(--site-gutter);
-  font-size: 18px;
+  font-size: 1.125rem;
   line-height: 1.5;
 }
 
@@ -339,6 +339,23 @@ summary {
   padding-bottom: 48px;
 }
 
+/* Over the paper: its white flecks lie behind white text here too. Fades in, so
+ * there is no edge against the sea above. */
+.band-ships::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(transparent, var(--site-green) 28px);
+  opacity: 0.58;
+  pointer-events: none;
+}
+
+.band-ships svg {
+  position: relative;
+  z-index: 0;
+}
+
 /* White in both modes. */
 .band-sheet {
   --site-ground: var(--site-paper);
@@ -373,7 +390,7 @@ summary {
 }
 
 .band-sheet h3 {
-  font-size: 26px;
+  font-size: 1.625rem;
 }
 
 .band-sheet li p {
@@ -382,8 +399,9 @@ summary {
 
 .band-run ul {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  margin-inline: calc(-1 * var(--site-gutter));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
+  /* The title's stacked shadow hangs below its line. */
+  margin: 14px calc(-1 * var(--site-gutter)) 0;
 }
 
 .band-run li {
@@ -398,7 +416,7 @@ summary {
 
 .sign h3 {
   margin-bottom: 8px;
-  font-size: 28px;
+  font-size: 1.75rem;
 }
 
 /* The whole sign is the link. */
@@ -438,7 +456,7 @@ summary {
 
 .band-ships ol {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
   gap: 24px 32px;
   margin-top: 20px;
 }
@@ -452,7 +470,7 @@ summary {
 }
 
 .band-ships h3 {
-  font-size: 24px;
+  font-size: 1.5rem;
 }
 
 .draw-beam {
