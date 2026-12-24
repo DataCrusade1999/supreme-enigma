@@ -26,6 +26,16 @@ describe("the site's own colours", () => {
     ["--site-ink", "--site-yellow", TEXT],
     ["--site-paper", "--site-ink", TEXT],
     ["--site-ink", "--site-red", TEXT],
+    // The tool pages' sections.
+    ["--site-ink", "--site-pale", TEXT],
+    ["--site-red-deep", "--site-pale", TEXT],
+    ["--site-paper", "--site-green", TEXT],
+    ["--site-blue", "--site-paper", TEXT],
+    // Lines and bars in their charts.
+    ["--site-blue", "--site-pale", LARGE],
+    ["--site-red-text", "--site-pale", LARGE],
+    ["--site-yellow", "--site-ink", LARGE],
+    ["--site-red", "--site-ink", LARGE],
     // Underlines on hover and on the current page.
     ["--site-red", "--site-paper", LARGE],
     ["--site-yellow", "--site-blue", LARGE],

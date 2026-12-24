@@ -1,4 +1,6 @@
-import Link from "next/link";
+import NextLink from "next/link";
+import { Link } from "@datacrusade1999/riso-tape/react";
+import { Door, Gate } from "../../components/tools/Door";
 import { ACCESS_EMAIL, requestAccessHref } from "../../lib/authz/access-request";
 import { TOOLS } from "../../lib/route-gate";
 
@@ -27,27 +29,25 @@ export default async function AccessDeniedPage({
   const subject = ["Access request:", toolName, actionId].filter(Boolean).join(" ");
 
   return (
-    <main className="flex min-h-screen flex-col px-5 py-14 font-ui sm:px-10">
-      <p className="text-xs uppercase tracking-[0.14em] text-muted">Tools</p>
-      <h1 className="mt-3 font-display text-5xl leading-[0.95] sm:text-[5.25rem]">Not available</h1>
-      <div className="mt-5 border-b-2 border-rule-heavy" />
-      <p className="mt-[18px] max-w-[52ch] text-base leading-relaxed text-fg">{message}</p>
+    <Gate title="Not available">
+      <p className="text-[1.375rem] font-bold">{message}</p>
       {reason !== "authorization_unavailable" ? (
-        <p className="mt-3 max-w-[52ch] text-base leading-relaxed text-muted">
+        <p>
           To ask for it, write to{" "}
-          <a href={requestAccessHref(subject)} className="text-accent hover:text-fg">
+          <Link inline href={requestAccessHref(subject)}>
             {ACCESS_EMAIL}
-          </a>
+          </Link>
           .
         </p>
       ) : null}
-      <p className="mt-9 text-[0.8125rem] text-muted">
+      <p>
         Back to{" "}
-        <Link href="/tools" className="text-accent hover:text-fg">
-          your tools
+        <Link inline asChild>
+          <NextLink href="/tools">your tools</NextLink>
         </Link>
         .
       </p>
-    </main>
+      <Door state="locked" />
+    </Gate>
   );
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import LoginPage from "./page";
+import { SIGN_IN_NOTE } from "../../lib/theme-script";
 
 let mockSearch = "";
 
@@ -87,5 +88,29 @@ describe("LoginPage", () => {
     mockSearch = search;
     render(<LoginPage />);
     expect(screen.queryByText("Continuing to")).not.toBeInTheDocument();
+  });
+
+  it("leaves the door ajar, and shuts it after a sign-in that failed", () => {
+    const { container, unmount } = render(<LoginPage />);
+    expect(container.querySelector("[data-door]")).toHaveAttribute("data-door", "ajar");
+    unmount();
+    mockSearch = "error=denied";
+    const again = render(<LoginPage />);
+    expect(again.container.querySelector("[data-door]")).toHaveAttribute("data-door", "shut");
+  });
+
+  it("leaves a note when Sign in is pressed, and works without storage", () => {
+    sessionStorage.clear();
+    render(<LoginPage />);
+    const link = screen.getByRole("link", { name: "Sign in" });
+    link.addEventListener("click", (event) => event.preventDefault());
+    fireEvent.click(link);
+    expect(Number(sessionStorage.getItem(SIGN_IN_NOTE))).toBeGreaterThan(Date.now() - 5000);
+
+    const refuse = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    expect(() => fireEvent.click(link)).not.toThrow();
+    refuse.mockRestore();
   });
 });

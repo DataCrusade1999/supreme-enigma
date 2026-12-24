@@ -30,4 +30,9 @@ describe("AccessDeniedPage", () => {
     render(await page({ reason: "<script>", tool: "nope" }));
     expect(screen.getByText("This account can't open that.")).toBeInTheDocument();
   });
+
+  it("shows the door locked", async () => {
+    const { container } = render(await page({ reason: "forbidden" }));
+    expect(container.querySelector("[data-door]")).toHaveAttribute("data-door", "locked");
+  });
 });
