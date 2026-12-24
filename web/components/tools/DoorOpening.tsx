@@ -19,7 +19,8 @@ export function DoorOpening() {
         if (event.target === event.currentTarget) delete document.documentElement.dataset.arrived;
       }}
     >
-      <div className="tool-still" style={artStyle("door-open")} />
+      <div className="tool-light" />
+      <div className="tool-still" style={artStyle("door-open", "day")} />
       <p>Signed in, opening {name}</p>
     </div>
   );

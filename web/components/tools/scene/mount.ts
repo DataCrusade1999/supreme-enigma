@@ -23,7 +23,7 @@ export type ToolSceneOptions = {
 };
 
 export const createWorld = (view: View, mode: Mode) =>
-  "door" in view ? createDoor(view.door, mode) : createShelf(view.tools, mode);
+  "door" in view ? createDoor(view.door) : createShelf(view.tools, mode);
 
 /** Draws the door or the tools' objects over their still pictures. */
 export function mountToolScene({ host, view, mode, onReady, onLost }: ToolSceneOptions) {
