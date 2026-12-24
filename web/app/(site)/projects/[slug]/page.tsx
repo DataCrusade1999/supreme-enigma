@@ -1,11 +1,11 @@
 import NextLink from "next/link";
 import { notFound } from "next/navigation";
 import { Button, Link } from "@datacrusade1999/riso-tape/react";
-import { projects } from "../../../../content/projects";
-import { PageTitle } from "../../../../components/site/PageTitle";
+import { BUILDINGS } from "../../../../components/home/Buildings";
+import { Buoy } from "../../../../components/home/Ship";
+import { PageBand, PageBands, PageTop } from "../../../../components/site/PageTop";
 import { ProjectDemoGif } from "../../../../components/site/ProjectDemoGif";
-
-const SECTION_HEADING = "text-2xl font-extrabold leading-tight";
+import { projects } from "../../../../content/projects";
 
 export async function generateStaticParams() {
   return projects.map((project) => ({ slug: project.slug }));
@@ -27,90 +27,82 @@ export default async function ProjectDetailPage({
     notFound();
   }
   const [action, ...links] = project.links;
+  const Building = BUILDINGS[project.slug];
 
   return (
-    <article>
-      <Link asChild nav>
-        <NextLink href="/projects">All projects</NextLink>
-      </Link>
-
-      <div className="mt-4">
-        <PageTitle>{project.name}</PageTitle>
-      </div>
-
-      <div className="mt-8 grid gap-x-16 gap-y-12 md:grid-cols-12">
-        <div className="md:col-span-7">
-          {project.about.map((paragraph) => (
-            <p key={paragraph} className="mb-4 max-w-[60ch] text-lg">
-              {paragraph}
-            </p>
-          ))}
-
-          {action ? (
-            <p className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-4">
-              <Button asChild variant="primary">
-                {anchor(action)}
-              </Button>
-              {links.map((link) => (
-                <Link key={link.href} asChild>
-                  {anchor(link)}
-                </Link>
-              ))}
-            </p>
-          ) : null}
-
-          {project.demoGif ? (
-            <div className="mt-12">
-              <ProjectDemoGif
-                src={project.demoGif}
-                alt={`${project.name} demo`}
-                width={1280}
-                height={720}
-                priority
-              />
-            </div>
-          ) : null}
-
-          {project.steps ? (
-            <section className="mt-14">
-              <h2 id="how-it-works" className={SECTION_HEADING}>
-                How it works
-              </h2>
-              <ol aria-labelledby="how-it-works" className="mt-5 grid gap-6">
-                {project.steps.map((step) => (
-                  <li key={step.title} className="border-t-4 border-dotted border-current pt-4">
-                    <h3 className="text-xl font-extrabold">{step.title}</h3>
-                    <p className="mt-1 max-w-[60ch]">{step.detail}</p>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          ) : null}
-        </div>
-
-        <div className="md:col-span-4 md:col-start-9">
-          <h2 className={SECTION_HEADING}>Built with</h2>
-          <ul className="mt-3 grid gap-1">
-            {project.builtWith.map((item) => (
-              <li key={item}>{item}</li>
+    <PageBands>
+      <PageTop
+        title={project.name}
+        back={{ href: "/projects", label: "All projects" }}
+        drawing={Building ? <Building /> : null}
+      >
+        {project.about.map((paragraph) => (
+          <p key={paragraph} className="page-lead">
+            {paragraph}
+          </p>
+        ))}
+        {action ? (
+          <p className="page-actions">
+            <Button asChild variant="primary">
+              {anchor(action)}
+            </Button>
+            {links.map((link) => (
+              <Link key={link.href} asChild>
+                {anchor(link)}
+              </Link>
             ))}
-          </ul>
+          </p>
+        ) : null}
+      </PageTop>
 
-          {project.facts ? (
-            <>
-              <h2 className={`mt-10 ${SECTION_HEADING}`}>Details</h2>
-              <dl className="mt-3 grid gap-3">
-                {project.facts.map((fact) => (
-                  <div key={fact.label}>
-                    <dt className="font-bold">{fact.label}</dt>
-                    <dd className="tabular-nums">{fact.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </>
-          ) : null}
-        </div>
-      </div>
-    </article>
+      {project.demoGif ? (
+        <PageBand>
+          <ProjectDemoGif
+            src={project.demoGif}
+            alt={`${project.name} demo`}
+            width={1280}
+            height={720}
+            priority
+          />
+        </PageBand>
+      ) : null}
+
+      {project.steps ? (
+        <PageBand kind="strong" title="How it works" titleId="how-it-works">
+          <ol aria-labelledby="how-it-works" className="route">
+            {project.steps.map((step) => (
+              <li key={step.title}>
+                <Buoy />
+                <div>
+                  <h3>{step.title}</h3>
+                  <p>{step.detail}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </PageBand>
+      ) : null}
+
+      {project.facts ? (
+        <PageBand kind="yellow" title="Details">
+          <dl className="figures">
+            {project.facts.map((fact) => (
+              <div key={fact.label}>
+                <dt>{fact.label}</dt>
+                <dd>{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </PageBand>
+      ) : null}
+
+      <PageBand title="Built with">
+        <ul className="labels">
+          {project.builtWith.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      </PageBand>
+    </PageBands>
   );
 }

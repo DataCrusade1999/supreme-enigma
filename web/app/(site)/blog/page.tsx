@@ -1,6 +1,7 @@
 import { getReader } from "../../../lib/keystatic-reader";
 import { BlogList } from "../../../components/blog/BlogList";
-import { PageTitle } from "../../../components/site/PageTitle";
+import { NoticeBoard } from "../../../components/site/drawings";
+import { PageBand, PageBands, PageTop } from "../../../components/site/PageTop";
 
 export default async function BlogPage() {
   const reader = getReader();
@@ -10,21 +11,23 @@ export default async function BlogPage() {
   );
 
   return (
-    <section>
-      <PageTitle>Blog</PageTitle>
-      {sorted.length === 0 ? (
-        <p className="mt-10 text-xl">Nothing here yet.</p>
-      ) : (
-        <BlogList
-          posts={sorted.map(({ slug, entry }) => ({
-            slug,
-            title: entry.title,
-            date: entry.date ?? "",
-            summary: entry.summary,
-            tags: entry.tags,
-          }))}
-        />
-      )}
-    </section>
+    <PageBands>
+      <PageTop title="Blog" drawing={<NoticeBoard />}>
+        {sorted.length === 0 ? <p className="page-lead">Nothing here yet.</p> : null}
+      </PageTop>
+      {sorted.length > 0 ? (
+        <PageBand>
+          <BlogList
+            posts={sorted.map(({ slug, entry }) => ({
+              slug,
+              title: entry.title,
+              date: entry.date ?? "",
+              summary: entry.summary,
+              tags: entry.tags,
+            }))}
+          />
+        </PageBand>
+      ) : null}
+    </PageBands>
   );
 }

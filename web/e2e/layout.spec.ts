@@ -96,6 +96,60 @@ for (const width of [390, 1280]) {
   });
 }
 
+const INNER_PATHS = ["/projects", "/projects/this-website", "/projects/private-network", "/about", "/contact", "/resume", "/newsletter", "/blog"];
+
+for (const width of [390, 899, 900, 1440]) {
+  test(`every inner page opens beside a drawing and is coloured down to the footer, at ${width}px`, async ({ page }) => {
+    // Tall enough that a short page would leave a gap above the footer.
+    await page.setViewportSize({ width, height: 1400 });
+    for (const path of INNER_PATHS) {
+      await page.goto(path);
+      const found = await page.evaluate(() => {
+        const box = (selector: string) => {
+          const { left, right, top, bottom } = document.querySelector(selector)!.getBoundingClientRect();
+          return { left, right, top, bottom };
+        };
+        const top = document.querySelector(".page-top")!;
+        return {
+          window: document.documentElement.clientWidth,
+          top: box(".page-top"),
+          words: box(".page-words"),
+          drawing: box(".page-drawing > svg:not(.bottle-sun)"),
+          sea: parseFloat(getComputedStyle(top, "::after").height),
+          last: box(".page-bands > :last-child"),
+          header: box(".site-header"),
+          footer: box(".site-footer"),
+        };
+      });
+      expect([found.top.left, found.top.right], path).toEqual([0, found.window]);
+      expect(Math.abs(found.top.top - found.header.bottom), path).toBeLessThan(1);
+      expect(Math.abs(found.last.bottom - found.footer.top), path).toBeLessThan(1);
+      // On the quay, or in the water.
+      const waterline = found.top.bottom - found.sea;
+      expect(found.drawing.bottom, path).toBeGreaterThanOrEqual(waterline - 1);
+      expect(found.drawing.top, path).toBeLessThan(waterline - 80);
+      // Beside the words or under them, never behind them.
+      if (width >= 900) expect(found.drawing.left, path).toBeGreaterThanOrEqual(found.words.right);
+      else expect(found.drawing.top, path).toBeGreaterThanOrEqual(found.words.bottom - 1);
+    }
+  });
+}
+
+test("the home page ends in the sea, right above the footer", async ({ page }) => {
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    // Posts stand there once there are some.
+    test.skip((await page.locator(".shore").count()) === 0, "there are posts");
+    const [shore, bottle, footer] = await Promise.all(
+      [".shore", ".shore .bottle", ".site-footer"].map((selector) => page.locator(selector).boundingBox()),
+    );
+    expect(Math.abs(shore!.y + shore!.height - footer!.y), `at ${width}px`).toBeLessThan(1);
+    expect(bottle!.y, `at ${width}px`).toBeGreaterThan(shore!.y);
+    expect(bottle!.y + bottle!.height, `at ${width}px`).toBeLessThanOrEqual(footer!.y);
+  }
+});
+
 test("the header's rule waits for the page to scroll", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1400 });
   const rule = () =>

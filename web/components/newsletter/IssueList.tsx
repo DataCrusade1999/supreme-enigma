@@ -10,7 +10,7 @@ export type IssueListItem = {
 
 export function IssueList({ issues }: { issues: IssueListItem[] }) {
   return (
-    <ul className="mt-10 grid gap-10">
+    <ul className="grid gap-10">
       {issues.map((issue) => (
         <li key={issue.slug}>
           <h2 className="text-[1.75rem] font-extrabold leading-tight">

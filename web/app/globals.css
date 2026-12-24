@@ -576,24 +576,6 @@ summary {
   margin-top: 8px;
 }
 
-/* Beside the sign-up while there are no posts to stand there. */
-.bottle {
-  display: none;
-  width: 100%;
-}
-
-@media (min-width: 900px) {
-  .bottle {
-    position: relative;
-    z-index: -2;
-    display: block;
-    flex: 1 1 340px;
-    align-self: center;
-    max-width: 520px;
-    margin-left: auto;
-  }
-}
-
 .stage {
   display: none;
 }

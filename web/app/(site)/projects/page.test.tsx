@@ -17,6 +17,12 @@ describe("ProjectsPage", () => {
     });
   });
 
+  it("says how many there are", () => {
+    render(<ProjectsPage />);
+    expect(screen.getByText("Four things I built and keep running.")).toBeInTheDocument();
+    expect(projects).toHaveLength(4);
+  });
+
   it("does not number a list that has no order", () => {
     render(<ProjectsPage />);
     expect(screen.queryByText("01")).not.toBeInTheDocument();
