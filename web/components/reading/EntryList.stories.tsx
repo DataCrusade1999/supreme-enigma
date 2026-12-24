@@ -4,6 +4,14 @@ import { EntryList, type ListedEntry } from "./EntryList";
 const meta = {
   title: "Reading/EntryList",
   component: EntryList,
+  parameters: { layout: "fullscreen" },
+  decorators: [
+    (Story) => (
+      <div className="site-page">
+        <Story />
+      </div>
+    ),
+  ],
 } satisfies Meta<typeof EntryList>;
 
 export default meta;

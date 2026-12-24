@@ -67,9 +67,13 @@ describe("HomePage", () => {
     expect(within(signUp).getByRole("textbox", { name: /Email/ })).toHaveAttribute("type", "email");
   });
 
-  it("has no Writing section until there is a post", async () => {
-    render(await HomePage());
+  // e2e/layout.spec.ts builds the same end by hand, since its site has posts.
+  it("ends with the bottle in the sea, and no Writing section, until there is a post", async () => {
+    const { container } = render(await HomePage());
     expect(screen.queryByRole("heading", { name: "Writing" })).toBeNull();
+    const end = container.querySelector(".band-sheet.shore")!;
+    expect(end.children).toHaveLength(2);
+    expect(end.querySelector(":scope > section + .page-drawing > .bottle")).not.toBeNull();
   });
 
   it("shows the two newest posts", async () => {

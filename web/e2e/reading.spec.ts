@@ -7,6 +7,7 @@ test("a post becomes the elements its Markdown says", async ({ page }) => {
   const post = page.getByRole("article");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(post.getByRole("heading", { level: 2, name: "A heading that thinks it is the title" })).toBeVisible();
+  await expect(post.getByRole("heading", { level: 5 })).toHaveCSS("font-weight", "800");
   await expect(post.getByRole("cell", { name: "stage.example.com" })).toBeAttached();
   await expect(post.locator("del")).toHaveText("struck-out ones");
   await expect(post.getByRole("img", { name: "A yellow rectangle" })).toBeVisible();

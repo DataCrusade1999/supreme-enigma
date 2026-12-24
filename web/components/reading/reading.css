@@ -87,6 +87,7 @@
 .band.page-band.read {
   z-index: 0;
   display: grid;
+  align-content: start;
   gap: 48px;
   padding-block: 32px 48px;
   background-color: var(--site-ground);
@@ -114,7 +115,7 @@
   line-height: 1.5;
 }
 
-.prose :is(h2, h3, h4) {
+.prose :is(h2, h3, h4, h5, h6) {
   margin-top: 1.5em;
   font-stretch: 75%;
   font-weight: 800;
@@ -129,7 +130,7 @@
   font-size: 1.5625rem;
 }
 
-.prose h4 {
+.prose :is(h4, h5, h6) {
   font-size: 1.25rem;
 }
 
@@ -137,7 +138,7 @@
   margin-top: 0;
 }
 
-.prose :is(h2, h3, h4) + * {
+.prose :is(h2, h3, h4, h5, h6) + * {
   margin-top: 0.5em;
 }
 

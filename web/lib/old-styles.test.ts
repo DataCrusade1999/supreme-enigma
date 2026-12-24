@@ -7,7 +7,7 @@ const WEB = join(__dirname, "..");
 // The names, colours and fonts the site had before riso-tape. Tailwind drops a
 // class it doesn't know without a word, so one that comes back shows as nothing.
 const OLD = [
-  /(?<![\w-])(?:bg|text|border|border-[trblxy]|decoration|divide|fill|stroke|outline|ring|from|via|to)-(?:bg|fg|muted|line|accent|peak|surface|rule-heavy)(?![\w-])/,
+  /(?<![\w-])(?:bg|text|border|border-[trblxy]|decoration|divide|fill|stroke|outline|ring|ring-offset|shadow|caret|accent|placeholder|from|via|to)-(?:bg|fg|muted|line|accent|peak|surface|rule-heavy)(?![\w-])/,
   /(?<![\w-])font-(?:display|ui)(?![\w-])/,
   /--color-(?:bg|fg|muted|line|accent|peak|surface|rule-heavy)(?![\w-])/,
   /data-plain-paper/,
