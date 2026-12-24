@@ -18,6 +18,11 @@ function choosePdf(name: string) {
   fireEvent.change(input, { target: { files: [file] } });
 }
 
+const drop = (name: string, type = "application/pdf") =>
+  fireEvent.drop(screen.getByRole("button", { name: /choose/i }).closest(".tool-drop")!, {
+    dataTransfer: { files: [new File(["%PDF"], name, { type })] },
+  });
+
 // riso-tape's buttons say they are disabled with aria-disabled, not `disabled`.
 const isOff = (button: HTMLElement | null) => button === null || button.getAttribute("aria-disabled") === "true";
 
@@ -120,15 +125,65 @@ describe("Resume admin page", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<ResumeAdminPage />);
 
-    const drop = (name: string) =>
-      fireEvent.drop(screen.getByRole("button", { name: /choose/i }).parentElement!, {
-        dataTransfer: { files: [new File(["%PDF"], name, { type: "application/pdf" })] },
-      });
     drop("a.pdf");
     expect(await screen.findByText("a.pdf")).toBeInTheDocument();
     drop("b.pdf");
     expect(screen.queryByText("b.pdf")).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the draft and its edits when something other than a PDF is dropped", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", uploadUrl: "https://s3/A" }) })
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", resume: VALID }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ResumeAdminPage />);
+    choosePdf("a.pdf");
+    await screen.findByText("Read, check it");
+    const edited = JSON.stringify({ ...VALID, skills: [] });
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: edited } });
+
+    drop("picture.png", "image/png");
+    expect(screen.getByRole("alert")).toHaveTextContent("That file isn't a PDF.");
+    expect(screen.getByRole("textbox")).toHaveValue(edited);
+    expect(screen.getByText("a.pdf")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("takes no new file while a publish is running", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", uploadUrl: "https://s3/A" }) })
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", resume: VALID }) })
+      .mockReturnValue(new Promise(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ResumeAdminPage />);
+    choosePdf("a.pdf");
+    await screen.findByText("Read, check it");
+    fireEvent.click(screen.getByRole("button", { name: /^publish$/i }));
+    await screen.findByText("Publishing…");
+
+    drop("b.pdf");
+    expect(screen.queryByText("b.pdf")).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it("doesn't call a failed file read once something is typed", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ draftId: "A", uploadUrl: "https://s3/A" }) })
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: false, status: 502, json: async () => ({ error: "the model was unreachable" }) });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ResumeAdminPage />);
+    choosePdf("a.pdf");
+    await screen.findByText(/model was unreachable/i);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "{" } });
+    expect(screen.queryByText("Read, check it")).not.toBeInTheDocument();
+    expect(screen.getByText(/model was unreachable/i)).toBeInTheDocument();
   });
 
   it("says what is wrong with an edit and keeps it from being saved", async () => {

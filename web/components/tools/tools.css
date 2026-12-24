@@ -517,7 +517,7 @@
   grid-column: 1 / -1;
 }
 
-.tool-grant > .rt-button {
+.tool-grant .rt-button {
   justify-self: start;
 }
 

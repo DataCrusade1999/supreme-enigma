@@ -16,7 +16,7 @@ const STEPS = [
   {
     id: "decoding",
     title: "Read in your browser",
-    detail: "Decoded to peaks locally. The bars above are this file, not a stand-in.",
+    detail: "Decoded to peaks locally. The bars are this file, not a stand-in.",
   },
   {
     id: "uploading",

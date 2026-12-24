@@ -13,6 +13,8 @@ type Status = "idle" | "uploading" | "extracting" | "review" | "publishing" | "d
 export default function ResumeAdminPage() {
   const [status, setStatus] = useState<Status>("idle");
   const [fileName, setFileName] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [wasRead, setWasRead] = useState(false);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [json, setJson] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +34,14 @@ export default function ResumeAdminPage() {
   }
 
   async function handleFile(file: File) {
+    // Before anything is cleared: a dropped file skips the picker's filter, and
+    // the wrong kind isn't a wish to abandon the draft in the editor.
+    if (file.type !== "application/pdf") {
+      setFileError("That file isn't a PDF.");
+      return;
+    }
+    setFileError(null);
+    setWasRead(false);
     setFileName(file.name);
     setError(null);
     // Cleared before the presign rather than after it. `draftId` advances to the
@@ -87,6 +97,7 @@ export default function ResumeAdminPage() {
           setJson(JSON.stringify(extracted.raw, null, 2));
           onJsonChange(JSON.stringify(extracted.raw, null, 2));
           setError("The extraction did not match the schema. Correct it below.");
+          setWasRead(true);
           setStatus("review");
           return;
         }
@@ -95,6 +106,7 @@ export default function ResumeAdminPage() {
 
       setJson(JSON.stringify(extracted.resume, null, 2));
       setSchemaError(null);
+      setWasRead(true);
       setStatus("review");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unknown error");
@@ -164,8 +176,6 @@ export default function ResumeAdminPage() {
   // Staleness after a failed upload is handled at the source, in handleFile.
   const busy = status === "uploading" || status === "extracting" || status === "publishing";
 
-  const reading = status === "uploading" || status === "extracting";
-
   // draftId is set as soon as the presign returns, so the second section also
   // renders after a failed upload or extraction — with an empty editor and no
   // schemaError yet. Gating on the editor's contents too keeps both actions off
@@ -197,14 +207,20 @@ export default function ResumeAdminPage() {
 
       <Band>
         <Section label="1. Upload">
-          <DropZone row disabled={reading} onFile={handleFile}>
+          <DropZone row disabled={busy} onFile={handleFile}>
             <p className="tool-file-name">{fileName ?? "No PDF yet"}</p>
             {status === "uploading" && <span>Uploading…</span>}
             {status === "extracting" && <span>Reading the PDF…</span>}
-            {empty ? problem : <StatusBadge status="live" label="Read, check it" size="chip" />}
+            {empty && problem}
+            {wasRead && status !== "done" && <StatusBadge status="live" label="Read, check it" size="chip" />}
+            {fileError && (
+              <p role="alert" className="tool-error">
+                {fileError}
+              </p>
+            )}
             <Button
               variant={fileName ? "secondary" : "primary"}
-              disabled={reading}
+              disabled={busy}
               onClick={() => inputRef.current?.click()}
             >
               {fileName ? "Choose another PDF" : "Choose a PDF"}
@@ -219,11 +235,13 @@ export default function ResumeAdminPage() {
               ref={inputRef}
               type="file"
               accept="application/pdf"
-              disabled={reading}
+              disabled={busy}
               tabIndex={-1}
               className="sr-only"
               onChange={(e) => {
                 const file = e.target.files?.[0];
+                // Or picking the same file again, after another was dropped, does nothing.
+                e.target.value = "";
                 if (file) handleFile(file);
               }}
             />
