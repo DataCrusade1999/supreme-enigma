@@ -291,6 +291,55 @@ describe("BGM Looper page", () => {
     expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain("/api/looper/process");
   });
 
+  /** Refuses the given request (0: the upload link, 2: processing) with a code from the proxy. */
+  function refuseAt(call: number, error: string, status = 403) {
+    const answers: unknown[] = [
+      { ok: true, json: async () => ({ key: "uploads/abc.mp3", uploadUrl: "https://s3/upload" }) },
+      { ok: true },
+    ];
+    answers[call] = { ok: false, status, json: async () => ({ error }) };
+    const fetchMock = vi.fn();
+    answers.forEach((answer) => fetchMock.mockResolvedValueOnce(answer));
+    vi.stubGlobal("fetch", fetchMock);
+  }
+
+  it.each([
+    [0, "quota_exhausted", "You've used every run your grant allowed."],
+    [2, "quota_exhausted", "You've used every run your grant allowed."],
+    [2, "grant_expired", "Your grant for that has expired."],
+  ])("says why request %i was refused with %s, and how to ask for more", async (call, code, message) => {
+    refuseAt(call, code);
+    render(<Home />);
+    chooseFile();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(message);
+    expect(alert).not.toHaveTextContent(code);
+    expect(screen.getByRole("link", { name: "access@ashutosh-pandey.com" }).getAttribute("href")).toContain(
+      "subject=Access%20request%3A%20BGM%20Looper%20looper%3Aprocess",
+    );
+    expect(screen.queryByRole("button", { name: /try this file again/i })).not.toBeInTheDocument();
+  });
+
+  it("links to the sign-in page when the session has ended", async () => {
+    refuseAt(0, "unauthorized", 401);
+    render(<Home />);
+    chooseFile();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("You've been signed out.");
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login?next=/tools/bgm-looper");
+    expect(screen.queryByRole("button", { name: /try this file again/i })).not.toBeInTheDocument();
+  });
+
+  it("offers the file again when access couldn't be checked", async () => {
+    refuseAt(2, "authorization_unavailable", 503);
+    render(<Home />);
+    chooseFile();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Access can't be checked right now.");
+    expect(screen.getByRole("button", { name: /try this file again/i })).toBeInTheDocument();
+  });
+
   it("offers the failed file again after an error", async () => {
     vi.stubGlobal(
       "fetch",

@@ -95,6 +95,26 @@ describe("ChatPanel", () => {
     expect(screen.getByText("Pinned. It fills in on the next Refresh.")).toBeInTheDocument();
   });
 
+  it("says in words why a question was refused", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "quota_exhausted" }), { status: 403 })));
+    open();
+    askQuestion("IIP?");
+    expect(await screen.findByText("You've used every run your grant allowed.")).toBeInTheDocument();
+  });
+
+  it("says in words why a pin was refused", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url === "/api/news-desk/ask" ? ndjson(ANSWER) : new Response(JSON.stringify({ error: "no_tool_grant" }), { status: 403 }),
+      ),
+    );
+    open();
+    askQuestion("IIP?");
+    fireEvent.click(await screen.findByRole("button", { name: "Pin" }));
+    expect(await screen.findByText("You don't have access to that tool yet.")).toBeInTheDocument();
+  });
+
   it("says why a pin failed", async () => {
     vi.stubGlobal(
       "fetch",

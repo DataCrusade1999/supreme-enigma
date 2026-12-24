@@ -56,6 +56,10 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Fixed
 
+- The tools say in words why a request was refused, such as a used-up or expired
+  grant, instead of showing a code or "Processing failed". BGM Looper links to
+  where to ask for more, and News Desk shows a failed refresh or removal in a
+  toast (#707).
 - BGM Looper stops and says so when storage refuses the upload. It went on to
   the processing step, which used up one of a member's grants and showed the
   wrong error. Access shows an error when its list or a change fails to reach

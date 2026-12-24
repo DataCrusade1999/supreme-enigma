@@ -96,6 +96,16 @@ describe("VpnDashboard", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:test");
   });
 
+  it("says in words why a change was refused", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) =>
+      init?.method === "POST" ? json({ error: "unauthorized" }, 401) : json({ desired: desired(), server: server() }),
+    );
+    render(<VpnDashboard />);
+    await user.type(await screen.findByLabelText("Name"), "Pixel{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("You've been signed out. Sign in again.");
+  });
+
   // A poll can be 15 s old; right after a VM rebuild its key and endpoint are stale (#642).
   it("builds the config from the server report the add returned, not the polled one", async () => {
     const user = userEvent.setup();

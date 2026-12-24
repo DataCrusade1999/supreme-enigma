@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, Chip } from "@datacrusade1999/riso-tape/react";
+import { errorText } from "../../lib/refusals";
 
 export function SendButton({ slug }: { slug: string }) {
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
@@ -23,7 +24,7 @@ export function SendButton({ slug }: { slug: string }) {
       if (res.ok) {
         setStatus("sent");
       } else {
-        setError(data.error ?? "Send failed");
+        setError(errorText(data.error) ?? "Send failed");
         setStatus("error");
       }
     } catch (err) {

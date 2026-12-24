@@ -5,6 +5,7 @@ import { generateKeypair } from "../../lib/vpn/keys";
 import { clientConfig, confFilename } from "../../lib/vpn/client-config";
 import { serverStatus, type Desired, type Peer, type ServerReport, type Settings } from "../../lib/vpn/model";
 import { ago } from "../../lib/format";
+import { errorText } from "../../lib/refusals";
 import { Band, Section } from "../tools/Band";
 import { ToolBanner } from "../tools/ToolBanner";
 import { NewPeerConfig } from "./NewPeerConfig";
@@ -69,7 +70,7 @@ export function VpnDashboard() {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) setError(typeof data.error === "string" ? data.error : "The change failed.");
+      if (!res.ok) setError(errorText(data.error) ?? "The change failed.");
       return { ok: res.ok, body: data };
     } catch {
       setError("The change failed.");

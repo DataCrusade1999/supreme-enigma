@@ -1,12 +1,15 @@
 "use client";
+import NextLink from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Chip, ProgressBar, StatusBadge } from "@datacrusade1999/riso-tape/react";
+import { Button, Chip, Link, ProgressBar, StatusBadge } from "@datacrusade1999/riso-tape/react";
 import { Band, Fact, Facts, Section } from "../../../components/tools/Band";
 import { DropZone } from "../../../components/tools/DropZone";
 import { ToolBanner } from "../../../components/tools/ToolBanner";
 import { ToolFrame } from "../../../components/tools/ToolFrame";
+import { ACCESS_EMAIL, requestAccessHref } from "../../../lib/authz/access-request";
 import { decodePeaks } from "../../../lib/decode-audio";
 import type { LoopResult } from "../../../lib/looper";
+import { canRetry, errorText, isRefusal } from "../../../lib/refusals";
 
 type Status = "idle" | "decoding" | "uploading" | "processing" | "done" | "error";
 
@@ -76,6 +79,7 @@ export default function Home() {
   const [file, setFile] = useState<File | null>(null);
   const [peaks, setPeaks] = useState<number[]>([]);
   const [result, setResult] = useState<LoopResult | null>(null);
+  // A message, or the code of a refusal.
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -141,7 +145,10 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key }),
       });
-      if (!processRes.ok) throw new Error("Processing failed");
+      if (!processRes.ok) {
+        const { error } = await processRes.json().catch(() => ({ error: null }));
+        throw new Error(isRefusal(error) ? error : "Processing failed");
+      }
       const loop: LoopResult = await processRes.json();
 
       setResult(loop);
@@ -295,19 +302,37 @@ export default function Home() {
           {status === "error" && (
             <>
               <div role="alert" className="flex flex-col gap-2">
-                <p className="tool-error">{error}</p>
-                <p className="max-w-[60ch]">
-                  No loop came back. Your file is still on this page, so try it again or pick
-                  a different one. Anything that reached the bucket is deleted within 24
-                  hours either way.
-                </p>
+                <p className="tool-error">{errorText(error)}</p>
+                {canRetry(error) ? (
+                  <p className="max-w-[60ch]">
+                    No loop came back. Your file is still on this page, so try it again or pick
+                    a different one. Anything that reached the bucket is deleted within 24
+                    hours either way.
+                  </p>
+                ) : error === "unauthorized" ? (
+                  <p>
+                    <Link inline asChild>
+                      <NextLink href="/login?next=/tools/bgm-looper">Sign in</NextLink>
+                    </Link>
+                  </p>
+                ) : (
+                  <p>
+                    To ask for more, write to{" "}
+                    <Link inline href={requestAccessHref("Access request: BGM Looper looper:process")}>
+                      {ACCESS_EMAIL}
+                    </Link>
+                    .
+                  </p>
+                )}
               </div>
-              <div className="flex flex-wrap items-center gap-4">
-                <Button variant="primary" onClick={() => file && handleFile(file)}>
-                  Try this file again
-                </Button>
-                <Button onClick={() => inputRef.current?.click()}>Choose a different file</Button>
-              </div>
+              {canRetry(error) && (
+                <div className="flex flex-wrap items-center gap-4">
+                  <Button variant="primary" onClick={() => file && handleFile(file)}>
+                    Try this file again
+                  </Button>
+                  <Button onClick={() => inputRef.current?.click()}>Choose a different file</Button>
+                </div>
+              )}
             </>
           )}
 

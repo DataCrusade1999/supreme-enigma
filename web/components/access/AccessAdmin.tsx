@@ -17,6 +17,7 @@ import type { Grant } from "../../lib/authz/grants";
 import { GRANT_KEYS, GRANTS, type GrantKey } from "../../lib/route-gate";
 import { isUnexpired } from "../../lib/authz/grant-status";
 import { formatDay, formatUntil, formatUses } from "../../lib/access-format";
+import { errorText } from "../../lib/refusals";
 import { Band, Section } from "../tools/Band";
 
 type Row = AccessUser & { status: AccessStatus; grants: Grant[] };
@@ -88,7 +89,7 @@ export function AccessAdmin() {
       const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json" } });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body.error ?? "The change failed.");
+        setError(errorText(body.error) ?? "The change failed.");
         return false;
       }
       if (body.emailError) setNotice(`Saved, but the email failed: ${body.emailError}`);

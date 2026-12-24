@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Disclosure, FilterChip, SegmentedControl } from "@datacrusade1999/riso-tape/react";
+import { Button, Disclosure, FilterChip, SegmentedControl, useToast } from "@datacrusade1999/riso-tape/react";
 import { formatAge } from "../../lib/news-desk/format";
 import { TOPICS, type Topic } from "../../lib/news-desk/tags";
 import { regionOf, type IndicatorValue, type Region, type Snapshot } from "../../lib/news-desk/types";
+import { canRetry, errorText } from "../../lib/refusals";
 import { Band, Card } from "../tools/Band";
 import { ToolBanner } from "../tools/ToolBanner";
 import { ChatPanel } from "./ChatPanel";
@@ -29,7 +30,7 @@ export function NewsDesk({
 }) {
   const [snapshot, setSnapshot] = useState(initial);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   const [region, setRegion] = useState<Region>("local");
   const [tab, setTab] = useState<Tab>("All");
   // Ages are computed against the server's render time, never `new Date()` in
@@ -38,37 +39,51 @@ export function NewsDesk({
   // handler, which runs in the browser alone.
   const [now, setNow] = useState(() => new Date(nowIso));
 
+  /** One toast per action, so a second failure replaces the first. */
+  function fail(id: string, title: string, error: unknown, again: () => void) {
+    toast.show({
+      id,
+      kind: "error",
+      title,
+      description: errorText(error) ?? undefined,
+      retry: canRetry(error) ? again : undefined,
+    });
+  }
+
   async function refresh() {
+    const failed = (error: unknown) => fail("refresh", "Couldn't refresh.", error, refresh);
     setRefreshing(true);
-    setError(null);
+    toast.dismiss("refresh");
     try {
       const res = await fetch("/api/news-desk/refresh", { method: "POST" });
       const body = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(`Refresh failed: ${body?.error ?? `status ${res.status}`}`);
+        failed(body?.error ?? `Status ${res.status}`);
         return;
       }
       setSnapshot(body as Snapshot);
       setNow(new Date());
     } catch {
-      setError("Refresh failed: network error");
+      failed("Network error.");
     } finally {
       setRefreshing(false);
     }
   }
 
   async function remove(id: string) {
-    setError(null);
+    const label = snapshot?.indicators.find((v) => v.id === id)?.label ?? "the indicator";
+    const failed = (error: unknown) => fail(id, `Couldn't remove ${label}.`, error, () => remove(id));
+    toast.dismiss(id);
     try {
       const res = await fetch(`/api/news-desk/indicators/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
-        setError(`Could not remove the indicator: ${body?.error ?? `status ${res.status}`}`);
+        failed(body?.error ?? `Status ${res.status}`);
         return;
       }
       setSnapshot((s) => (s ? { ...s, indicators: s.indicators.filter((v) => v.id !== id) } : s));
     } catch {
-      setError("Could not remove the indicator: network error");
+      failed("Network error.");
     }
   }
 
@@ -132,11 +147,6 @@ export function NewsDesk({
       </ToolBanner>
 
       <Band>
-        {error && (
-          <p role="alert" className="tool-error mb-8">
-            {error}
-          </p>
-        )}
         <div className="grid items-start gap-10 lg:grid-cols-12">
           {/* First, so a phone shows it above the headlines (spec §4). On a wide
               screen it stays in view beside them. */}

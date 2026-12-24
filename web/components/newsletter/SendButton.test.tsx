@@ -29,6 +29,13 @@ describe("SendButton", () => {
     );
   });
 
+  it("says in words why a send was refused", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: "forbidden" }) }));
+    render(<SendButton slug="hello-newsletter" />);
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This account can't open that.");
+  });
+
   it("surfaces a rejected fetch instead of stranding the button", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
     render(<SendButton slug="hello-newsletter" />);
