@@ -137,6 +137,33 @@ describe("VpnDashboard", () => {
     }
   });
 
+  it("shows a load that fails beside an older change error, and drops a sign-out that is over", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      let refusal = { error: "full", status: 409 };
+      let load = () => json({ desired: desired(), server: server() });
+      fetchMock.mockImplementation((_url: string, init?: RequestInit) =>
+        init?.method === "POST" ? json({ error: refusal.error }, refusal.status) : load(),
+      );
+      render(<VpnDashboard />);
+      await user.type(await screen.findByLabelText("Name"), "Pixel{Enter}");
+      expect(await screen.findByRole("alert")).toHaveTextContent("Every address on the VPN is taken.");
+
+      load = () => json({ error: "unauthorized" }, 401);
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+      expect(screen.getByRole("alert")).toHaveTextContent(/Every address on the VPN is taken.*Couldn't load the VPN state\. You've been signed out/);
+
+      refusal = { error: "unauthorized", status: 401 };
+      await user.type(screen.getByLabelText("Name"), "{Enter}");
+      load = () => json({ desired: desired(), server: server() });
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // A poll can be 15 s old; right after a VM rebuild its key and endpoint are stale (#642).
   it("builds the config from the server report the add returned, not the polled one", async () => {
     const user = userEvent.setup();

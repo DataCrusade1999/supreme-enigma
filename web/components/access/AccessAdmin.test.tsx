@@ -286,6 +286,26 @@ describe("AccessAdmin", () => {
     expect(screen.getByRole("link", { name: "Sign in again" })).toBeInTheDocument();
   });
 
+  it("loads again on coming back from signing in", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "unauthorized" }) });
+    render(<AccessAdmin />);
+    await screen.findByRole("alert");
+    fireEvent(document, new Event("visibilitychange"));
+    expect(await screen.findByText("pending@example.com")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "unauthorized" }) });
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss pending@example.com" }));
+    await screen.findByRole("alert");
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+
+    const loads = () => fetchMock.mock.calls.filter(([u]) => u === "/api/access/users").length;
+    const before = loads();
+    fireEvent(document, new Event("visibilitychange"));
+    expect(loads()).toBe(before);
+  });
+
   it.each([
     ["the request fails", () => Promise.reject(new TypeError("Failed to fetch"))],
     ["the answer isn't JSON", async () => ({ ok: true, json: () => Promise.reject(new SyntaxError("Unexpected token")) })],

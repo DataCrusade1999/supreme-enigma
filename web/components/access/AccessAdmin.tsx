@@ -58,6 +58,8 @@ export function AccessAdmin() {
         return {};
       });
       if (n !== latestLoad.current) return;
+      // This answer says whether the session has ended, so an older one that did goes.
+      setError((e) => (e === "unauthorized" ? null : e));
       if (!res.ok) {
         setLoadFailed({ why: isRefusal(body.error) ? body.error : null });
         return;
@@ -75,6 +77,17 @@ export function AccessAdmin() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
+
+  // Signing in again happens in another tab, and nothing here polls.
+  const signedOut = error === "unauthorized" || loadFailed?.why === "unauthorized";
+  useEffect(() => {
+    if (!signedOut) return;
+    const back = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [signedOut, load]);
 
   /** Runs one change for one row. On success `apply` updates the list straight away
    * and the directory reloads in the background, so the row doesn't wait on a
@@ -123,10 +136,11 @@ export function AccessAdmin() {
     <>
       <Band>
         <div className="flex flex-col gap-14">
-          {error ? (
-            <p role="alert" className="tool-error"><ErrorText error={error} /></p>
-          ) : loadFailed ? (
-            <p role="alert" className="tool-error"><ErrorText what="Couldn't load users." error={loadFailed.why} /></p>
+          {error || loadFailed ? (
+            <div role="alert" className="tool-error flex flex-col gap-2">
+              {error ? <p><ErrorText error={error} /></p> : null}
+              {loadFailed ? <p><ErrorText what="Couldn't load users." error={loadFailed.why} /></p> : null}
+            </div>
           ) : null}
           {notice ? <p role="status" className="font-bold">{notice}</p> : null}
           {!users && !loadFailed ? <p>Loading…</p> : null}

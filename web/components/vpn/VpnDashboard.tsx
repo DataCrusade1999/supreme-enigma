@@ -40,6 +40,8 @@ export function VpnDashboard() {
         return {};
       });
       if (n !== latestLoad.current) return;
+      // This answer says whether the session has ended, so an older one that did goes.
+      setError((e) => (e === "unauthorized" ? null : e));
       if (!res.ok) {
         setLoadFailed({ why: vpnError(body.error) });
         return;
@@ -147,10 +149,11 @@ export function VpnDashboard() {
 
       <Band>
         <div className="flex flex-col gap-12">
-          {error ? (
-            <p role="alert" className="tool-error"><ErrorText error={error} /></p>
-          ) : loadFailed ? (
-            <p role="alert" className="tool-error"><ErrorText what="Couldn't load the VPN state." error={loadFailed.why} /></p>
+          {error || loadFailed ? (
+            <div role="alert" className="tool-error flex flex-col gap-2">
+              {error ? <p><ErrorText error={error} /></p> : null}
+              {loadFailed ? <p><ErrorText what="Couldn't load the VPN state." error={loadFailed.why} /></p> : null}
+            </div>
           ) : null}
           {!desired && !loadFailed ? <p>Loading…</p> : null}
           {desired && !server ? (
