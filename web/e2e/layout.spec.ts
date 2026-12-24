@@ -12,6 +12,7 @@ const PATHS = [
   "/contact",
   "/blog",
   "/newsletter",
+  "/no-such-page",
   "/login",
 ];
 
@@ -45,6 +46,30 @@ test("the first screen holds the whole harbour on any desktop", async ({ page })
     const bottom = await page.locator(".hero").evaluate((hero) => hero.getBoundingClientRect().bottom);
     expect(bottom, `at ${width}x${height}`).toBeLessThanOrEqual(height);
   }
+});
+
+test("the paper reaches the bottom of the sign-in pages on a low window", async ({ page }) => {
+  await page.setViewportSize({ width: 1536, height: 726 });
+  for (const path of ["/login", "/login?error=failed", "/access-denied", "/access-requested"]) {
+    await page.goto(path);
+    const { paper, bottom } = await page.evaluate(() => ({
+      paper: document.querySelector(".paper")!.getBoundingClientRect().bottom,
+      bottom: document.documentElement.scrollHeight,
+    }));
+    expect(paper, path).toBeGreaterThanOrEqual(bottom);
+  }
+});
+
+test("the header's rule waits for the page to scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1400 });
+  const rule = () =>
+    page.locator(".site-header").evaluate((header) => getComputedStyle(header, "::after").opacity);
+  await page.goto("/contact");
+  expect(await rule()).toBe("0");
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.goto("/");
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect.poll(rule).toBe("1");
 });
 
 for (const path of PATHS) {

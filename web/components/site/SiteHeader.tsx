@@ -8,7 +8,7 @@ import { ThemeToggle } from "./ThemeToggle";
 
 const NAV_LINKS = [
   { href: "/projects", label: "Projects" },
-  { href: "/blog", label: "Blog" },
+  ...(process.env.HAS_POSTS ? [{ href: "/blog", label: "Blog" }] : []),
   { href: "/newsletter", label: "Newsletter" },
   { href: "/resume", label: "Resume" },
   { href: "/about", label: "About" },

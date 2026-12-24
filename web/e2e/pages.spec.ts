@@ -12,7 +12,6 @@ const PAGES = [
   { path: "/contact", heading: "Contact" },
   { path: "/blog", heading: "Blog" },
   { path: "/newsletter", heading: "Newsletter" },
-  { path: "/newsletter/hello-newsletter", heading: "Hello, newsletter" },
   { path: "/login", heading: "Sign in" },
 ];
 
@@ -25,12 +24,16 @@ for (const { path, heading } of PAGES) {
   });
 }
 
-test("a newsletter issue has the plain background, and a page has the paper", async ({ page }) => {
-  await page.goto("/about");
-  await expect(page.locator(".paper-crease")).toBeVisible();
-  await page.goto("/newsletter/hello-newsletter");
-  await expect(page.locator(".paper-crease")).toBeHidden();
-});
+for (const path of ["/no-such-page", "/projects/no-such-project"]) {
+  test(`${path} answers 404 with the menu and a way home`, async ({ page }) => {
+    const response = await page.goto(path);
+    expect(response!.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Primary" })).toHaveCount(1);
+    await page.getByRole("link", { name: "Go to the home page" }).click();
+    await expect(page).toHaveURL("/");
+  });
+}
 
 test("the head links an SVG favicon and a PNG apple-touch icon that both serve", async ({
   page,

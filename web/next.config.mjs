@@ -1,5 +1,14 @@
+import { existsSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+// Git doesn't keep an empty folder, so with no posts there is none.
+const posts = fileURLToPath(new URL("../content/blog", import.meta.url));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // The menu is a client component and can't read content/. A new post is a new
+  // build, so asking here is enough. Empty means none.
+  env: { HAS_POSTS: existsSync(posts) && readdirSync(posts).length > 0 ? "1" : "" },
   // The local authorizer (e2e only) loads Cedar's WASM build at runtime; bundling
   // it breaks the .wasm file lookup.
   serverExternalPackages: ["@cedar-policy/cedar-wasm"],

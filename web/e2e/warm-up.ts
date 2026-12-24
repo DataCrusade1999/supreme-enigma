@@ -19,7 +19,6 @@ const PAGES = [
   "/contact",
   "/blog",
   "/newsletter",
-  "/newsletter/hello-newsletter",
   "/login",
   "/tools",
   ...TOOLS.map((t) => t.href).filter((href) => href.startsWith("/tools/")),

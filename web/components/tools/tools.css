@@ -4,20 +4,6 @@
  * and a band may open a stacking context.
  */
 
-/* Fewer, larger creases than the public pages. The grain is the same. */
-.tool-page .paper-crease,
-.tool-page .paper-wear {
-  background-size: max(215%, 1900px) auto;
-}
-
-.tool-page .paper-crease {
-  opacity: 0.78;
-}
-
-.tool-page .paper-wear {
-  opacity: 0.4;
-}
-
 .tool-page .site-header::before {
   background:
     url(/paper/grain.webp) 0 0 / 520px,
@@ -32,6 +18,12 @@
 }
 
 /* ---- Sections ---- */
+
+/* The last one reaches the bottom of the window, so a page with little on it
+ * isn't mostly the page's own blue by night. */
+.tool-page main > .tool-band:last-child {
+  flex: 1 0 auto;
+}
 
 .tool-page .tool-band {
   --tool-line: var(--site-ink);
@@ -695,7 +687,8 @@
 @media (min-width: 900px) {
   .tool-gate {
     justify-content: center;
-    min-height: 720px;
+    /* The door is 900px tall and starts behind the 80px header. */
+    min-height: 820px;
   }
 
   .tool-gate-words {
