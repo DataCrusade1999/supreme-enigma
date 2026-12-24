@@ -149,6 +149,7 @@ Healthy (checked 2026-09-15):
 
 Dev and stage each have their own `bgm-looper-budget-alerts` topic, with an
 email subscription and no budget. It carries their Lambda's invocation alarm.
+All three topics also carry an email for every Parameter Store change (#669).
 Check those topics the same way, with that account's ARN
 (`arn:aws:sns:us-east-1:<account id>:bgm-looper-budget-alerts`) and
 `--profile personal-dev` or `personal-stage`.

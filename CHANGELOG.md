@@ -7,6 +7,11 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Added
+
+- An email whenever a Parameter Store parameter is created, changed or deleted in
+  any of the three AWS accounts (#669).
+
 ### Changed
 
 - The Lambda image is built once, on `dev`, and signed. Stage and production check
