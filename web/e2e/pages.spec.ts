@@ -4,6 +4,9 @@ const PAGES = [
   { path: "/", heading: "Ashutosh Pandey" },
   { path: "/about", heading: "About" },
   { path: "/projects", heading: "Projects" },
+  { path: "/projects/this-website", heading: "This website" },
+  { path: "/projects/riso-tape", heading: "riso-tape" },
+  { path: "/projects/private-network", heading: "Private network" },
   { path: "/projects/bgm-looper", heading: "BGM Looper" },
   { path: "/resume", heading: "Resume" },
   { path: "/contact", heading: "Contact" },
@@ -22,6 +25,13 @@ for (const { path, heading } of PAGES) {
     ).toBeVisible();
   });
 }
+
+test("a blog post has the plain background, and a page has the paper", async ({ page }) => {
+  await page.goto("/about");
+  await expect(page.locator(".paper-crease")).toBeVisible();
+  await page.goto("/blog/hello-world");
+  await expect(page.locator(".paper-crease")).toBeHidden();
+});
 
 test("the head links an SVG favicon and a PNG apple-touch icon that both serve", async ({
   page,

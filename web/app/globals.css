@@ -110,7 +110,10 @@
   --rt-color-fill-on-primary: var(--site-ink);
   --rt-color-shadow-primary: var(--site-text);
   --rt-color-shadow-secondary: var(--site-text);
+  --rt-shadow-rest-secondary: 4px 4px 0 0 var(--site-text);
+  --rt-shadow-hover-secondary: 6px 6px 0 0 var(--site-text);
   --rt-component-nav-current-underline-color: var(--site-red);
+  --rt-component-field-placeholder: color-mix(in srgb, var(--site-text) 80%, var(--site-ground));
 
   background-color: var(--site-ground);
   color: var(--site-text);
@@ -159,6 +162,16 @@
 
 .paper-grain {
   background: url(/paper/grain.webp) 0 0 / 520px;
+}
+
+/* White flecks behind white text: softer, so 99.9% of the ground stays above
+ * 5.5:1. */
+:root.dark .paper-wear {
+  opacity: 0.5;
+}
+
+:root.dark .paper-tooth {
+  opacity: 0.6;
 }
 
 :root.dark .theme-light-only,

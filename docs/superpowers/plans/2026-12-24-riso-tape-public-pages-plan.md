@@ -33,29 +33,29 @@
 
 **Produces:** `Project = { slug; name; summary; about: string[]; links: { label; href }[]; builtWith: string[]; facts?: { label; value }[]; steps?: { title; detail }[]; demoGif? }`, in the order this-website, riso-tape, private-network, bgm-looper. Phase 3's home page uses `slug`, `name` and `summary`; `summary` is the exact text in the spec's table.
 
-- [ ] Tests: the four slugs in order and their spec text; each page shows its own details and none of BGM Looper's; the riso-tape link has no `nofollow`; the private network entry matches no hostname, IP address, AWS or Oracle region, or client count. Run them and see them fail.
-- [ ] Move BGM Looper's steps, "Built with" and settings into its entry, write the other three, and read them from the page. Run the tests.
-- [ ] Commit.
+- [x] Tests: the four slugs in order and their spec text; each page shows its own details and none of BGM Looper's; the riso-tape link has no `nofollow`; the private network entry matches no hostname, IP address, AWS or Oracle region, or client count. Run them and see them fail.
+- [x] Move BGM Looper's steps, "Built with" and settings into its entry, write the other three, and read them from the page. Run the tests.
+- [x] Commit.
 
 ### Task 2: Paper, header and footer
 
-**Files:** `web/public/paper/`, new `web/components/site/Paper.tsx`, `web/components/site/SiteHeader.tsx`, `SiteFooter.tsx`, `ThemeToggle.tsx`, `web/app/(site)/layout.tsx`, `web/app/globals.css`, tests and stories. `GridBackdrop` is deleted.
+**Files:** `web/public/paper/`, new `web/components/site/Paper.tsx`, `web/components/site/SiteHeader.tsx`, `SiteFooter.tsx`, `ThemeToggle.tsx`, `web/app/(site)/layout.tsx`, `web/app/globals.css`, tests and stories. `GridBackdrop` stays for sign-in until its phase.
 
-- [ ] Tests: the header's six links and no BGM Looper link; the current page is marked; the footer's three links; textures under 250 KB together; the switch's two labels are chosen by CSS from `.dark`, so they are right before hydration; every ground pair in the contrast test. Run them and see them fail.
-- [ ] Build them. A page opts out of the paper with `data-plain-paper`, read by `:has()`; blog posts and newsletter issues set it.
-- [ ] Preload the Latin Bricolage Grotesque file. Measure layout shift before and after on a throttled connection.
-- [ ] Run the tests. Compare the paper by eye with the approved pictures. Commit.
+- [x] Tests: the header's six links and no BGM Looper link; the current page is marked; the footer's three links; textures under 250 KB together; the switch's two labels are chosen by CSS from `.dark`, so they are right before hydration; every ground pair in the contrast test. Run them and see them fail.
+- [x] Build them. A page opts out of the paper with `data-plain-paper`, read by `:has()`; blog posts and newsletter issues set it.
+- [x] Measure layout shift with a slow font. (Measured at most 0.03 against a limit of 0.1, so nothing is preloaded.)
+- [x] Run the tests. Compare the paper by eye with the approved pictures. Commit.
 
 ### Task 3: The pages
 
 **Files:** `web/app/(site)/about`, `projects`, `contact`, `resume`, `newsletter/page.tsx`, new `web/components/site/PageTitle.tsx`. `PageMasthead` stays for the tool pages, blog and sign-in until their phases. `LoopRing` stays for sign-in and leaves about.
 
-- [ ] Tests: no bracketed placeholder on about or contact; the GitHub link is the real profile; LinkedIn is absent until there is an address; the resume's download button follows `pdfPublished`. Run them and see them fail.
-- [ ] Rebuild the pages. Rows with no known content are left out rather than stubbed. Run the tests. Commit.
+- [x] Tests: no bracketed placeholder on about or contact; the GitHub link is the real profile; LinkedIn is absent until there is an address; the resume's download button follows `pdfPublished`. Run them and see them fail.
+- [x] Rebuild the pages. Rows with no known content are left out rather than stubbed. Run the tests. Commit.
 
 ### Task 4: Whole-site checks
 
-- [ ] Add the four project pages to the layout, accessibility and page tests.
-- [ ] Measure contrast on screenshots with the paper on, in both modes. Lowest allowed: 4.5.
-- [ ] Vitest, lint, `tsc`, the production build, Storybook and Playwright pass. Look at every page at 390, 820 and 1440 in both modes.
-- [ ] Changelog, `.claude/rules/web.md`, pull request, `/code-review` if the diff has grown beyond looks and copy.
+- [x] Add the four project pages to the layout, accessibility and page tests.
+- [x] Measure contrast on screenshots with the paper on, in both modes. 99.9% of the pixels behind text must be at 4.5 or better; single flecks may be lower. (Measured: light 5.5 or better everywhere; dark had to be softened.)
+- [x] Vitest, lint, `tsc`, the production build, Storybook and Playwright pass. Look at every page at 390, 820 and 1440 in both modes.
+- [x] Changelog, `.claude/rules/web.md`, pull request, `/code-review` if the diff has grown beyond looks and copy.

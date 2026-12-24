@@ -27,6 +27,7 @@ export function SubscribeForm({
         autoComplete="email"
         required
         className="min-w-0 flex-[1_1_16rem]"
+        inputClassName="bg-transparent"
       />
       <Button type="submit" variant="primary">
         Subscribe
