@@ -1,6 +1,6 @@
 # The stage account's base (792682047320): OIDC providers and CI roles, the ECR repo,
 # the alerts topic, SES and sign-in. Apply this before the stage app stack, which reads
-# its outputs.
+# the parameters it publishes.
 module "account" {
   source = "../../modules/nonprod-account"
 
