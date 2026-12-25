@@ -22,6 +22,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 - The emails about access to the tools look like the site: its colours, a stack of
   containers on the quay and a yellow card for each tool. They also fit a phone (#777).
+- The emails that say a tool is open to you celebrate: a line of signal flags and a
+  "You're in" tab on the card (#783).
 - The command bar (Ctrl+K) has the site's look instead of a terminal's: every page and tool
   by name, in groups, each with its drawing. It opens on `/` too, and is a sheet at the
   bottom of the screen on a phone (#778).

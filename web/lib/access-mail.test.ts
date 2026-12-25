@@ -137,6 +137,16 @@ describe("access emails", () => {
     expect(input.Content?.Simple?.Body?.Text?.Data).toContain("Questions? Reply to this email.");
   });
 
+  it("celebrates only when a tool opens", async () => {
+    ses.on(SendEmailCommand).resolves({ MessageId: "m" });
+    await sendWelcome(user, newsdesk);
+    await sendUpdate(user, newsdesk, true);
+    await sendUpdate(user, newsdesk, false);
+    await sendEnded(user, "News Desk ask");
+    const good = ses.commandCalls(SendEmailCommand).map((call) => call.args[0].input.Content?.Simple?.Body?.Html?.Data?.includes("You&#39;re in"));
+    expect(good).toEqual([true, true, false, false]);
+  });
+
   it("returns SES's error instead of throwing, e.g. in the sandbox", async () => {
     ses.on(SendEmailCommand).rejects(Object.assign(new Error("Email address is not verified."), { name: "MessageRejected" }));
     expect(await sendWelcome(user, newsdesk)).toBe("MessageRejected: Email address is not verified.");
