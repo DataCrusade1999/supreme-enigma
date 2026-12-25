@@ -17,7 +17,7 @@ const POLL_MS = 15_000;
 // What the dialog needs, held only while it is open.
 type Shown = { config: string; filename: string };
 
-/** `sample`: say that the numbers aren't real (`showsSampleData`). */
+/** `sample`: the data isn't real (`showsSampleData`), so say so and allow no changes. */
 export function VpnDashboard({ sample = false }: { sample?: boolean }) {
   const [desired, setDesired] = useState<Desired | null>(null);
   const [server, setServer] = useState<ServerReport | null>(null);
@@ -124,7 +124,8 @@ export function VpnDashboard({ sample = false }: { sample?: boolean }) {
   }
 
   const status = desired ? serverStatus(server, desired, now) : null;
-  const canIssue = !!server && !busy;
+  const locked = busy || sample;
+  const canIssue = !!server && !locked;
 
   const traffic = desired ? trafficRows(desired.peers, server) : [];
 
@@ -135,7 +136,7 @@ export function VpnDashboard({ sample = false }: { sample?: boolean }) {
         title="VPN"
         lead="Add and remove WireGuard devices on the San Jose exit, and see when each last connected."
       >
-        {sample ? <p className="font-bold">Sample data. The real server reports only to the live site. Changes aren&apos;t kept.</p> : null}
+        {sample ? <p className="font-bold">Sample data. The real server reports only to the live site, so nothing can be changed here.</p> : null}
         {status && server ? (
           <>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -225,7 +226,7 @@ export function VpnDashboard({ sample = false }: { sample?: boolean }) {
                               <Button
                                 variant="quiet-danger"
                                 aria-label={`Remove ${p.name}`}
-                                disabled={busy}
+                                disabled={locked}
                                 onClick={() => setConfirming(p.id)}
                               >
                                 Remove
@@ -253,7 +254,7 @@ export function VpnDashboard({ sample = false }: { sample?: boolean }) {
 
       {desired ? (
         <Band kind="ground">
-          <SettingsForm key={desired.settingsVersion} settings={desired.settings} disabled={busy} onSave={saveSettings} />
+          <SettingsForm key={desired.settingsVersion} settings={desired.settings} disabled={locked} onSave={saveSettings} />
         </Band>
       ) : null}
 

@@ -47,6 +47,17 @@ describe("VpnDashboard", () => {
     expect(screen.queryByText(/^Sample data/)).not.toBeInTheDocument();
   });
 
+  it("changes nothing on sample data", async () => {
+    const peers = [{ id: "p1", name: "Pixel", publicKey: KEY, address: "10.66.66.2", createdAt: 1, settingsVersion: 1 }];
+    fetchMock.mockImplementation(() => json({ desired: desired({ peers }), server: server() }));
+    render(<VpnDashboard sample />);
+    await userEvent.type(await screen.findByLabelText("Name"), "Laptop{Enter}");
+    for (const name of ["Add peer", "Re-issue Pixel", "Remove Pixel", "Save settings"]) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
+    }
+    expect(fetchMock.mock.calls.filter(([, i]) => i?.method)).toHaveLength(0);
+  });
+
   it("disables Add peer until the server has reported", async () => {
     const peers = [{ id: "p1", name: "Pixel", publicKey: KEY, address: "10.66.66.2", createdAt: 1, settingsVersion: 1 }];
     fetchMock.mockImplementation(() => json({ desired: desired({ peers }), server: null }));

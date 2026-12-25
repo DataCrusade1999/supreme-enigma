@@ -158,8 +158,11 @@ describe("sample VPN store", () => {
     expect(ddb.commandCalls(GetCommand)).toHaveLength(2);
   });
 
-  it("is separate from the empty store the tests use", async () => {
-    expect((await getVpnStore(memEnv)!.read()).desired.peers).toEqual([]);
+  it("refuses changes, which another server instance would not see", async () => {
+    const store = getVpnStore(site("preview"))!;
+    const { desired: before } = await store.read();
+    expect(await store.writeDesired({ ...before, version: before.version + 1, peers: [] }, before.version)).toBe(false);
+    expect((await store.read()).desired).toEqual(before);
   });
 });
 
