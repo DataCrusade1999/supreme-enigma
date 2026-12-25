@@ -151,7 +151,7 @@ When a change touches both stacks of one account, apply the base first:
 `infra/prod/account` before `infra/prod/app` (the app stack looks up the Vercel
 role, ECR repo, SNS topic and Vercel project by name), and
 `infra/<env>/account` before `infra/<env>/app` (which reads
-the account stack's outputs from the same account's state).
+the parameters the account stack publishes under `/bgm-looper/account/`).
 
 Re-read the plan output in the confirmation prompt rather than typing `yes`
 from memory; the only destructive resources here are the S3 buckets and the
