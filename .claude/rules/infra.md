@@ -11,7 +11,7 @@ Six AWS stacks, six states, in three accounts (#397, spec `docs/superpowers/spec
 - production, 223376380711, profile `personal`: `infra/prod/account` and `infra/prod/app` (which calls `infra/modules/app` once)
 - dev, 624586968135, profile `personal-dev`, and stage, 792682047320, profile `personal-stage`: `infra/<env>/account` (through `infra/modules/nonprod-account`) and `infra/<env>/app` (through `infra/modules/nonprod-app`, which calls `infra/modules/app`)
 
-`infra/vpn/` (the WireGuard and Pi-hole VM on Oracle Cloud) is separate: its state is `vpn/terraform.tfstate` in production's state bucket, and `terraform.yml` skips it. It is applied only locally (`docs/runbooks/vpn.md`).
+`infra/vpn/` (the WireGuard and Pi-hole VM on Oracle Cloud) is separate: its state is `vpn/terraform.tfstate` in production's state bucket, and `terraform.yml` skips it. It is planned and applied only locally (`docs/runbooks/vpn.md`). On a PR into `dev`, `vpn-terraform.yml` lints and validates it and runs `infra/vpn/tests/`, a plan against mocked providers that fails when `user_data` passes OCI's 32,000 bytes (#733).
 
 Unless a bullet says otherwise, production's resources below live in `infra/prod/account`, except the bucket, Lambda function, invocation alarm and the `S3_BUCKET_NAME`/`LAMBDA_FUNCTION_NAME` env vars, which are in `infra/prod/app`; dev's and stage's equivalents are in their `account` and `app` stacks. Run the `terraform output`, `-replace` and `untaint` examples below from the directory of the stack that owns the resource, under that account's profile.
 

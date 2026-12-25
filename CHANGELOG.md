@@ -11,6 +11,15 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 - A pull request into `dev` that changes production's app stack shows its production plan,
   instead of only the later one into `main` (#733).
+- Pull requests that touch the VPN server's Terraform are linted, validated and tested
+  without credentials, including the size limit on the server's setup data (#733).
+- A workflow that runs chosen web checks on any branch, and one browser test many times
+  on Linux, Windows or macOS (#733).
+
+### Changed
+
+- The docs no longer plan CI around 2,000 free minutes a month: GitHub charges a public
+  repo nothing for standard runners (#733).
 
 ## [1.21.0] - 2026-12-25
 
