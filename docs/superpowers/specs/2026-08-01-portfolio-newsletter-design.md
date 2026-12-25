@@ -278,7 +278,8 @@ reachable by name from anywhere on the site.
    realistic triggers. It does **not** close it across instances — Vercel runs
    this route on more than one, and the claim is per-instance. Between
    instances, `sendIssue`'s `X-Idempotency-Key` closes it: Buttondown runs only one
-   request per key (#131).
+   request per key (#131). If already sent, responds with a clear "already sent"
+   error and does not call `sendIssue`.
 4. Otherwise calls `sendIssue({ slug, subject: title, body: content })`.
 5. Returns success or a clear error — the caller (the admin page) must
    not treat a network-level ambiguity as success.
