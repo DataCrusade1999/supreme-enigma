@@ -6,7 +6,7 @@ Work has landed on `dev` and you want it on `stage` for QA, or on `main` for
 production. Also use it to check what is currently deployed where.
 
 Not for merging a feature branch into `dev` — that is the review sequence in
-`CLAUDE.md` ("Merging a PR"), which this runbook assumes you already followed.
+the `merging-a-pr` skill, which this runbook assumes you already followed.
 
 ## Prerequisites
 
@@ -55,7 +55,7 @@ shows commits other than `chore(changelog)` ones (#392). The steps are in the
 `merging-a-pr` skill. A `recommendedAction` other than `Standard Deployment`
 is a hard stop.
 
-Then read the Codex bot's inline comments — `gh pr view` does not show
+If a review bot left inline comments, read them; `gh pr view` does not show
 them:
 
 ```bash
@@ -64,7 +64,7 @@ gh api --paginate repos/DataCrusade1999/supreme-enigma/pulls/<N>/comments \
 ```
 
 `--paginate` is not optional; the REST default of 30 per page silently hides
-the rest. Triage and thread-resolution rules are in `CLAUDE.md`.
+the rest. Triage and thread-resolution rules are in the `merging-a-pr` skill.
 
 ### 3. Fix findings on `dev`, never on the promotion PR
 
@@ -140,9 +140,8 @@ gh release list --limit 3
 gh pr list --base dev --state open --search "changelog sync in:title"   --json number,title,headRefName
 ```
 
-`--head` is an exact match and does not take globs, hence the search. Every
-sync PR so far has merged (#23, #72, #117, #125, #144); an open one is the
-thing to act on.
+`--head` is an exact match and does not take globs, hence the search. An open
+sync PR is the thing to act on.
 
 ## Rollback
 
