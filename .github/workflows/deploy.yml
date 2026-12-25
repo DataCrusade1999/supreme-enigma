@@ -45,24 +45,20 @@ env:
   IMAGE: ghcr.io/datacrusade1999/bgm-looper-lambda
 
 jobs:
-  # Everything that gates `deploy` and `release`, in one job. GitHub bills
-  # each job rounded up to a whole minute, and this used to be four jobs -
-  # lint + unit, Lambda, e2e, Trivy - where the Trivy job ran ~20s and still
-  # billed a minute, and two of them paid for their own `npm install`. Split,
-  # a run billed ~10 minutes for ~7 of work; together it is ~6. Slower on
-  # the wall clock, which is the trade.
+  # `web`, `python` and `e2e` run at the same time and do the testing; `test` is
+  # the gate on all three (#733).
   #
   # Every suite records its exit code instead of failing on the spot, so one
-  # red suite does not hide the others' results; the last step fails the job.
+  # red suite does not hide the others' results; each job's last step fails it.
   #
   # Skipped on a push to dev unless the Lambda is about to deploy: the PR
-  # that produced the push already ran this on the same change, and dev's
-  # Vercel deploy does not wait for it. A push to dev that touches lambda/
-  # still runs it, because `deploy` needs it. stage and main always run it.
-  # `!cancelled()` because `changes` only runs on push, and a skipped `needs`
-  # would otherwise skip this job on every PR.
-  test:
-    name: Tests
+  # that produced the push already ran them on the same change, and dev's
+  # Vercel deploy does not wait for them. A push to dev that touches lambda/
+  # still runs them, because `deploy` needs `test`. stage and main always run
+  # them. `!cancelled()` because `changes` only runs on push, and a skipped
+  # `needs` would otherwise skip these jobs on every PR.
+  web:
+    name: Web and security
     needs: changes
     if: >-
       !cancelled() && needs.changes.result != 'failure' && (
@@ -70,16 +66,11 @@ jobs:
         needs.changes.outputs.lambda == 'true'
       )
     runs-on: ubuntu-24.04
-    # GitHub's default job timeout is 360 minutes; a hung Playwright server
-    # would spend that against the monthly quota.
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Free on a private repo: one open-source action, no account, no licence.
-      # CodeQL, dependency-review and SARIF upload all need Advanced Security,
-      # which this plan does not have, so findings go to the job summary instead
-      # of the Security tab. Dependabot alerts (free, already on) cover the rest.
+      # Findings go to the job summary, not the Security tab.
       #
       # `ignore-unfixed`: a CVE with no patched release cannot block an
       # unrelated deploy; the only findings that fail the job are ones a
@@ -178,6 +169,27 @@ jobs:
           node --test ".github/scripts/*.test.mjs" || EXIT_CODE=$?
           echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
 
+      - name: Fail the job if any suite failed
+        if: >-
+          steps.trivy.outcome != 'success' ||
+          steps.lint.outputs.exit_code != '0' ||
+          steps.vitest.outputs.exit_code != '0' ||
+          steps.node_scripts.outputs.exit_code != '0'
+        run: exit 1
+
+  python:
+    name: Python
+    needs: changes
+    if: >-
+      !cancelled() && needs.changes.result != 'failure' && (
+        github.event_name != 'push' || github.ref_name != 'dev' ||
+        needs.changes.outputs.lambda == 'true'
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       # Linux only on purpose: the tests need apt ffmpeg and the Lambda ships
       # as a Linux container, so another OS would test a platform it never
       # runs on.
@@ -230,6 +242,39 @@ jobs:
           pytest -q .github/scripts/test_changelog_sync.py || EXIT_CODE=$?
           echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
 
+      - name: Fail the job if any suite failed
+        if: >-
+          steps.pytest.outputs.exit_code != '0' ||
+          steps.vpn_agent_pytest.outputs.exit_code != '0' ||
+          steps.dns_probe_pytest.outputs.exit_code != '0' ||
+          steps.py_scripts.outputs.exit_code != '0'
+        run: exit 1
+
+  e2e:
+    name: E2E (Linux)
+    needs: changes
+    if: >-
+      !cancelled() && needs.changes.result != 'failure' && (
+        github.event_name != 'push' || github.ref_name != 'dev' ||
+        needs.changes.outputs.lambda == 'true'
+      )
+    runs-on: ubuntu-24.04
+    # GitHub's default is 360 minutes, which a hung Playwright server would use.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install app dependencies
+        working-directory: web
+        run: npm ci
+
       - name: Install Playwright browsers
         working-directory: web
         run: npx playwright install --with-deps chromium
@@ -280,29 +325,43 @@ jobs:
 
       - name: Fail the job if any suite failed
         if: >-
-          steps.trivy.outcome != 'success' ||
-          steps.lint.outputs.exit_code != '0' ||
-          steps.vitest.outputs.exit_code != '0' ||
-          steps.node_scripts.outputs.exit_code != '0' ||
-          steps.pytest.outputs.exit_code != '0' ||
-          steps.vpn_agent_pytest.outputs.exit_code != '0' ||
-          steps.dns_probe_pytest.outputs.exit_code != '0' ||
-          steps.py_scripts.outputs.exit_code != '0' ||
           steps.playwright.outputs.exit_code != '0'
         run: exit 1
 
+  # The one check that gates: the `stage` ruleset requires the name `Tests`, and
+  # `deploy` and `release` read this job's result. `always()` matters: without it
+  # a red part would leave this job skipped, and GitHub counts a skipped required
+  # check as passed. Each part is named, so one that was skipped or cancelled
+  # fails the gate too.
+  test:
+    name: Tests
+    needs: [web, python, e2e, changes]
+    if: >-
+      always() && (
+        github.event_name != 'push' || github.ref_name != 'dev' ||
+        needs.changes.outputs.lambda == 'true'
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every part to have passed
+        env:
+          WEB: ${{ needs.web.result }}
+          PYTHON: ${{ needs.python.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "web: $WEB, python: $PYTHON, e2e: $E2E"
+          [ "$WEB $PYTHON $E2E" = "success success success" ]
+
   # Windows and macOS e2e, on PRs into main only - the last gate before
-  # production, once per release. macOS bills at 10x Linux minutes and
-  # Windows at 2x against the free plan's 2,000/month; running these on
-  # PRs into stage as well, where every push to dev re-triggers an open
-  # promotion PR, cost ~36 minutes a run. Not in `deploy`'s or `release`'s
-  # `needs:`: neither runs on a pull_request, so this gates the stage -> main
-  # merge as a check, not the release.
+  # production, once per release. PRs into stage don't run them: every push to
+  # dev re-triggers an open promotion PR, and Windows takes about 7 minutes.
+  # Not in `deploy`'s or `release`'s `needs:`: neither runs on a pull_request, so
+  # this gates the stage -> main merge as a check, not the release.
   e2e-cross-os:
     name: E2E
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ${{ matrix.os }}
-    # One hung macOS leg at 10x could burn the month's quota without this.
     # Measured on run 35361326872: Windows 7m03s, macOS 1m15s.
     timeout-minutes: 20
     strategy:
@@ -341,7 +400,7 @@ jobs:
           npx playwright test || EXIT_CODE=$?
           echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
 
-      # Same layout as the test job's upload: see the comments there.
+      # Same layout as the e2e job's upload: see the comments there.
       - name: Stage the Playwright report under its OS
         if: always()
         working-directory: web
@@ -378,13 +437,12 @@ jobs:
     #
     # On a push to dev it also waits for `changes` and runs only when web/ or
     # deploy.yml changed: a docs- or lambda-only push cannot change a story,
-    # and the build would still bill a minute and spend snapshot budget.
+    # and the build would still spend snapshot budget.
     # Chromatic finds the baseline for the next build by walking git history,
     # so a skipped commit leaves no gap. On a PR the job checks the diff itself
     # (the `web` step below) rather than through `changes`, which runs only on
-    # pushes: a separate gate job would bill its own minute (#329). A PR that
-    # touches neither path still bills this job's minute but skips the install
-    # and spends no snapshots. `!cancelled()` so the skipped `changes` on a PR
+    # pushes. A PR that touches neither path skips the install and spends no
+    # snapshots. `!cancelled()` so the skipped `changes` on a PR
     # does not skip this job too.
     needs: changes
     if: >-
@@ -446,9 +504,8 @@ jobs:
 
   # Reports, never gates: absent from every other job's `needs:`. Only runs
   # when the cross-OS legs did, because that is the only time there is more
-  # than one job's results to put side by side - on every other run the test
-  # job's own summary already has them, and this job would bill a minute to
-  # repeat it.
+  # than one e2e job's results to put side by side - on every other run the
+  # `e2e` job's own summary already has them.
   summary:
     name: Summary
     needs: [test, e2e-cross-os, chromatic]
@@ -980,7 +1037,7 @@ jobs:
             echo
             echo "**Merge this with \`gh pr merge --merge --delete-branch\`, never \`--squash\`.** The branch merges main into dev deliberately; squashing discards that ancestry and re-creates #168, where the next promotion duplicates the version heading and files new entries under it. Merge it promptly, too - until it lands, the promotion-guard job fails every PR into stage and main."
             echo
-            echo "It gets CI like any other PR into dev: wait for the test workflow and the Codex review first. It needs no release-readiness review (#392)."
+            echo "It gets CI like any other PR into dev: wait for the test workflow first. It needs no release-readiness review (#392)."
           } > "$RUNNER_TEMP/pr-body.md"
           # No PR exists for this branch in any state, so if it is on the remote
           # at all, an earlier attempt pushed it and died before `gh pr create`.
