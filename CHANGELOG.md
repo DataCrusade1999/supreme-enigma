@@ -7,6 +7,11 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Added
+
+- A workflow that runs chosen web checks on any branch, and one browser test many times
+  on Linux, Windows or macOS (#733).
+
 ### Changed
 
 - The docs no longer plan CI around 2,000 free minutes a month: GitHub charges a public
