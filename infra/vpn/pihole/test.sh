@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Test for pihole-ctl.sh and setup.sh. Runs both against stubs of systemctl,
-# firewall-cmd, dig, podman, dnf, openssl, restorecon and install, so it touches
+# firewall-cmd, dig, podman, dnf, runuser, restorecon and install, so it touches
 # nothing outside a temp directory. The stub dir goes first on PATH because Git
-# Bash ships real install and openssl.
+# Bash ships a real install.
 set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -177,9 +177,13 @@ echo "$*" >>"$STATE/dnf-calls"
 exit 0
 EOF
 
-cat >"$bin/openssl" <<'EOF'
+# runuser: stands in for the agent's Python reading Parameter Store. The last
+# argument is the parameter's name; $STATE/parameters/<name> holds its value.
+cat >"$bin/runuser" <<'EOF'
 #!/usr/bin/env bash
-echo "stubpassword"
+name="${!#}"
+echo "$name" >>"$STATE/parameter-reads"
+cat "$STATE/parameters/${name//\//_}" 2>/dev/null || { echo "ParameterNotFound" >&2; exit 1; }
 EOF
 
 cat >"$bin/restorecon" <<'EOF'
@@ -214,7 +218,8 @@ new_state() {
   n=$((n + 1))
   STATE="$dir/state$n"
   export STATE
-  mkdir -p "$STATE"/{active,enabled,masked,secrets,dig,root}
+  mkdir -p "$STATE"/{active,enabled,masked,secrets,dig,root,parameters}
+  printf storedpassword >"$STATE/parameters/_vpn_pihole_admin_password"
   export PIHOLE_ROOT="$STATE/root"
   export CTL="$here/pihole-ctl.sh"
   echo "93.184.216.34" >"$STATE/dig/10.66.66.1_example.com"
@@ -352,7 +357,7 @@ test_setup_password_has_no_newline() {
   new_state
   run_setup >/dev/null 2>&1 || fail "setup exits 0"
   pw="$PIHOLE_ROOT/root/pihole-admin-password"
-  [ -s "$pw" ] || fail "password file written"
+  [ "$(cat "$pw")" = storedpassword ] || fail "password file holds the stored password"
   ! last_byte_is_newline "$pw" || fail "password file has no trailing newline"
   cmp -s "$pw" "$STATE/secrets/pihole_webpassword" || fail "secret holds exactly the password file"
 }
@@ -364,8 +369,19 @@ test_setup_strips_old_newline() {
   echo oldpassword >"$STATE/secrets/pihole_webpassword"
   run_setup >/dev/null 2>&1 || fail "setup exits 0"
   [ "$(cat "$PIHOLE_ROOT/root/pihole-admin-password")" = oldpassword ] || fail "existing password kept"
+  [ ! -e "$STATE/parameter-reads" ] || fail "an existing password is not read again"
   ! last_byte_is_newline "$PIHOLE_ROOT/root/pihole-admin-password" || fail "trailing newline stripped from the file"
   ! last_byte_is_newline "$STATE/secrets/pihole_webpassword" || fail "secret replaced without the newline"
+}
+
+test_setup_no_password() {
+  new_state
+  rm "$STATE/parameters/_vpn_pihole_admin_password"
+  err="$(run_setup 2>&1 >/dev/null)"; rc=$?
+  [ "$rc" = 1 ] || fail "setup exits 1 without a stored password (got $rc)"
+  grep -q '^WARNING:.*/vpn/pihole_admin_password' <<<"$err" || fail "setup names the missing parameter ($err)"
+  active dns-fallback || fail "dns-fallback is active without a stored password"
+  [ ! -e "$PIHOLE_ROOT/root/pihole-admin-password" ] || fail "no password file is written"
 }
 
 test_setup_needs_dnsdist() {
@@ -494,7 +510,7 @@ test_setup_idempotent() {
 for t in test_off_then_check test_reload_drops_rules test_on_failure_reverts \
   test_on_no_answer_reverts test_on_success test_fallback_dnsdist_silent test_neither_fails test_setup_pull_fails test_setup_keeps_off \
   test_setup_restores_rules_after_reload test_setup_reload_fails test_setup_password_has_no_newline \
-  test_setup_strips_old_newline test_setup_needs_dnsdist test_setup_fresh_vm_interim_unbound \
+  test_setup_strips_old_newline test_setup_no_password test_setup_needs_dnsdist test_setup_fresh_vm_interim_unbound \
   test_setup_no_interim_once_installed test_setup_removes_interim test_setup_interim_restart_fails \
   test_setup_interim_fails test_no_cloudflare_in_changed_files test_setup_idempotent \
   test_setup_adds_hagezi test_setup_gravity_fails; do

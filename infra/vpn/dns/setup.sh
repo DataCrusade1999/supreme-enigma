@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install Private DNS on the VPN VM: dnsdist (DoT on 853), Unbound, lego and its
 # renewal timer. Run as root: setup.sh <source-dir> <public-ip>
-# The deSEC token is read from stdin, only when /etc/lego/env is missing.
+# The deSEC token is read from Parameter Store, only when /etc/lego/env is missing.
 # Idempotent. DNS_ROOT (default empty) prefixes every destination path, for the
 # test; the installed dns-ctl reads the same variable.
 #
@@ -32,16 +32,20 @@ degraded() {
 # Any other failing command (not one tested by if, || or &&) ends the same way.
 trap 'degraded "setup.sh failed at line $LINENO"' ERR
 
+# Print one Parameter Store value, read as the agent through its AWS role (/vpn/* only).
+read_parameter() {
+  runuser -u vpn-agent -- env HOME=/var/lib/vpn-agent AWS_CONFIG_FILE=/etc/vpn-agent/aws-config \
+    /opt/vpn-agent/venv/bin/python -Ic 'import boto3, sys
+print(boto3.client("ssm").get_parameter(Name=sys.argv[1], WithDecryption=True)["Parameter"]["Value"], end="")' "$1"
+}
+
 # 1. The deSEC token, before anything is installed.
 wrote_token=0
 if [ ! -s "$env_file" ]; then
-  token=""
-  IFS= read -r token || true
-  token="${token%$'\r'}"
-  if [ -z "$token" ]; then
-    echo "WARNING: no deSEC token on stdin and $env_file is missing; nothing installed" >&2
+  token="$(read_parameter /vpn/desec_token)" || {
+    echo "WARNING: could not read /vpn/desec_token from Parameter Store; nothing installed" >&2
     exit 1
-  fi
+  }
   if ! [[ "$token" =~ ^[A-Za-z0-9._-]+$ ]]; then
     echo "WARNING: the deSEC token has unexpected characters; nothing installed" >&2
     exit 1
@@ -98,7 +102,7 @@ if [ ! -s "$cert" ]; then
   DESEC_TOKEN="$(sed -n 's/^DESEC_TOKEN=//p' "$env_file")" DESEC_PROPAGATION_TIMEOUT=600 \
     "$lego" run --path "$lego_dir" --dns desec --domains '*.dns.ashutosh-pandey.com' \
     --key-type ec256 --accept-tos </dev/null || {
-    # A token entered on this run may be wrong: forget it so the next install asks again.
+    # A token read on this run may be wrong: forget it so the next install reads it again.
     if [ "$wrote_token" = 1 ]; then rm -f "$env_file"; fi
     degraded "certificate issuance failed"
   }

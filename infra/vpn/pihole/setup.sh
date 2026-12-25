@@ -23,6 +23,13 @@ degraded() {
   exit 1
 }
 
+# Print one Parameter Store value, read as the agent through its AWS role (/vpn/* only).
+read_parameter() {
+  runuser -u vpn-agent -- env HOME=/var/lib/vpn-agent AWS_CONFIG_FILE=/etc/vpn-agent/aws-config \
+    /opt/vpn-agent/venv/bin/python -Ic 'import boto3, sys
+print(boto3.client("ssm").get_parameter(Name=sys.argv[1], WithDecryption=True)["Parameter"]["Value"], end="")' "$1"
+}
+
 # Until dnsdist and Pi-hole are installed, Unbound answers VPN clients on 10.66.66.1:53.
 interim_up() {
   dnf install -y unbound || return 1
@@ -77,12 +84,13 @@ if ! firewall-cmd --reload >/dev/null; then
 fi
 systemctl restart dns-fallback.service
 
-# 5. Admin password, generated on the VM and never printed.
+# 5. Admin password, from Parameter Store when the VM has none. Never printed.
 # No trailing newline: the env-type secret below would carry it into the
 # password, and a password typed into the admin page has none. A file written
 # by an older version of this script is stripped in place.
 if [ ! -f "$pw" ]; then
-  (umask 077; mkdir -p "$(dirname "$pw")"; openssl rand -base64 24 | tr -d '\n' >"$pw.tmp" && mv "$pw.tmp" "$pw")
+  (umask 077; mkdir -p "$(dirname "$pw")"; read_parameter /vpn/pihole_admin_password | tr -d '\n' >"$pw.tmp" && mv "$pw.tmp" "$pw") ||
+    degraded "could not read /vpn/pihole_admin_password from Parameter Store"
 else
   (umask 077; tr -d '\n' <"$pw" >"$pw.tmp" && mv "$pw.tmp" "$pw")
 fi

@@ -59,6 +59,7 @@ dnsfn="$(sed -n '/^cmd_dns()/,/^}/p' "$script")"
 grep -q "dns-ctl rotate'" <<<"$dnsfn" || fail "dns rotate runs dns-ctl rotate alone"
 grep -q "dns-ctl hostname" <<<"$dnsfn" && fail "dns rotate does not print the hostname a second time"
 grep -q "dns_stats.py" <<<"$dnsfn" || fail "dns install checks the agent has dns_stats.py"
+grep -qi "token" <<<"$dnsfn" && fail "dns install does not handle the deSEC token; the VM reads it itself"
 
 help="$(bash "$script" help 2>&1)"
 for w in "pihole status" "pihole off" "pihole on" "pihole install" "dns status" "dns rotate" "dns install"; do

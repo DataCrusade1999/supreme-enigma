@@ -235,11 +235,13 @@ to either.
 `vpn_agent/dns_stats.py` is left out of cloud-init to stay under the limit;
 `deploy-agent.sh` installs it.
 
-The admin page is `http://10.66.66.1/admin`, over the VPN only. The password is
-random, generated on the VM, and never in the repo:
+The admin page is `http://10.66.66.1/admin`, over the VPN only. The password is in
+Parameter Store ([The VM's secrets](#the-vms-secrets)), never in the repo. In Git
+Bash, without `MSYS_NO_PATHCONV` the name turns into a Windows path:
 
 ```bash
-bash scripts/ops.sh ssh -- sudo cat /root/pihole-admin-password
+MSYS_NO_PATHCONV=1 aws ssm get-parameter --name /vpn/pihole_admin_password --with-decryption \
+  --query Parameter.Value --output text --profile personal --region us-east-1
 ```
 
 The query log is kept for 1 day. When a site misbehaves, the admin page shows
@@ -327,9 +329,10 @@ the site's Vercel credentials.
    `{"domain": "acme.ashutosh-pandey.com", "subname": "_acme-challenge",
    "type": "TXT", "perm_write": true}` on
    `POST /api/v1/auth/tokens/<id>/policies/rrsets/`.
-3. Keep the token in the password manager. It goes to the VM once, by
-   `ops.sh dns install`, and is root-only on the VM in `/etc/lego/env`. It is
-   never in git, Terraform state, cloud-init or CI.
+3. Store the token in Parameter Store as `desec_token`
+   ([The VM's secrets](#the-vms-secrets)). The first `ops.sh dns install` copies
+   it to `/etc/lego/env` on the VM, readable by root only. It is never in git,
+   Terraform state, cloud-init or CI.
 
 ### Commands
 
@@ -344,20 +347,17 @@ bash scripts/ops.sh dns rotate    # new secret hostname; the old one stops at on
 `dns_stats.py`, and `next: run 'ops.sh pihole install'` when Pi-hole is not
 installed yet.
 
-`install` asks for the deSEC token (no echo) on the first run and needs a
-terminal for that; later runs find `/etc/lego/env` and skip the prompt. The
-token goes to the setup on stdin, never in a command line. The setup installs
-dnsdist, Unbound and a pinned, checksum-verified `lego`, creates the label,
+The first `install` reads the deSEC token from Parameter Store, so the VM needs
+its [first certificate](#first-certificate) by then; later runs keep the one in
+`/etc/lego/env`. The setup installs dnsdist, Unbound and a pinned, checksum-verified `lego`, creates the label,
 requests the certificate when there is none, opens 853/tcp in the `public` zone
 and adds the `wg` zone redirect for the VM's public IP (a phone on the full
 tunnel reaches the public address through `wg0`). It ends with `dns-ctl check`
 and fails with a `WARNING` line when anything is wrong. It is idempotent: run it
 again after editing `infra/vpn/dns/`.
 
-When the first certificate request fails, the setup removes a token it was given
-on that run, so the next `install` asks again. To replace a token that is
-already stored, run `sudo rm /etc/lego/env` on the VM, then
-`ops.sh dns install`.
+When the first certificate request fails, the setup removes a token it read on
+that run, so the next `install` reads it again.
 
 Running `install` accepts Let's Encrypt's subscriber agreement on the owner's
 behalf: lego runs with `--accept-tos`, for the first certificate and every
@@ -400,8 +400,8 @@ commands: `dig @10.66.66.1 example.com` from a VPN client answers, and
 
 cloud-init also leaves out the agent's `dns_stats.py` (it would push
 `user_data` over its limit), so `deploy-agent` comes first. `pihole install`
-refuses to run before `dns install`. The deSEC token is needed for
-`dns install`.
+refuses to run before `dns install`. Both read their secret from Parameter
+Store, so [First certificate](#first-certificate) comes before them.
 
 A rebuilt VM has a new public IP and makes a new label. Run
 `terraform -chdir=infra/vpn apply` so the `*.dns` record follows the new IP,
@@ -551,6 +551,36 @@ Through the Bastion tunnel:
 ```bash
 SSH_OPTS="-p 2222 -i <key>" bash infra/vpn/scripts/deploy-agent.sh opc@localhost
 ```
+
+## The VM's secrets
+
+Two `SecureString` parameters in account 223376380711, stored by hand:
+`/vpn/desec_token` and `/vpn/pihole_admin_password`. The VM reads them through its
+Roles Anywhere role, and only when it has no copy, so a rebuild needs no secret
+typed in. Only that role and the administrator role can decrypt them (the
+`protect-parameter-secrets` SCP in the `aws-org` repo).
+
+To store or replace one (Git Bash; the value is not shown as you type, and the
+temporary file is deleted either way):
+
+```bash
+(
+  name=desec_token
+  read -rsp "Value: " value; echo
+  file=$(cygpath -m "$(mktemp)"); trap 'rm -f "$file"' EXIT
+  jq -n --arg n "$name" --arg v "$value" \
+    '{Name: ("/vpn/" + $n), Value: $v, Type: "SecureString", Overwrite: true}' > "$file"
+  aws ssm put-parameter --cli-input-json "file://$file" \
+    --profile personal --region us-east-1
+)
+```
+
+A running VM keeps its own copy. To give it a new value, delete the copy on the VM
+and run the install again:
+
+- `desec_token`: `sudo rm /etc/lego/env`, then `ops.sh dns install`
+- `pihole_admin_password`: `sudo rm /root/pihole-admin-password`, then
+  `ops.sh pihole install`
 
 ## Deliberate rebuild
 

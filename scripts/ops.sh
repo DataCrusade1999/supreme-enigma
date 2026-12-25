@@ -86,8 +86,7 @@ VPN VM (Oracle Cloud)
   pihole install          Copy infra/vpn/pihole/ to the VM and run its setup
   dns status              Private DNS (DNS over TLS on 853): hostname, certificate and checks
   dns rotate              Make a new secret hostname; the old one stops working (confirms first)
-  dns install             Copy infra/vpn/dns/ to the VM and run its setup; asks for the deSEC
-                          token on the first install (never echoed, sent on stdin only)
+  dns install             Copy infra/vpn/dns/ to the VM and run its setup
 
 SES sandbox test recipients (AWS dev and stage accounts only)
   ses add EMAIL           Verify EMAIL (sends a link; re-sends if one ops.sh added is unverified)
@@ -639,10 +638,9 @@ cmd_pihole() {
   esac
 }
 
-# Private DNS (DNS over TLS on 853) on the VM: status, rotate, install. The deSEC
-# token is read without echo and goes to setup.sh on stdin only, never into argv.
+# Private DNS (DNS over TLS on 853) on the VM: status, rotate, install.
 cmd_dns() {
-  local sub=${1:-} outp stage rc f token=''
+  local sub=${1:-} outp stage rc f
   local files=()
   case "$sub" in
     status)
@@ -670,13 +668,6 @@ cmd_dns() {
       [ -f "$VPN_DIR/dns/setup.sh" ] || die 1 "missing $VPN_DIR/dns/setup.sh"
       load_outputs || die 1 "cannot read the infra/vpn Terraform outputs"
       prepare_ssh
-      # setup.sh reads the token only when /etc/lego/env is missing.
-      if ! ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn 'sudo test -s /etc/lego/env' >/dev/null 2>&1; then
-        [ "$INTERACTIVE" = 1 ] || die 2 "the first Private DNS install needs the deSEC token: run it on a terminal"
-        read -rs -p "deSEC API token (not shown): " token
-        echo
-        [ -n "$token" ] || die 2 "no deSEC token entered"
-      fi
       stage=$(ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn "d=\$HOME/dns-stage.$$; mkdir -m 700 \"\$d\" && echo \"\$d\"" | tr -d '\r') ||
         die 1 "could not create a staging directory on the VM"
       rc=0
@@ -685,9 +676,7 @@ cmd_dns() {
         ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn "rm -rf \"$stage\"" || true
         die 1 "could not copy the Private DNS files to the VM"
       fi
-      printf '%s\n' "$token" |
-        ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn "sudo bash $stage/setup.sh $stage $(out public_ip); rc=\$?; rm -rf $stage; exit \$rc" || rc=$?
-      token=''
+      ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn "sudo bash $stage/setup.sh $stage $(out public_ip); rc=\$?; rm -rf $stage; exit \$rc" || rc=$?
       if [ "$rc" -eq 0 ] && ! ssh -F "$SSH_CFG" -o BatchMode=yes looper-vpn 'test -x /usr/local/sbin/pihole-ctl' >/dev/null 2>&1; then
         info "next: run 'ops.sh pihole install' (Pi-hole needs dnsdist, which is now up)"
       fi
