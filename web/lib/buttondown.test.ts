@@ -147,16 +147,42 @@ describe("buttondown", () => {
     it("gives the same send the same idempotency key, and an edited one its own", async () => {
       const fetchMock = vi.fn().mockResolvedValue({ status: 201 });
       vi.stubGlobal("fetch", fetchMock);
+      const now = vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
       const issue = { slug: "issue-one", subject: "Issue One", body: "Hello" };
 
       for (const send of [issue, issue, { ...issue, body: "Hello again" }, { ...issue, slug: "issue-two" }]) {
         await sendIssue(send);
       }
+      now.mockRestore();
 
       const [first, repeat, edited, other] = fetchMock.mock.calls.map(([, o]) => o.headers["X-Idempotency-Key"]);
       expect(first).toMatch(/^.{16,200}$/);
       expect(repeat).toBe(first);
       expect(new Set([first, edited, other]).size).toBe(3);
+    });
+
+    // Buttondown may answer a key it knows with the earlier failure.
+    it("uses a new idempotency key for a retry ten minutes later", async () => {
+      const fetchMock = vi.fn().mockResolvedValue({ status: 201 });
+      vi.stubGlobal("fetch", fetchMock);
+      const now = vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+      const issue = { slug: "issue-one", subject: "Issue One", body: "Hello" };
+
+      await sendIssue(issue);
+      now.mockReturnValue(1_800_000_000_000 + 10 * 60 * 1000);
+      await sendIssue(issue);
+      now.mockRestore();
+
+      const [first, later] = fetchMock.mock.calls.map(([, o]) => o.headers["X-Idempotency-Key"]);
+      expect(later).not.toBe(first);
+    });
+
+    it("says so when another server is already sending the issue", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({ status: 409, text: async () => '{"code":"idempotency_key_in_use"}' }),
+      );
+      await expect(sendIssue({ slug: "issue-one", subject: "Issue One", body: "Hello" })).resolves.toBe("in_progress");
     });
 
     it("throws when the response status is not 201", async () => {

@@ -147,6 +147,15 @@ describe("POST /api/newsletter/send", () => {
     expect(mockSendIssue).toHaveBeenCalledTimes(2);
   });
 
+  it("returns 409 when another server is already sending the issue", async () => {
+    mockRead.mockResolvedValue({ title: "Issue One", content: async () => "body text" });
+    mockIsIssueSent.mockResolvedValue(false);
+    mockSendIssue.mockResolvedValue("in_progress");
+    const res = await POST(makeRequest({ slug: "issue-one" }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe("A send for this issue is already in progress");
+  });
+
   it("returns 502 with the error message when sendIssue throws", async () => {
     mockRead.mockResolvedValue({
       title: "Issue One",

@@ -7,8 +7,11 @@ import { withFullAddresses } from "../../../../lib/site/pictures";
 // Sends in flight on this instance, keyed by slug. `isIssueSent` alone can't stop
 // a double-click or a second admin tab: two requests can both pass it before
 // either creates the email, and a send is irreversible. Between instances, the
-// idempotency key `sendIssue` sends does the same job (#131).
+// idempotency key `sendIssue` sends stops an identical request (#131).
 const inFlight = new Set<string>();
+
+const inProgress = () =>
+  NextResponse.json({ error: "A send for this issue is already in progress" }, { status: 409 });
 
 export async function POST(request: Request) {
   let payload: unknown;
@@ -26,10 +29,7 @@ export async function POST(request: Request) {
   // Claimed before any further await, so nothing can interleave between the
   // check and the claim.
   if (inFlight.has(slug)) {
-    return NextResponse.json(
-      { error: "A send for this issue is already in progress" },
-      { status: 409 },
-    );
+    return inProgress();
   }
   inFlight.add(slug);
 
@@ -62,7 +62,8 @@ export async function POST(request: Request) {
 
     const body = withFullAddresses(await entry.content(), siteHost());
     try {
-      await sendIssue({ slug, subject: entry.title, body });
+      const outcome = await sendIssue({ slug, subject: entry.title, body });
+      if (outcome === "in_progress") return inProgress();
     } catch (err) {
       const message = err instanceof Error ? err.message : "Send failed";
       return NextResponse.json({ error: message }, { status: 502 });
