@@ -35,6 +35,7 @@ ssh ${ssh_opts[@]+"${ssh_opts[@]}"} "$target" "rm -rf $stage && mkdir $stage"
 scp ${scp_opts[@]+"${scp_opts[@]}"} "$agent"/vpn_agent/*.py "$agent/requirements.txt" "$target:$stage/"
 
 # The install runs as root; the staging dir is removed whether or not it succeeds.
+# shellcheck disable=SC2087 # $stage is filled in here; \$f is left for the server
 ssh ${ssh_opts[@]+"${ssh_opts[@]}"} "$target" "bash -s" <<REMOTE
 set -euo pipefail
 trap 'rm -rf $stage' EXIT
