@@ -7,6 +7,11 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Added
+
+- A pull request into `dev` that changes production's app stack shows its production plan,
+  instead of only the later one into `main` (#733).
+
 ## [1.21.0] - 2026-12-25
 
 ### Added

@@ -102,7 +102,7 @@ token, an OpenRouter key and a Google OAuth client.
 The `Terraform` workflow (`.github/workflows/terraform.yml`) lints and plans
 every PR that touches `infra/`, and posts the plans of the base branch's stacks
 as one PR comment (`.github/scripts/tf-stacks.sh plan`): `prod/account` and
-`dev/*` on a PR into `dev`, `stage/*` into `stage`,
+`dev/*` on a PR into `dev` (and `prod/app` when its files changed), `stage/*` into `stage`,
 `prod/account` and `prod/app` into `main`. Read it before merging: `No changes`
 for a refactor, or exactly the intended diff, and no `⚠ destroys or replaces`
 or `⚠ forgets` line you did not intend. `prod/account` applies from `main`, so
