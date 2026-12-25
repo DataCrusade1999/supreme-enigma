@@ -39,6 +39,14 @@ afterEach(() => {
 });
 
 describe("VpnDashboard", () => {
+  it("says when the data is a sample, and only then", async () => {
+    fetchMock.mockImplementation(() => json({ desired: desired(), server: server() }));
+    const { rerender } = render(<VpnDashboard sample />);
+    expect(await screen.findByText(/^Sample data/)).toBeInTheDocument();
+    rerender(<VpnDashboard />);
+    expect(screen.queryByText(/^Sample data/)).not.toBeInTheDocument();
+  });
+
   it("disables Add peer until the server has reported", async () => {
     const peers = [{ id: "p1", name: "Pixel", publicKey: KEY, address: "10.66.66.2", createdAt: 1, settingsVersion: 1 }];
     fetchMock.mockImplementation(() => json({ desired: desired({ peers }), server: null }));

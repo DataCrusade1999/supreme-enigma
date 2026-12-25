@@ -49,7 +49,7 @@ resource "aws_iam_role_policy" "vercel" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         Sid      = "AudioScratchObjects"
         Effect   = "Allow"
@@ -79,20 +79,21 @@ resource "aws_iam_role_policy" "vercel" {
         Action   = ["lambda:InvokeFunction"]
         Resource = [aws_lambda_function.this.arn]
       },
-      {
-        Sid      = "VpnRead"
-        Effect   = "Allow"
-        Action   = ["dynamodb:GetItem"]
-        Resource = [aws_dynamodb_table.vpn.arn]
-      },
-      {
-        # The dashboard writes only the desired state; the VM writes pk = "server".
-        Sid       = "VpnWriteDesired"
-        Effect    = "Allow"
-        Action    = ["dynamodb:PutItem", "dynamodb:UpdateItem"]
-        Resource  = [aws_dynamodb_table.vpn.arn]
-        Condition = { "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["desired"] } }
-      }
-    ]
+      ], flatten([for table in aws_dynamodb_table.vpn : [
+        {
+          Sid      = "VpnRead"
+          Effect   = "Allow"
+          Action   = ["dynamodb:GetItem"]
+          Resource = [table.arn]
+        },
+        {
+          # The dashboard writes only the desired state; the VM writes pk = "server".
+          Sid       = "VpnWriteDesired"
+          Effect    = "Allow"
+          Action    = ["dynamodb:PutItem", "dynamodb:UpdateItem"]
+          Resource  = [table.arn]
+          Condition = { "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["desired"] } }
+        },
+    ]]))
   })
 }

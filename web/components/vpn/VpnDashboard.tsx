@@ -17,7 +17,8 @@ const POLL_MS = 15_000;
 // What the dialog needs, held only while it is open.
 type Shown = { config: string; filename: string };
 
-export function VpnDashboard() {
+/** `sample`: say that the numbers aren't real (`showsSampleData`). */
+export function VpnDashboard({ sample = false }: { sample?: boolean }) {
   const [desired, setDesired] = useState<Desired | null>(null);
   const [server, setServer] = useState<ServerReport | null>(null);
   const [now, setNow] = useState(0);
@@ -134,6 +135,7 @@ export function VpnDashboard() {
         title="VPN"
         lead="Add and remove WireGuard devices on the San Jose exit, and see when each last connected."
       >
+        {sample ? <p className="font-bold">Sample data. The real server reports only to the live site. Changes aren&apos;t kept.</p> : null}
         {status && server ? (
           <>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3">

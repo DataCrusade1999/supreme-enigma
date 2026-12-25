@@ -114,7 +114,8 @@ function reason(error: unknown): string | null {
   return isRefusal(error) ? error : null;
 }
 
-export function DnsDashboard() {
+/** `sample`: say that the numbers aren't real (`showsSampleData`). */
+export function DnsDashboard({ sample = false }: { sample?: boolean }) {
   const [dns, setDns] = useState<DnsReport | null>(null);
   const [server, setServer] = useState<ServerReport | null>(null);
   const [peers, setPeers] = useState<NamedPeer[]>([]);
@@ -166,6 +167,7 @@ export function DnsDashboard() {
   return (
     <>
       <ToolBanner tool="dns" title="DNS" lead="Pi-hole over Private DNS and the VPN, the resolver behind it, and the VM it runs on.">
+        {sample ? <p className="font-bold">Sample data. The real server reports only to the live site.</p> : null}
         {dns ? (
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
             {badges(dns).map(([label, up]) => (
