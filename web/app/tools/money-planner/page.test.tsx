@@ -46,6 +46,15 @@ describe("Money Planner page", () => {
     expect(screen.getByLabelText("Monthly salary")).toHaveValue(5000);
   });
 
+  it("gives no blank number field a hint that reads as a value", () => {
+    render(<MoneyPlannerPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
+    const hints = screen.getAllByRole("spinbutton").map((field) => field.getAttribute("placeholder"));
+    expect(hints).toHaveLength(6);
+    expect(hints.filter((hint) => hint && !Number.isNaN(Number(hint)))).toEqual([]);
+    expect(screen.getByLabelText("Pay day")).toHaveAttribute("placeholder", "1 to 31");
+  });
+
   it("asks for the fields still blank once something has been entered", async () => {
     render(<MoneyPlannerPage />);
     fireEvent.change(screen.getByLabelText("Price"), { target: { value: "90000" } });

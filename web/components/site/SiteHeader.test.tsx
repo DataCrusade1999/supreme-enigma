@@ -37,9 +37,12 @@ describe("SiteHeader", () => {
     const { rerender } = render(<SiteHeader />);
     expect(screen.getByRole("link", { name: "Ashutosh Pandey" })).toHaveAttribute("href", "/");
 
-    vi.mocked(usePathname).mockReturnValue("/");
-    rerender(<SiteHeader />);
-    expect(screen.queryByRole("link", { name: "Ashutosh Pandey" })).not.toBeInTheDocument();
+    // "/index" is what the server calls the home page when it refreshes it.
+    for (const home of ["/", "/index"]) {
+      vi.mocked(usePathname).mockReturnValue(home);
+      rerender(<SiteHeader />);
+      expect(screen.queryByRole("link", { name: "Ashutosh Pandey" }), home).not.toBeInTheDocument();
+    }
   });
 
   it.each([
