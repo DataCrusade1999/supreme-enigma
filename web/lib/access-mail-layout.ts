@@ -24,6 +24,14 @@ const SANS = "'Bricolage Grotesque', 'Segoe UI', Helvetica, Arial, sans-serif";
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
+/** Text with the site's address as a link of our own. Mail programs link a bare address
+ * themselves, in a blue that can't be read on the blue footer. */
+const prose = (s: string, colour: string) =>
+  esc(s).replace(
+    /\b(?:[a-z0-9-]+\.)+(?:com|app)\b(?:\/[\w-]+)*/g,
+    (address) => `<a href="https://${address}" style="color:${colour};text-decoration:underline;">${address}</a>`,
+  );
+
 const TABLE = 'role="presentation" cellpadding="0" cellspacing="0" border="0"';
 
 /** A row of the letter. `bgcolor` is for Outlook, which ignores some styles. */
@@ -92,12 +100,12 @@ export function renderEmail(p: EmailParts): { html: string; text: string } {
   const blocks = [
     ...(p.celebrate ? [flags] : []),
     top,
-    cell(`padding:32px 32px 0;font:800 34px/1.12 ${SANS};color:${RED_TEXT};`, esc(p.heading)),
-    ...(p.intro ? [cell(`padding:16px 32px 0;font:400 17px/1.55 ${SANS};color:${INK};`, esc(p.intro))] : []),
+    cell(`padding:32px 32px 0;font:800 34px/1.12 ${SANS};color:${RED_TEXT};`, prose(p.heading, RED_TEXT)),
+    ...(p.intro ? [cell(`padding:16px 32px 0;font:400 17px/1.55 ${SANS};color:${INK};`, prose(p.intro, INK))] : []),
     ...p.rows.map((r, i) => cell("padding:24px 32px 0;", (p.celebrate && i === 0 ? tab(p.celebrate) : "") + rowHtml(r))),
-    ...(p.after ? [cell(`padding:22px 32px 0;font:400 16px/1.55 ${SANS};color:${INK};`, esc(p.after))] : []),
+    ...(p.after ? [cell(`padding:22px 32px 0;font:400 16px/1.55 ${SANS};color:${INK};`, prose(p.after, INK))] : []),
     cell("height:36px;font-size:0;line-height:0;", "&nbsp;"),
-    cell(`padding:20px 32px 24px;font:400 14px/1.6 ${SANS};color:${PAPER};`, p.footer.map(esc).join("<br>"), BLUE),
+    cell(`padding:20px 32px 24px;font:400 14px/1.6 ${SANS};color:${PAPER};`, p.footer.map((line) => prose(line, PAPER)).join("<br>"), BLUE),
   ];
 
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head><body bgcolor="${PAPER}" style="margin:0;padding:0;background-color:${PAPER};"><table ${TABLE} width="100%"><tr><td align="center"><table ${TABLE} width="600" style="width:100%;max-width:600px;">${blocks.join("")}</table></td></tr></table></body></html>`;
