@@ -39,12 +39,7 @@ variables {
 run "user_data_fits" {
   command = plan
 
-  # The instance's own precondition checks this too; here the failure names the size.
-  assert {
-    condition     = length(base64encode(local.user_data)) <= 32000
-    error_message = "user_data is ${length(base64encode(local.user_data))} bytes; OCI's limit is 32,000"
-  }
-
+  # The size limit is oci_core_instance.vpn's own precondition, which this plan evaluates.
   # Guards the mocks: a value that didn't reach the template would make it look smaller.
   assert {
     condition     = strcontains(local.user_data, "trust-anchor/00000000-0000-0000-0000-000000000000") && strcontains(local.user_data, "profile/00000000-0000-0000-0000-000000000000") && strcontains(local.user_data, "000000000000:role/bgm-looper-vpn-agent")
