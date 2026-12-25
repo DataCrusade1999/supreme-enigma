@@ -18,6 +18,7 @@ src="${1:?usage: setup.sh <source-dir> <public-ip>}"
 public_ip="${2:?usage: setup.sh <source-dir> <public-ip>}"
 R="${DNS_ROOT:-}"
 ctl="$R/usr/local/sbin/dns-ctl"
+secret="$R/usr/local/sbin/read-secret"
 lego="$R/usr/local/bin/lego"
 env_file="$R/etc/lego/env"
 lego_dir="$R/var/lib/lego"
@@ -32,17 +33,10 @@ degraded() {
 # Any other failing command (not one tested by if, || or &&) ends the same way.
 trap 'degraded "setup.sh failed at line $LINENO"' ERR
 
-# Print one Parameter Store value, read as the agent through its AWS role (/vpn/* only).
-read_parameter() {
-  runuser -u vpn-agent -- env HOME=/var/lib/vpn-agent AWS_CONFIG_FILE=/etc/vpn-agent/aws-config \
-    /opt/vpn-agent/venv/bin/python -Ic 'import boto3, sys
-print(boto3.client("ssm").get_parameter(Name=sys.argv[1], WithDecryption=True)["Parameter"]["Value"], end="")' "$1"
-}
-
 # 1. The deSEC token, before anything is installed.
 wrote_token=0
 if [ ! -s "$env_file" ]; then
-  token="$(read_parameter /vpn/desec_token)" || {
+  token="$(bash "$src/read-secret.sh" /vpn/desec_token)" || {
     echo "WARNING: could not read /vpn/desec_token from Parameter Store; nothing installed" >&2
     exit 1
   }
@@ -66,6 +60,7 @@ dnf install -y dnsdist unbound bind-utils policycoreutils-python-utils || degrad
 install -d -m 0750 "$R/etc/dnsdist" "$R/etc/dnsdist/tls"
 chown root:dnsdist "$R/etc/dnsdist" "$R/etc/dnsdist/tls"
 install -D -m 0755 "$src/dns-ctl.sh" "$ctl"
+install -D -m 0755 "$src/read-secret.sh" "$secret"
 install -D -m 0640 "$src/dnsdist.conf" "$R/etc/dnsdist/dnsdist.conf"
 chown root:dnsdist "$R/etc/dnsdist/dnsdist.conf"
 install -D -m 0644 "$src/unbound.conf" "$R/etc/unbound/conf.d/looper.conf"
@@ -125,7 +120,7 @@ if [ "$fallback_active" = 1 ]; then systemctl restart dns-fallback.service || tr
 "$ctl" set-public-ip "$public_ip" >/dev/null || degraded "set-public-ip failed"
 
 # 10.
-restorecon -R "$ctl" "$lego" "$R/etc/dnsdist" "$R/etc/unbound/conf.d" "$R/etc/lego" "$lego_dir" \
+restorecon -R "$ctl" "$secret" "$lego" "$R/etc/dnsdist" "$R/etc/unbound/conf.d" "$R/etc/lego" "$lego_dir" \
   "$units/dnsdist.service.d" "$units/unbound.service.d" "$units/lego-renew.service" "$units/lego-renew.timer" \
   "$units/dns-stats.service" "$units/dns-stats.timer" "$units/dnsdist-upgrade.service" "$units/dnsdist-upgrade.timer"
 # SELinux lets Unbound bind only dns_port_t ports; 5335 is not one by default.

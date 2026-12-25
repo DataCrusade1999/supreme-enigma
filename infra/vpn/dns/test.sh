@@ -512,6 +512,7 @@ test_setup_token() {
   setup "" >/dev/null 2>&1 || fail "second setup without the parameter exits 0"
   [ "$(cat "$(env_file)")" = "$before" ] || fail "second setup leaves the env file unchanged"
   [ "$(grep -c . "$STATE/parameter-reads")" = 1 ] || fail "a stored token is not read again"
+  [ -s "$DNS_ROOT/usr/local/sbin/read-secret" ] || fail "read-secret is installed for the Pi-hole setup"
 }
 
 test_setup_no_token() {

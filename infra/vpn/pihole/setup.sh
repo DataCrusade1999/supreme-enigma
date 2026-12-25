@@ -23,13 +23,6 @@ degraded() {
   exit 1
 }
 
-# Print one Parameter Store value, read as the agent through its AWS role (/vpn/* only).
-read_parameter() {
-  runuser -u vpn-agent -- env HOME=/var/lib/vpn-agent AWS_CONFIG_FILE=/etc/vpn-agent/aws-config \
-    /opt/vpn-agent/venv/bin/python -Ic 'import boto3, sys
-print(boto3.client("ssm").get_parameter(Name=sys.argv[1], WithDecryption=True)["Parameter"]["Value"], end="")' "$1"
-}
-
 # Until dnsdist and Pi-hole are installed, Unbound answers VPN clients on 10.66.66.1:53.
 interim_up() {
   dnf install -y unbound || return 1
@@ -50,6 +43,15 @@ if ! dig +short +time=2 +tries=1 @127.0.0.1 -p 5300 example.com 2>/dev/null | gr
   fi
   echo "dnsdist does not answer on 127.0.0.1:5300: run ops.sh dns install first" >&2
   exit 1
+fi
+
+# Admin password, never printed. Read before step 3 stops a running Pi-hole.
+if [ ! -f "$pw" ]; then
+  v="$("$root/usr/local/sbin/read-secret" /vpn/pihole_admin_password)" || {
+    echo "WARNING: could not read /vpn/pihole_admin_password; nothing changed" >&2
+    exit 1
+  }
+  (umask 077; printf %s "$v" >"$pw")
 fi
 
 # 1. Files.
@@ -84,16 +86,8 @@ if ! firewall-cmd --reload >/dev/null; then
 fi
 systemctl restart dns-fallback.service
 
-# 5. Admin password, from Parameter Store when the VM has none. Never printed.
-# No trailing newline: the env-type secret below would carry it into the
-# password, and a password typed into the admin page has none. A file written
-# by an older version of this script is stripped in place.
-if [ ! -f "$pw" ]; then
-  (umask 077; mkdir -p "$(dirname "$pw")"; read_parameter /vpn/pihole_admin_password | tr -d '\n' >"$pw.tmp" && mv "$pw.tmp" "$pw") ||
-    degraded "could not read /vpn/pihole_admin_password from Parameter Store"
-else
-  (umask 077; tr -d '\n' <"$pw" >"$pw.tmp" && mv "$pw.tmp" "$pw")
-fi
+# 5. No trailing newline in the password: the env-type secret below would carry it.
+(umask 077; tr -d '\n' <"$pw" >"$pw.tmp" && mv "$pw.tmp" "$pw")
 
 # 6. Podman is not on the VM until here; the secret needs it.
 dnf install -y podman bind-utils || degraded "package install failed"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Test for pihole-ctl.sh and setup.sh. Runs both against stubs of systemctl,
-# firewall-cmd, dig, podman, dnf, runuser, restorecon and install, so it touches
+# firewall-cmd, dig, podman, dnf, restorecon and install, so it touches
 # nothing outside a temp directory. The stub dir goes first on PATH because Git
 # Bash ships a real install.
 set -uo pipefail
@@ -177,15 +177,6 @@ echo "$*" >>"$STATE/dnf-calls"
 exit 0
 EOF
 
-# runuser: stands in for the agent's Python reading Parameter Store. The last
-# argument is the parameter's name; $STATE/parameters/<name> holds its value.
-cat >"$bin/runuser" <<'EOF'
-#!/usr/bin/env bash
-name="${!#}"
-echo "$name" >>"$STATE/parameter-reads"
-cat "$STATE/parameters/${name//\//_}" 2>/dev/null || { echo "ParameterNotFound" >&2; exit 1; }
-EOF
-
 cat >"$bin/restorecon" <<'EOF'
 #!/usr/bin/env bash
 exit 0
@@ -220,6 +211,14 @@ new_state() {
   export STATE
   mkdir -p "$STATE"/{active,enabled,masked,secrets,dig,root,parameters}
   printf storedpassword >"$STATE/parameters/_vpn_pihole_admin_password"
+  # read-secret, which dns/setup.sh installs: $STATE/parameters/<name> holds the value.
+  mkdir -p "$STATE"/root/{root,usr/local/sbin}
+  cat >"$STATE/root/usr/local/sbin/read-secret" <<'EOF'
+#!/usr/bin/env bash
+echo "$1" >>"$STATE/parameter-reads"
+cat "$STATE/parameters/${1//\//_}" 2>/dev/null || { echo "ParameterNotFound" >&2; exit 1; }
+EOF
+  chmod +x "$STATE/root/usr/local/sbin/read-secret"
   export PIHOLE_ROOT="$STATE/root"
   export CTL="$here/pihole-ctl.sh"
   echo "93.184.216.34" >"$STATE/dig/10.66.66.1_example.com"
@@ -374,13 +373,15 @@ test_setup_strips_old_newline() {
   ! last_byte_is_newline "$STATE/secrets/pihole_webpassword" || fail "secret replaced without the newline"
 }
 
+# Without a stored password, setup changes nothing: a running Pi-hole stays on.
 test_setup_no_password() {
   new_state
-  rm "$STATE/parameters/_vpn_pihole_admin_password"
+  run_setup >/dev/null 2>&1 || fail "first setup exits 0"
+  rm "$PIHOLE_ROOT/root/pihole-admin-password" "$STATE/parameters/_vpn_pihole_admin_password"
   err="$(run_setup 2>&1 >/dev/null)"; rc=$?
   [ "$rc" = 1 ] || fail "setup exits 1 without a stored password (got $rc)"
   grep -q '^WARNING:.*/vpn/pihole_admin_password' <<<"$err" || fail "setup names the missing parameter ($err)"
-  active dns-fallback || fail "dns-fallback is active without a stored password"
+  mode_is pihole || fail "a running Pi-hole stays on without a stored password"
   [ ! -e "$PIHOLE_ROOT/root/pihole-admin-password" ] || fail "no password file is written"
 }
 

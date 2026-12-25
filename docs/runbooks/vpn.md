@@ -228,8 +228,8 @@ as bootstrap step 10. On a rebuilt VM dnsdist is not there yet, so the setup
 only starts an interim Unbound on `10.66.66.1:53` for VPN clients and stops;
 cloud-init does not fail. Run `ops.sh deploy-agent`, `ops.sh dns install` and
 then `ops.sh pihole install` (see [Rebuilt or fresh VM](#rebuilt-or-fresh-vm)).
-cloud-init's `user_data` is 31,912 of its 32,000-byte limit (base64, measured
-2026-12-06), so 88 bytes are left for any future additions to cloud-init or
+cloud-init's `user_data` is 31,876 of its 32,000-byte limit (base64, measured
+2026-12-25), so 124 bytes are left for any future additions to cloud-init or
 its embedded files. CI never plans `infra/vpn`, so check the size before adding
 to either.
 `vpn_agent/dns_stats.py` is left out of cloud-init to stay under the limit;
@@ -558,7 +558,8 @@ Two `SecureString` parameters in account 223376380711, stored by hand:
 `/vpn/desec_token` and `/vpn/pihole_admin_password`. The VM reads them through its
 Roles Anywhere role, and only when it has no copy, so a rebuild needs no secret
 typed in. Only that role and the administrator role can decrypt them (the
-`protect-parameter-secrets` SCP in the `aws-org` repo).
+`protect-parameter-secrets` SCP in the `aws-org` repo). The agent runs with the same
+role, so whoever takes over the agent can read both.
 
 To store or replace one (Git Bash; the value is not shown as you type, and the
 temporary file is deleted either way):
