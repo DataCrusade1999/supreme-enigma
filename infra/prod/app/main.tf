@@ -1,3 +1,4 @@
+# temporary: makes this PR plan prod/app (reverted next)
 # The main (production) environment: its bucket, Lambda, alarm and Vercel env vars.
 # Apply infra/prod/account first on a fresh build — this stack looks up its resources by name.
 module "environment" {
