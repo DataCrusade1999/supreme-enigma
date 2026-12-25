@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stack routing for the `terraform` workflow, kept here so tf-stacks.test.mjs covers it.
 #   tf-stacks.sh resolve  (EVENT, BRANCH, INPUT) -> stacks= line: the stacks the apply job runs, in order
-#   tf-stacks.sh plan     (BASE)                 -> the stacks a PR into BASE plans
+#   tf-stacks.sh plan     (BASE, CHANGED)        -> the stacks a PR into BASE plans; CHANGED is its files
 #   tf-stacks.sh drift                           -> the branch:stack pairs the drift job plans
 #   tf-stacks.sh role <stack> <plan|apply>       -> the role ARN tf-as.sh assumes for that stack
 # `prod/account` is applied from main only (#524): its state is single, so it is applied from
@@ -51,7 +51,13 @@ case "${1:-}" in
     # main will apply, and a PR into main plans it as the apply. A PR into stage does not: its
     # older copy of prod/account would show main's applied changes as reverts.
     case "$BASE" in
-      dev)   echo "prod/account dev/account dev/app" ;;
+      dev)
+        # prod/app's plan is an early look too, only when its files changed (#733). It goes
+        # last: a failure there still leaves the other stacks planned.
+        app=""
+        if grep -qE '^infra/(prod/app|modules/app)/' <<<"${CHANGED:-}"; then app=" prod/app"; fi
+        echo "prod/account dev/account dev/app$app"
+        ;;
       stage) echo "stage/account stage/app" ;;
       main)  echo "prod/account prod/app" ;;
       *) echo "::error::no stacks for PRs into $BASE" >&2; exit 1 ;;

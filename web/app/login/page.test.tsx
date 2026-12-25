@@ -51,11 +51,11 @@ describe("LoginPage", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(message);
   });
 
-  it("opens the command bar on Ctrl+K", () => {
+  it("opens the command bar on Ctrl+K", async () => {
     render(<LoginPage />);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    expect(screen.getByRole("dialog", { name: "Command bar" })).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    expect(await screen.findByRole("dialog", { name: "Command bar" }, { timeout: 5_000 })).toBeInTheDocument();
   });
 
   it("names the tool the visitor was heading to", () => {

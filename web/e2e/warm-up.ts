@@ -7,7 +7,7 @@ import { signIn } from "./session";
 // route loads its server code and the browser fetches its chunks for the first
 // time, and that landed inside whichever spec ran first, sometimes past its
 // 30 s timeout. Paying it here leaves every test's own timeout as it was.
-const PAGES = [
+export const PAGES = [
   "/",
   "/about",
   "/projects",

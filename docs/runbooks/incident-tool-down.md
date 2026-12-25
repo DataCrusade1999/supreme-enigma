@@ -78,19 +78,19 @@ group that does not exist at all means the function has never been invoked.)
 
 What to look for:
 
-- **`Task timed out after 60.00 seconds`** — the function's timeout. A long
+- **`Task timed out after 120.00 seconds`** — the function's timeout. A long
   or pathological input. Raising `timeout` in `infra/modules/app/lambda.tf` is a
   deliberate cost decision, not a quick fix.
-- **`Runtime exited: signal: killed` / OOM** — `memory_size` is 1024 MB.
+- **`Runtime exited: signal: killed` / OOM** — `memory_size` is 2048 MB.
   Same consideration.
 - **`AccessDenied` on S3** — note which side threw it, because the two
   principals are scoped differently, in `infra/modules/app/lambda.tf` and `vercel.tf`.
-  Each environment's **Lambda exec role** (`bgm-looper-lambda-exec-<env>`) has
-  bucket-wide `GetObject`/`PutObject` on **its own bucket only**, so a prefix
-  is never its problem, but a payload naming another environment's bucket is:
+  Each environment's **Lambda exec role** (`bgm-looper-lambda-exec-<env>`) can
+  read `uploads/*` and write `outputs/*` on **its own bucket only**, so a key
+  outside those prefixes or a payload naming another environment's bucket fails:
   check that the deployment's `S3_BUCKET_NAME` matches the function it
   invoked. Otherwise the role, the policy attachment, or the bucket itself is
-  wrong. The **Vercel roles** are the prefix-scoped ones: `uploads/*`,
+  wrong. The **Vercel roles** reach `uploads/*`,
   `outputs/*` and `news-desk/*` on the environment's own bucket (policy
   `bgm-looper-vercel-<env>`), plus `resume/*` on that same bucket (from
   `infra/prod/account` for main, `infra/modules/nonprod-app` for dev and stage).
@@ -107,13 +107,11 @@ What to look for:
 
 A 504 from the platform rather than a 500 from the route means the Vercel
 function gave up before the Lambda answered. The invoke is synchronous
-(`InvocationType: "RequestResponse"`) against a 60-second Lambda, and
-`web/app/api/looper/process/route.ts` sets no `maxDuration` — so the route
-runs under Vercel's default limit for this plan, which is not pinned anywhere
-in this repo. Confirm the current default in the Vercel dashboard before
-concluding anything; if it is below 60 seconds, a slow-but-successful Lambda
-run will always present this way, and the fix is an explicit `maxDuration` on
-the route rather than anything in AWS.
+(`InvocationType: "RequestResponse"`) against a 120-second Lambda, and
+`web/app/api/looper/process/route.ts` sets no `maxDuration`, so the route runs
+under Vercel's default, 300 seconds with Fluid compute (`infra/modules/app/lambda.tf`).
+The Lambda should therefore always time out first. A 504 means that default has
+changed: check it in the Vercel dashboard, and set `maxDuration` on the route.
 
 This is the fork worth getting right: **500 means the Lambda failed, 504 means
 it was too slow.** They have different fixes.
@@ -177,9 +175,7 @@ capped at "unreserved account concurrency minus 100", and this account's
 Lambda concurrency quota (`L-B99A9384`) is 10, not the default 1,000. Zero
 takes nothing out of the pool and is accepted; anything higher is rejected.
 Exercised on 2026-09-16 against `bgm-looper-processor-dev`, which then ran in
-223376380711. The quota is per account, so check dev's and stage's with
-`aws service-quotas get-service-quota --service-code lambda --quota-code L-B99A9384`
-under their profile before relying on the same limit there:
+223376380711. The quota is per account; dev's and stage's are 10 too (checked 2026-12-25):
 
 ```
 put-function-concurrency 0  → {"ReservedConcurrentExecutions": 0}
@@ -214,8 +210,8 @@ aws cloudwatch describe-alarms --alarm-name-prefix bgm-looper-processor \
   --query 'MetricAlarms[].{name:AlarmName,state:StateValue,reason:StateReason}'
 ```
 
-The ceiling while you work is the quota: 10 concurrent executions at 1024MB,
-roughly $0.60/hour. See
+The ceiling while you work is the quota: 10 concurrent executions at 2048MB,
+roughly $1.20/hour. See
 [ARCHITECTURE.md](../../ARCHITECTURE.md#worst-case-if-something-runs-away-2026-09-16).
 
 ## Escalation

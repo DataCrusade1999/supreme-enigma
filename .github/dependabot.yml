@@ -13,8 +13,7 @@ version: 2
 # groups do not span `directories` (`group-by: dependency-name` would, but
 # only as one PR per dependency).
 #
-# Monthly, not weekly: each grouped PR is a full CI run, and the Dependabot
-# job that opens them is billed against the same 2,000 Actions minutes.
+# Monthly, not weekly: each grouped PR is a full CI run and one more PR to merge.
 # A fixable HIGH/CRITICAL CVE does not wait for the month: Trivy in the
 # test job fails CI on it, and Dependabot alerts are on.
 updates:
