@@ -44,11 +44,3 @@ describe("the site's own colours", () => {
     expect(contrastRatio(declared(text), declared(ground))).toBeGreaterThanOrEqual(minimum);
   });
 });
-
-describe("the terminal", () => {
-  it("text in the terminal", () => {
-    const ground = declared("--color-terminal-bg");
-    expect(contrastRatio(declared("--color-terminal-fg"), ground)).toBeGreaterThanOrEqual(TEXT);
-    expect(contrastRatio(declared("--color-terminal-accent"), ground)).toBeGreaterThanOrEqual(TEXT);
-  });
-});

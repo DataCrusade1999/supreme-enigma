@@ -85,7 +85,7 @@ test("the command bar reaches the gated tools that have no link", async ({ page,
     await page.keyboard.press("ControlOrMeta+k");
     await expect(dialog).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 10_000 });
-  await page.getByRole("textbox", { name: "Command" }).fill("open resume-admin");
+  await page.getByRole("combobox", { name: "Command bar" }).fill("resume admin");
   await page.keyboard.press("Enter");
 
   await expect(page).toHaveURL(/\/tools\/resume-admin/);
@@ -100,7 +100,7 @@ test("the command bar opens the newsletter admin", async ({ page, baseURL }) => 
     await page.keyboard.press("ControlOrMeta+k");
     await expect(dialog).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 10_000 });
-  await page.getByRole("textbox", { name: "Command" }).fill("open newsletter-admin");
+  await page.getByRole("combobox", { name: "Command bar" }).fill("newsletter admin");
   await page.keyboard.press("Enter");
 
   await expect(page).toHaveURL(/\/tools\/newsletter-admin/);

@@ -55,7 +55,7 @@ export function ToolFrame({
           {children}
         </main>
       </div>
-      <CommandBar />
+      <CommandBar onToolPage={!bare} />
     </>
   );
 }

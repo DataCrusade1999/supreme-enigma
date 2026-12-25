@@ -20,6 +20,9 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Changed
 
+- The command bar (Ctrl+K) has the site's look instead of a terminal's: every page and tool
+  by name, in groups, each with its drawing. It opens on `/` too, and is a sheet at the
+  bottom of the screen on a phone (#778).
 - CI runs the web checks, the Python tests and the browser tests at the same time instead
   of one after another (#733).
 - The docs no longer plan CI around 2,000 free minutes a month: GitHub charges a public
