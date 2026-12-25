@@ -56,7 +56,7 @@
     "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.3.0",
     "aws-sdk-client-mock": "^4.1.0",
-    "chromatic": "^18.15.3",
+    "chromatic": "^19.0.3",
     "eslint": "^10.15.0",
     "eslint-config-next": "^16.4.6",
     "jsdom": "^31.0.1",
