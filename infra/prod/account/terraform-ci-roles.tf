@@ -52,8 +52,8 @@ data "aws_iam_policy_document" "tf_trust" {
 }
 
 # PR plans and the weekly drift plan. Plans run with -lock=false, so read-only is
-# enough. ReadOnlyAccess includes the state files, which hold secrets in plain text —
-# the same people can read the repository secrets, so this adds no exposure. Fork PRs
+# enough. ReadOnlyAccess includes the state files, which hold secrets in plain text, so
+# anyone who can push a branch can read them through a PR's plan. Accepted (#400). Fork PRs
 # get no OIDC token while the repo's "send secrets to fork PRs" setting stays off.
 resource "aws_iam_role" "tf_plan" {
   name               = "${var.project_name}-tf-plan"
@@ -210,7 +210,7 @@ data "aws_iam_policy_document" "tf_apply_prod" {
     resources = ["arn:aws:events:${var.aws_region}:${local.account_id}:rule/${var.project_name}-*"]
   }
   statement {
-    # For the values infra/vpn will read from this stack (#668). The grant ships first.
+    # For the values this stack publishes for infra/vpn, in vpn.tf (#668).
     sid       = "Parameters"
     actions   = ["ssm:*"]
     resources = ["arn:aws:ssm:${var.aws_region}:${local.account_id}:parameter/${var.project_name}/*"]

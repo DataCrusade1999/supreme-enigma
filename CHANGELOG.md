@@ -7,6 +7,14 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Changed
+
+- The Terraform workflow no longer gets GitHub copies of the Vercel token, the
+  OpenRouter key and the Google client secret (#666).
+- Dev's and stage's app stacks read the five values they need from Parameter Store
+  instead of their account stack's whole state, and production publishes the three
+  the VPN stack needs (#668).
+
 ## [1.19.0] - 2026-12-24
 
 ### Added
