@@ -181,7 +181,3 @@ def test_release_transform_exits_2_without_unreleased(tmp_path):
     proc = run(RELEASE, path, "1.1.0", "2026-02-01")
     assert proc.returncode == 2
     assert "no ## [Unreleased] heading found" in proc.stderr
-
-
-def test_temporary_failure():
-    assert False, "proves the Tests gate goes red (reverted next)"
