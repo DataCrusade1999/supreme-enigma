@@ -94,7 +94,7 @@ resource "vercel_project_domain" "custom_branch" {
 
 # --- Firewall ---
 
-# No custom rules. The "Rate limit login" rule (#137) was removed in #306: it
+# One custom rule, for link previews. The "Rate limit login" rule (#137) was removed in #306: it
 # matched /api/login, which #294 deleted when sign-in moved to Cognito, so it
 # never fired. Vercel's API also now refuses this provider's full-config PUT
 # whenever it contains a rate-limit rule ("Rate limiting is not available for
@@ -102,6 +102,41 @@ resource "vercel_project_domain" "custom_branch" {
 # rate-limit rule here would make every apply of this resource fail.
 resource "vercel_firewall_config" "looper" {
   project_id = vercel_project.looper.id
+
+  # Chat apps fetch a shared link's title and image from machines, or phones,
+  # that Vercel can't verify, so bot_protection challenges them and the link
+  # shows no preview (#737). Anyone can send these user agents, so the bypass
+  # covers only reading the public pages. Signal calls itself WhatsApp, and
+  # iMessage facebookexternalhit.
+  rules {
+    rule {
+      name        = "Link previews"
+      description = "Let link-preview fetchers read the public pages"
+      condition_group = [{
+        conditions = [
+          {
+            type  = "user_agent"
+            op    = "re"
+            value = "WhatsApp|facebookexternalhit|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|Twitterbot|LinkedInBot|Bluesky Cardyb"
+          },
+          {
+            type   = "method"
+            op     = "inc"
+            values = ["GET", "HEAD"]
+          },
+          {
+            type  = "path"
+            op    = "re"
+            neg   = true
+            value = "^/(tools|api|keystatic|login)"
+          },
+        ]
+      }]
+      action = {
+        action = "bypass"
+      }
+    }
+  }
 
   # Both were switched on in the dashboard on 2026-09-30 and adopted here (#306).
   # ai_bots enforces /robots.txt's AI-crawler ban at the edge. bot_protection

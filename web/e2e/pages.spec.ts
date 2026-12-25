@@ -27,6 +27,38 @@ for (const { path, heading } of PAGES) {
   });
 }
 
+test("a shared link gets a picture and the page's own title and address", async ({ page, request }) => {
+  await page.goto("/projects/riso-tape");
+  const meta = (name: string) => page.locator(`meta[property="${name}"], meta[name="${name}"]`).getAttribute("content");
+  const address = "https://ashutosh-pandey.com/projects/riso-tape";
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", address);
+  expect(await meta("og:url")).toBe(address);
+  expect(await meta("og:title")).toBe("riso-tape · Ashutosh Pandey");
+  expect(await meta("og:description")).toBe(await meta("description"));
+  expect(await meta("twitter:card")).toBe("summary_large_image");
+  expect(await meta("og:image:width")).toBe("1200");
+  expect(await meta("og:image:alt")).toContain("harbour");
+
+  const image = new URL((await meta("og:image"))!);
+  const response = await request.get(image.pathname + image.search);
+  expect(response.headers()["content-type"]).toBe("image/jpeg");
+  // WhatsApp shows no picture for a large file.
+  expect((await response.body()).length).toBeLessThan(300_000);
+});
+
+test("search engines are told whose site it is and what a post is", async ({ page }) => {
+  const data = async () => JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
+  await page.goto("/");
+  expect(await data()).toMatchObject({ "@type": "WebSite", author: { "@type": "Person", name: "Ashutosh Pandey" } });
+  await page.goto("/blog/everything-a-post-can-hold");
+  expect(await data()).toMatchObject({
+    "@type": "BlogPosting",
+    headline: "Everything a post can hold",
+    datePublished: "2026-12-24",
+    author: { "@type": "Person", name: "Ashutosh Pandey" },
+  });
+});
+
 for (const path of ["/no-such-page", "/projects/no-such-project"]) {
   test(`${path} answers 404 with the menu and a way home`, async ({ page }) => {
     const response = await page.goto(path);

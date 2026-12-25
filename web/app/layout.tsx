@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { SITE_URL } from "@/lib/site/identity";
 import { THEME_INIT_SCRIPT } from "@/lib/theme-script";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "Ashutosh Pandey", template: "%s · Ashutosh Pandey" },
   description: "I build small tools, check every change and keep them running.",
+  metadataBase: new URL(SITE_URL),
+  // "./" is the page being shown. A page that sets its own openGraph or
+  // alternates replaces these whole, and loses the share image with them.
+  alternates: { canonical: "./" },
+  openGraph: { type: "website", siteName: "Ashutosh Pandey", locale: "en_GB", url: "./" },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({

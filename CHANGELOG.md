@@ -7,6 +7,13 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Added
+
+- A link to the site shows a picture of the harbour, with the page's own title, when
+  it is shared (#737).
+- A sitemap, one official address per page and structured data for search engines
+  (#737).
+
 ### Fixed
 
 - Every page has its own title, and the public pages and tools their own

@@ -5,9 +5,11 @@ import { HarbourStage } from "../../components/home/HarbourStage";
 import { Buoy, Ship } from "../../components/home/Ship";
 import { Bottle } from "../../components/newsletter/Bottle";
 import { SubscribeForm } from "../../components/newsletter/SubscribeForm";
+import { JsonLd } from "../../components/site/JsonLd";
 import { projects } from "../../content/projects";
 import { getReader } from "../../lib/keystatic-reader";
 import { longDate } from "../../lib/site/entries";
+import { PERSON, SITE_URL } from "../../lib/site/identity";
 import { releaseLine } from "../../lib/site/latest-release";
 
 // The release line is an hour old at most. When GitHub fails, the page says
@@ -37,6 +39,7 @@ export default async function HomePage() {
 
   return (
     <HarbourStage>
+      <JsonLd data={{ "@type": "WebSite", name: PERSON.name, url: SITE_URL, author: PERSON }} />
       <div className="hero">
         <div className="hero-words">
           <svg aria-hidden="true" viewBox="0 0 2 2" className="sun">
