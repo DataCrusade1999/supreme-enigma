@@ -7,6 +7,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-12-25
+
 ### Added
 
 - Pull requests that change the site come with a picture of every page, by day and by
