@@ -1,6 +1,10 @@
+import type { Metadata } from "next";
 import { MoneyPlanner } from "../../../components/money-planner/MoneyPlanner";
 import { ToolBanner } from "../../../components/tools/ToolBanner";
 import { ToolFrame } from "../../../components/tools/ToolFrame";
+import { toolMetadata } from "../../../lib/tool-metadata";
+
+export const metadata: Metadata = toolMetadata("money-planner");
 
 export default function MoneyPlannerPage() {
   return (

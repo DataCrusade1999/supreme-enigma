@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import NextLink from "next/link";
 import { Link, ToolCard } from "@datacrusade1999/riso-tape/react";
@@ -11,6 +12,8 @@ import { ToolIcon } from "../../components/tools/ToolIcon";
 import { ACCESS_EMAIL, requestAccessHref } from "../../lib/authz/access-request";
 import { describeGrant, myGrants } from "../../lib/authz/my-grants";
 import { visibleTools } from "../../lib/authz/visible-tools";
+
+export const metadata: Metadata = { title: "Tools" };
 
 // The outcome /api/auth/callback passes on after Cognito's passkey page.
 const PASSKEY_MESSAGES: Record<string, string> = {

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getObjectBytes } from "../../../../../lib/aws";
 import { draftJsonKey, resumeBucket } from "../../../../../lib/resume-keys";
 import { resumeSchema } from "../../../../../lib/resume-schema";
@@ -9,6 +10,8 @@ import { ToolFrame } from "../../../../../components/tools/ToolFrame";
 
 // Always fresh: a draft changes on every save, and a cached preview showing
 // the previous correction is worse than no preview.
+export const metadata: Metadata = { title: "Resume preview" };
+
 export const dynamic = "force-dynamic";
 
 export default async function DraftPreviewPage({

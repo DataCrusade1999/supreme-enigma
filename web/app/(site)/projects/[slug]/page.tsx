@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import NextLink from "next/link";
 import { notFound } from "next/navigation";
 import { Button, Link } from "@datacrusade1999/riso-tape/react";
@@ -14,6 +15,12 @@ export async function generateStaticParams() {
 /** next/link for this site's pages, a plain anchor for everyone else's. */
 function anchor({ label, href }: { label: string; href: string }) {
   return href.startsWith("/") ? <NextLink href={href}>{label}</NextLink> : <a href={href}>{label}</a>;
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const project = projects.find((entry) => entry.slug === slug);
+  return project ? { title: project.name, description: project.summary } : { title: "Page not found" };
 }
 
 export default async function ProjectDetailPage({

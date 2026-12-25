@@ -1,9 +1,15 @@
+import type { Metadata } from "next";
 import NextLink from "next/link";
 import { Button, Link } from "@datacrusade1999/riso-tape/react";
 import { Ship } from "../../../components/home/Ship";
 import { Gauge, Hammer, Lens } from "../../../components/site/drawings";
 import { PageBand, PageBands, PageTop } from "../../../components/site/PageTop";
 import { getPublishedResume } from "../../../lib/resume-content";
+
+export const metadata: Metadata = {
+  title: "About",
+  description: "What I do: build small tools, check every change and keep them running.",
+};
 
 export default async function AboutPage() {
   const { resume, published } = await getPublishedResume();
