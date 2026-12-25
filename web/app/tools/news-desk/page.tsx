@@ -1,8 +1,12 @@
+import type { Metadata } from "next";
 import { ToastProvider } from "@datacrusade1999/riso-tape/react";
 import { NewsDesk } from "../../../components/news-desk/NewsDesk";
 import { ToolFrame } from "../../../components/tools/ToolFrame";
 import { isStorageConfigured, readSnapshot } from "@/lib/news-desk/store";
 import type { Snapshot } from "@/lib/news-desk/types";
+import { toolMetadata } from "../../../lib/tool-metadata";
+
+export const metadata: Metadata = toolMetadata("news-desk");
 
 export const dynamic = "force-dynamic";
 

@@ -5,7 +5,7 @@ import { THEME_INIT_SCRIPT } from "@/lib/theme-script";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Ashutosh Pandey",
+  title: { default: "Ashutosh Pandey", template: "%s · Ashutosh Pandey" },
   description: "I build small tools, check every change and keep them running.",
 };
 

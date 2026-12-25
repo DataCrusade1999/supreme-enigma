@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import NextLink from "next/link";
 import { Link } from "@datacrusade1999/riso-tape/react";
 import { Door, Gate } from "../../components/tools/Door";
 import { ACCESS_EMAIL, requestAccessHref } from "../../lib/authz/access-request";
+
+export const metadata: Metadata = { title: "Access requested" };
 
 // Outside the (site) group like /login: the visitor is signed in but has been
 // given nothing yet, so there is no nav into the tools.

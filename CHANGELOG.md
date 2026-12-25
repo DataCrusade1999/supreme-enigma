@@ -7,6 +7,11 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Fixed
+
+- Every page has its own title, and the public pages and tools their own
+  description, so tabs, bookmarks and search results tell them apart (#718).
+
 ### Changed
 
 - The VPN and DNS pages on dev and stage show labelled sample data instead of

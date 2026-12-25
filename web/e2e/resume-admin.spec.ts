@@ -28,3 +28,15 @@ test("signed in, the admin page offers a PDF picker", async ({ page, baseURL }) 
     "application/pdf",
   );
 });
+
+test("the tool pages and the draft preview name themselves in the tab", async ({ page, baseURL }) => {
+  await signIn(page, baseURL!);
+  for (const [path, title] of [
+    ["/tools", "Tools"],
+    ["/tools/resume-admin", "Resume admin"],
+    ["/tools/resume-admin/preview/no-such-draft", "Resume preview"],
+  ]) {
+    await page.goto(path);
+    await expect(page, path).toHaveTitle(`${title} · Ashutosh Pandey`);
+  }
+});

@@ -18,8 +18,9 @@ const PAGES = [
 ];
 
 for (const { path, heading } of PAGES) {
-  test(`${path} loads and shows its heading`, async ({ page }) => {
+  test(`${path} loads and shows its heading and title`, async ({ page }) => {
     await page.goto(path);
+    await expect(page).toHaveTitle(path === "/" ? heading : `${heading} · Ashutosh Pandey`);
     await expect(
       page.getByRole("heading", { level: 1, name: heading }),
     ).toBeVisible();
@@ -30,6 +31,7 @@ for (const path of ["/no-such-page", "/projects/no-such-project"]) {
   test(`${path} answers 404 with the menu and a way home`, async ({ page }) => {
     const response = await page.goto(path);
     expect(response!.status()).toBe(404);
+    await expect(page).toHaveTitle("Page not found · Ashutosh Pandey");
     await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Primary" })).toHaveCount(1);
     await page.getByRole("link", { name: "Go to the home page" }).click();

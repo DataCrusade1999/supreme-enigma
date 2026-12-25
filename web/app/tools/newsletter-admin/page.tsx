@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Chip } from "@datacrusade1999/riso-tape/react";
 import { getReader } from "../../../lib/keystatic-reader";
 import { isButtondownConfigured, listEmailSlugs } from "../../../lib/buttondown";
@@ -5,6 +6,9 @@ import { SendButton } from "../../../components/newsletter/SendButton";
 import { Band } from "../../../components/tools/Band";
 import { ToolBanner } from "../../../components/tools/ToolBanner";
 import { ToolFrame } from "../../../components/tools/ToolFrame";
+import { toolMetadata } from "../../../lib/tool-metadata";
+
+export const metadata: Metadata = toolMetadata("newsletter-admin");
 
 export const dynamic = "force-dynamic";
 
