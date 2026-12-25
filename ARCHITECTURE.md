@@ -1,38 +1,43 @@
-# Architecture & Cost Snapshot — 2026-08-05
+# Architecture and cost
 
-This is a point-in-time snapshot, not a living document — costs and
-architecture will drift as BGM Extractor gets built and usage changes.
-Re-measure rather than trusting these numbers indefinitely.
+The architecture sections were checked against the code and the accounts on
+2026-12-25. The cost sections carry their own dates; re-measure rather than
+trusting an old number.
 
 ## What's live today
 
-BGM Looper only. BGM Extractor (Demucs-based voice/music separation) exists
-as an approved design spec and implementation plan
-(`docs/superpowers/specs/2026-08-05-bgm-extractor-design.md`,
-`docs/superpowers/plans/2026-08-05-bgm-extractor-plan.md`) but no
-application code, Lambda, or Terraform resources for it have been built yet.
-The IAM policies were already extended to make room for it.
+- The public site: home, about, projects, resume, contact, newsletter, and the
+  blog once it has a post.
+- Nine tools behind the sign-in: BGM Looper, News Desk, Money Planner, VPN, DNS,
+  Access, Resume admin, Newsletter admin and the content editor.
+- A WireGuard VPN with Pi-hole and encrypted DNS on an Oracle Cloud VM.
+
+BGM Extractor (voice and music separation with Demucs, #30) has a design spec and
+a plan (`docs/superpowers/specs/2026-08-05-bgm-extractor-design.md`,
+`docs/superpowers/plans/2026-08-05-bgm-extractor-plan.md`). None of it is built.
 
 ## Architecture diagram
 
-Everything the project runs and how it connects, drawn with AWS icons: the
-GitHub repo and Actions, the Vercel project with one deployment per branch,
-the external services, and the three AWS accounts with what each one holds.
+Everything the site runs on, drawn on 2026-12-25 with the AWS and Oracle Cloud
+icons: Vercel, GitHub and the other services, the three AWS accounts, and the VPN
+and DNS server on Oracle Cloud. The arrows are drawn for production.
 The source is `docs/architecture.drawio`; open it in draw.io
-(app.diagrams.net or the desktop app) to edit, then re-export
-`docs/architecture.svg`.
+(app.diagrams.net or the desktop app) to edit, then re-export the picture:
+`draw.io -x -f svg -b 20 --theme auto --embed-svg-fonts false -o docs/architecture.svg docs/architecture.drawio`.
 
-![Architecture of bgm-looper and ashutosh-pandey.com](docs/architecture.svg)
+![Where ashutosh-pandey.com runs: Vercel, three AWS accounts and an Oracle Cloud server](docs/architecture.svg)
 
 ## High-level flow
 
+BGM Looper, the tool with the most moving parts:
+
 ```
 Browser
-  │ (Cognito owner sign-in → signed HttpOnly cookie)
+  │ (Cognito sign-in → two encrypted HttpOnly cookies)
   ▼
-Vercel (Next.js 15 + React 19, root_directory="web")
-  │  proxy.ts gates /tools/bgm-looper, /api/looper/*, /keystatic, /api/keystatic/*
-  │  (public site pages — home/about/projects/resume/contact — no auth)
+Vercel (Next.js 16 + React 19, root_directory="web")
+  │  proxy.ts gates /tools, the tools' /api/* routes and /keystatic
+  │  (the list is in web/lib/route-gate.ts; the public pages have no auth)
   │
   ├─ POST /api/looper/upload-url  → presigned S3 PUT URL
   ├─ Browser PUTs file directly to S3 (Vercel never touches audio bytes)
@@ -57,7 +62,7 @@ trust or resource policy between them:
 | Vercel deploy | `ashutosh-pandey.com` | `dev.ashutosh-pandey.com` | `stage.ashutosh-pandey.com` |
 
 Each Lambda: container image (`librosa`, `numpy`, `soundfile`,
-`pyloudnorm`, static `ffmpeg`), 1024MB, 60s timeout. Each S3 bucket: public
+`pyloudnorm`, static `ffmpeg`), 2048MB, 120s timeout (#567). Each S3 bucket: public
 access blocked, CORS (PUT/GET, that environment's own origins), 1-day object
 lifecycle on uploads and outputs. Each bucket also holds that environment's
 own resume.
@@ -69,7 +74,8 @@ own resume.
   (no `:latest`, dropped 2026-08-06), lifecycle **keep-1**
 - An exec role for the function (`bgm-looper-lambda-exec-<env>`), scoped to
   its own bucket
-- A Cognito user pool and a Verified Permissions policy store
+- A Cognito user pool, a Verified Permissions policy store and the
+  `site-access-grants` DynamoDB table
 - Two OIDC identity providers (`token.actions.githubusercontent.com` and
   `oidc.vercel.com/<team slug>`) and federated roles. **No IAM users
   and no long-lived access keys anywhere** — both replaced permanent key
@@ -112,16 +118,19 @@ Looper processing), which the proxy passes to Verified Permissions as
 
 Access emails: the Access page emails the person a welcome on their first
 grant, an update when grants change and an ended notice when access is revoked
-or removed, in the site's look, from `access@ashutosh-pandey.com` through
-SESv2 `SendEmail`, about $0.10 per 1,000 messages, production only. Mail to
+or removed, from `access@ashutosh-pandey.com` through
+SESv2 `SendEmail`, about $0.10 per 1,000 messages. Dev and stage are in the SES sandbox and
+reach only addresses verified by hand. Mail to
 `access@` is received by Zoho (#403).
 
 ## VPN
 
 A personal WireGuard VPN with a US exit (epic #591). The dashboard at
 `/tools/vpn` writes the desired peer list to a DynamoDB table; the VM polls
-the table, applies changes and writes status back. No port is open to the internet
-besides WireGuard's UDP 51820. Design:
+the table, applies changes and writes status back. Two ports are open to the internet:
+WireGuard's UDP 51820, and TCP 853 for DNS over TLS, which answers only a secret
+hostname. Pi-hole blocks ads for both, and a probe Lambda raises the
+`bgm-looper-dns-unhealthy` alarm when DNS stops answering. Design:
 `docs/superpowers/specs/2026-11-28-oci-wireguard-vpn-design.md`; operations:
 `docs/runbooks/vpn.md`.
 
@@ -144,7 +153,8 @@ besides WireGuard's UDP 51820. Design:
 - `infra/vpn/` holds the Oracle stack (VM, VCN, Bastion), the cloud-init
   template, `vpn-agent` (Python, tests in the CI `python` job) and the signing
   and deploy scripts. It has no Oracle credential in CI and is planned and
-  applied only locally; `terraform.yml` ignores `infra/vpn/**`.
+  applied only locally. `terraform.yml` ignores `infra/vpn/**`;
+  `vpn-terraform.yml` lints, validates and tests it without credentials.
 
 ## CI/CD
 
@@ -182,9 +192,22 @@ backend or provider block names a profile, and each provider's
 
 ---
 
-## Cost estimate
+## Cost
 
-### What changed from an earlier back-of-envelope guess
+### Measured in December 2026
+
+The production account had spent $0.49 (₹45) by 2026-12-25, with $0.62 (₹58)
+forecast for the month, from the `bgm-looper-monthly-cap` budget at 92.95 INR/USD.
+The account also holds resources of other personal projects. Each account's ECR repo
+holds one 545MB image. The VPN adds nothing: its VM, disk and DynamoDB table are
+inside always-free allowances (#643 checks the first full month's Oracle bill).
+
+### Estimate from 2026-08-05
+
+Made before the accounts were split and the image was rebuilt. Kept for its method
+and for the BGM Extractor row.
+
+#### What changed from an earlier back-of-envelope guess
 
 - **FX rate was off**: an earlier estimate used ~83 INR/USD from memory;
   the actual live rate on 2026-08-05 is **~95.1 INR/USD**
@@ -195,7 +218,7 @@ backend or provider block names a profile, and each provider's
   design spec assumed ~200MB for BGM Looper's image; the actual images in
   ECR measure **644MB each**.
 
-### Real data pulled from the account (Cost Explorer + Free Tier API, 2026-08-05)
+#### Real data pulled from the account (Cost Explorer + Free Tier API, 2026-08-05)
 
 - July 2026 actual total spend: **~$0.15** (mostly Cost Explorer API
   calls from prior sessions + ECR storage — not recurring app cost)
@@ -206,7 +229,7 @@ backend or provider block names a profile, and each provider's
 - Post-cleanup (2026-08-05), `bgm-looper-lambda` holds exactly 3 images
   (1.80GB total)
 
-### Combined monthly estimate
+#### Combined monthly estimate
 
 | Component | Basis | Monthly (USD) | Monthly (INR) |
 |---|---|---|---|
@@ -222,8 +245,7 @@ backend or provider block names a profile, and each provider's
 | VPN — IAM Roles Anywhere (**expected**) | no charge | $0 | ₹0 |
 | **Total** | | **$1.09–$1.69** | **₹104–₹161** |
 
-The VPN rows are expected costs taken from the design spec, not measured:
-the VM does not exist yet, so none has been billed. They add $0 to the total.
+The VPN rows were added in November 2026 from the design spec.
 
 Still under the 200 INR/month target, with the range's width driven
 entirely by the Demucs image size, which won't be known precisely until
@@ -232,10 +254,10 @@ the same way `bgm-looper-lambda` was just measured once it exists.
 
 ### Worst case, if something runs away (2026-09-16)
 
-The numbers above are steady-state. The ceiling is set by the account's
-Lambda concurrency quota (`L-B99A9384`), which is **10**, not the default
-1,000 — a reduced quota this account has never had raised. Ten concurrent
-executions at 1024MB is ~$0.60/hour, ~$14/day, if every one of them ran
+The numbers above are steady-state. The ceiling is set by each account's
+Lambda concurrency quota (`L-B99A9384`), which is **10** in all three, not the
+default 1,000. Ten concurrent
+executions at 2048MB is ~$1.20/hour (₹112), ~$29/day (₹2,700), if every one of them ran
 flat out continuously. That is the hard bound on a runaway invoke loop.
 
 There is deliberately no `reserved_concurrent_executions` in the Terraform
@@ -248,7 +270,7 @@ account — `put-function-concurrency 0` succeeds, `2` fails with
 Two signals sit under that ceiling, at different speeds:
 
 - `aws_cloudwatch_metric_alarm.lambda_invocation_rate` — >50 invocations
-  in five minutes on any of the three functions, straight to the
+  in five minutes, one alarm per account, straight to that account's
   `bgm-looper-budget-alerts` SNS topic. Minutes.
 - `aws_budgets_budget.project` — $5/month at 80% and 100%. Hours, because
   AWS budget evaluation lags actual usage.
