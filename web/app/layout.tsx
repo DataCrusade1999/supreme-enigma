@@ -9,10 +9,9 @@ export const metadata: Metadata = {
   title: { default: "Ashutosh Pandey", template: "%s · Ashutosh Pandey" },
   description: "I build small tools, check every change and keep them running.",
   metadataBase: new URL(SITE_URL),
-  // "./" is the page being shown. A page that sets its own openGraph or
-  // alternates replaces these whole, and loses the share image with them.
+  // "./" is the page being shown.
   alternates: { canonical: "./" },
-  openGraph: { type: "website", siteName: "Ashutosh Pandey", locale: "en_GB", url: "./" },
+  openGraph: { type: "website", siteName: "Ashutosh Pandey", locale: "en_GB" },
   twitter: { card: "summary_large_image" },
 };
 

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import NextLink from "next/link";
 import { Link, Title } from "@datacrusade1999/riso-tape/react";
 import { BUILDINGS } from "../../components/home/Buildings";
@@ -15,6 +16,10 @@ import { releaseLine } from "../../lib/site/latest-release";
 // The release line is an hour old at most. When GitHub fails, the page says
 // something plainer and asks again within the hour.
 export const revalidate = 3600;
+
+// Spelled out, since that refresh calls this page "/index" (#741) and the root
+// layout's "./" would follow it.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 function BandTitle({ id, children }: { id: string; children: string }) {
   return (

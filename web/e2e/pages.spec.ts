@@ -32,7 +32,6 @@ test("a shared link gets a picture and the page's own title and address", async 
   const meta = (name: string) => page.locator(`meta[property="${name}"], meta[name="${name}"]`).getAttribute("content");
   const address = "https://ashutosh-pandey.com/projects/riso-tape";
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", address);
-  expect(await meta("og:url")).toBe(address);
   expect(await meta("og:title")).toBe("riso-tape · Ashutosh Pandey");
   expect(await meta("og:description")).toBe(await meta("description"));
   expect(await meta("twitter:card")).toBe("summary_large_image");
