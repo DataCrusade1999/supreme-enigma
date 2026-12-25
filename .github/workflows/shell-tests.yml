@@ -1,0 +1,53 @@
+name: Shell tests
+
+# The VPN server's setup scripts and ops.sh (#738), against stubs: no server, no
+# secrets. Start it by hand on a branch to test before there is a PR:
+#   gh workflow run shell-tests.yml --ref <branch>
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "**.sh"
+      - "infra/vpn/**"
+      - ".github/workflows/shell-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shell:
+    name: Shell tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: ShellCheck
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck --severity=warning
+
+      # Every suite works in its own temp directory, so they can run together.
+      - name: Test suites
+        if: "!cancelled()"
+        run: |
+          failed=0
+          declare -A runs
+          for suite in $(git ls-files '*/test.sh' '*/test-*.sh'); do
+            log="$(mktemp)"
+            bash "$suite" >"$log" 2>&1 &
+            runs[$suite]="$! $log"
+          done
+          for suite in "${!runs[@]}"; do
+            read -r pid log <<<"${runs[$suite]}"
+            if wait "$pid"; then result=passed; else result=FAILED failed=1; fi
+            echo "::group::$suite $result"
+            cat "$log"
+            echo "::endgroup::"
+          done
+          exit "$failed"

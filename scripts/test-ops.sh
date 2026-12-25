@@ -40,6 +40,7 @@ grep -q -- "--yes" <<<"$err" || fail "dns rotate says --yes (got: $err)"
 # check_public_dns with a closed 853: one warn line, no wrong-name probe, no failure.
 fn="$(sed -n '/^check_public_dns()/,/^}/p' "$script")"
 out853="$(
+  # shellcheck disable=SC2034 # for the function eval brings in below
   FAILS=0
   ok() { echo "OK $*"; }
   warn() { echo "WARN $*"; }
