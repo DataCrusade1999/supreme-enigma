@@ -7,6 +7,11 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Added
+
+- A DNS record that proves to Google Search Console who owns the domain, so the sitemap
+  can be submitted there (#737).
+
 ## [1.20.0] - 2026-12-25
 
 ### Added
