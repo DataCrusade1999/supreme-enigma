@@ -155,7 +155,8 @@ hostname. Pi-hole blocks ads for both, and a probe Lambda raises the
 - `infra/vpn/` holds the Oracle stack (VM, VCN, Bastion), the cloud-init
   template, `vpn-agent` (Python, tests in the CI `python` job) and the signing
   and deploy scripts. It has no Oracle credential in CI and is planned and
-  applied only locally; `terraform.yml` ignores `infra/vpn/**`.
+  applied only locally. `terraform.yml` ignores `infra/vpn/**`;
+  `vpn-terraform.yml` lints, validates and tests it without credentials.
 
 ## CI/CD
 
