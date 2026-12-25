@@ -10,11 +10,39 @@ const plan = (...changes) => ({ resource_changes: changes });
 
 test("no changes: no-op and read are ignored", () => {
   const s = summarize(plan(rc("a.x", ["no-op"]), rc("data.b.y", ["read"])));
-  assert.deepEqual(s, { add: 0, change: 0, destroy: 0, forget: 0, replace: [], deletes: [], forgets: [] });
+  assert.deepEqual(s, { add: 0, change: 0, destroy: 0, forget: 0, replace: [], deletes: [], forgets: [], outputs: [], moves: [], imports: [] });
 });
 
 test("a plan with no resource_changes key is no changes", () => {
-  assert.deepEqual(summarize({}), { add: 0, change: 0, destroy: 0, forget: 0, replace: [], deletes: [], forgets: [] });
+  assert.deepEqual(summarize({}), { add: 0, change: 0, destroy: 0, forget: 0, replace: [], deletes: [], forgets: [], outputs: [], moves: [], imports: [] });
+});
+
+// Outputs can be secrets and the comment is public, so only their names may appear (#725).
+const outputs = {
+  kept: { actions: ["no-op"], before: "same", after: "same" },
+  gone: { actions: ["delete"], before: "s3cret-old", after: null },
+  moved: { actions: ["update"], before: "s3cret-old", after: "s3cret-new" },
+};
+
+test("comment: a stack whose only change is in its outputs names them, never their values", () => {
+  const md = renderComment([{ name: "dev/account", plan: { ...plan(rc("a.x", ["no-op"])), output_changes: outputs }, text: "s3cret-new" }], "t");
+  assert.match(md, /### `dev\/account` — 0 to add, 0 to change, 0 to destroy\n\nOutputs that change: `gone`, `moved`\n/);
+  assert.doesNotMatch(md, /s3cret|kept|No changes/);
+});
+
+// Both change the state while their action is "no-op" (#745).
+test("comment: a stack that only moves or imports resources names them, never an import's ID", () => {
+  const moved = { ...rc("a.new", ["no-op"]), previous_address: "a.old" };
+  const imported = { address: "a.in", change: { actions: ["no-op"], importing: { id: "s3cret-id" } } };
+  const md = renderComment([{ name: "dev/app", plan: plan(moved, imported), text: "plan text" }], "t");
+  assert.match(md, /### `dev\/app` — 0 to add, 0 to change, 0 to destroy\n\nMoves: `a\.new`\n\nImports: `a\.in`\n/);
+  assert.match(md, /plan text/);
+  assert.doesNotMatch(md, /s3cret|No changes/);
+});
+
+test("comment: changed outputs are listed beside changed resources", () => {
+  const md = renderComment([{ name: "dev/app", plan: { ...plan(rc("a.n", ["create"])), output_changes: outputs }, text: "plan" }], "t");
+  assert.match(md, /1 to add, 0 to change, 0 to destroy\n\nOutputs that change: `gone`, `moved`\n/);
 });
 
 test("create, update and delete are counted like terraform's Plan: line", () => {

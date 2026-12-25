@@ -4,6 +4,8 @@
 # because the token is short-lived and each terraform process would otherwise
 # assume again. The role comes from tf-stacks.sh; nothing here is printed. The mask
 # commands go to stderr: stdout belongs to the wrapped command (`terraform show -json`).
+# It refuses to run when TF_VAR_alert_email, the copy of the owner's address that Actions
+# masks and the workflow redacts, is not the stored one: the public logs would show it (#726).
 # Usage: tf-as.sh <stack> <plan|apply> <command...>
 set -euo pipefail
 stack=$1
@@ -26,4 +28,11 @@ echo "::add-mask::$AWS_SECRET_ACCESS_KEY" >&2
 echo "::add-mask::$AWS_SESSION_TOKEN" >&2
 export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_REGION=us-east-1
 unset AWS_PROFILE AWS_ROLE_ARN
+
+stored=$(aws ssm get-parameter --name /bgm-looper/terraform/alert_email --with-decryption \
+  --query Parameter.Value --output text)
+if [ "$stored" != "${TF_VAR_alert_email:-}" ]; then
+  echo "::error::The repository secret TF_VAR_ALERT_EMAIL is not the stored alert_email for $stack, so the public logs would show the address. Set both to the same value (docs/runbooks/infra-apply-teardown.md)." >&2
+  exit 1
+fi
 exec "${@:3}"

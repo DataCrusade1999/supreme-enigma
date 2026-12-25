@@ -13,9 +13,11 @@ export const MARKER = "<!-- terraform-plan -->";
 export const MAX_COMMENT = 65000;
 
 export function summarize(plan) {
-  const s = { add: 0, change: 0, destroy: 0, forget: 0, replace: [], deletes: [], forgets: [] };
-  for (const { address, change } of plan.resource_changes ?? []) {
+  const s = { add: 0, change: 0, destroy: 0, forget: 0, replace: [], deletes: [], forgets: [], outputs: [], moves: [], imports: [] };
+  for (const { address, change, previous_address } of plan.resource_changes ?? []) {
     const a = change.actions;
+    if (previous_address) s.moves.push(address);
+    if (change.importing) s.imports.push(address);
     const del = a.includes("delete");
     const create = a.includes("create");
     if (del && create) s.replace.push(address);
@@ -31,6 +33,10 @@ export function summarize(plan) {
     }
     if (del || a.includes("forget")) s.deletes.push(address);
   }
+  // Names only: an output's value can be a secret, and the comment is public.
+  for (const [name, { actions }] of Object.entries(plan.output_changes ?? {})) {
+    if (!actions.includes("no-op")) s.outputs.push(name);
+  }
   return s;
 }
 
@@ -44,13 +50,18 @@ export function guardLines(s) {
 
 function section({ name, plan, text }) {
   const s = summarize(plan);
-  if (s.add + s.change + s.destroy + s.forget === 0) return `### \`${name}\` — No changes\n`;
+  const touched = s.add + s.change + s.destroy + s.forget + s.moves.length + s.imports.length;
+  if (touched + s.outputs.length === 0) return `### \`${name}\` — No changes\n`;
   let counts = `${s.add} to add, ${s.change} to change, ${s.destroy} to destroy`;
   if (s.forget) counts += `, ${s.forget} to forget`;
   const lines = [`### \`${name}\` — ${counts}`];
   const destroys = s.deletes.filter((d) => !s.forgets.includes(d));
   if (destroys.length) lines.push("", `⚠ destroys or replaces: ${code(destroys)}`);
   if (s.forgets.length) lines.push("", `⚠ forgets (${FORGET_NOTE}): ${code(s.forgets)}`);
+  if (s.moves.length) lines.push("", `Moves: ${code(s.moves)}`);
+  if (s.imports.length) lines.push("", `Imports: ${code(s.imports)}`);
+  if (s.outputs.length) lines.push("", `Outputs that change: ${code(s.outputs)}`);
+  if (!touched) return lines.join("\n") + "\n";
   const f = fence(text);
   lines.push("", "<details><summary>Plan</summary>", "", `${f}\n${text}\n${f}`, "", "</details>");
   return lines.join("\n") + "\n";
