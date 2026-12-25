@@ -143,6 +143,22 @@ describe("buttondown", () => {
       });
     });
 
+    // Buttondown runs only one request per key, whichever server sent it (#131).
+    it("gives the same send the same idempotency key, and an edited one its own", async () => {
+      const fetchMock = vi.fn().mockResolvedValue({ status: 201 });
+      vi.stubGlobal("fetch", fetchMock);
+      const issue = { slug: "issue-one", subject: "Issue One", body: "Hello" };
+
+      for (const send of [issue, issue, { ...issue, body: "Hello again" }, { ...issue, slug: "issue-two" }]) {
+        await sendIssue(send);
+      }
+
+      const [first, repeat, edited, other] = fetchMock.mock.calls.map(([, o]) => o.headers["X-Idempotency-Key"]);
+      expect(first).toMatch(/^.{16,200}$/);
+      expect(repeat).toBe(first);
+      expect(new Set([first, edited, other]).size).toBe(3);
+    });
+
     it("throws when the response status is not 201", async () => {
       vi.stubGlobal(
         "fetch",

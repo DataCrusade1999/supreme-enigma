@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 const BUTTONDOWN_API_BASE = "https://api.buttondown.com/v1";
 
 function getApiKey(): string {
@@ -111,18 +113,23 @@ export async function sendIssue({
   subject: string;
   body: string;
 }): Promise<void> {
+  const payload = JSON.stringify({
+    subject,
+    slug,
+    body,
+    status: "about_to_send",
+  });
   const res = await fetch(`${BUTTONDOWN_API_BASE}/emails`, {
     method: "POST",
     headers: {
       ...headers(),
       "X-Buttondown-Live-Dangerously": "true",
+      // Buttondown refuses a second request with a key it is still handling (409)
+      // and answers a later one without sending again. The key covers the content,
+      // so an issue edited after a failed send is a new request.
+      "X-Idempotency-Key": createHash("sha256").update(payload).digest("hex"),
     },
-    body: JSON.stringify({
-      subject,
-      slug,
-      body,
-      status: "about_to_send",
-    }),
+    body: payload,
   });
   if (res.status !== 201) {
     throw new Error(`Buttondown send failed: ${res.status} ${await res.text()}`);
