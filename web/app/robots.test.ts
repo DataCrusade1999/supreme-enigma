@@ -7,6 +7,10 @@ const rules = () => {
 };
 
 describe("robots.txt", () => {
+  it("points to the sitemap", () => {
+    expect(robots().sitemap).toBe("https://ashutosh-pandey.com/sitemap.xml");
+  });
+
   it("disallows the whole site for AI crawlers", () => {
     const ai = rules().find((rule) => Array.isArray(rule.userAgent));
     expect(ai?.disallow).toBe("/");

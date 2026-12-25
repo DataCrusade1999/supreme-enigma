@@ -18,7 +18,10 @@ const NAV_LINKS = [
 // Built from riso-tape's Link rather than its SiteHeader, which hides the
 // controls beside the links on a phone unless there are only two or three links.
 export function SiteHeader() {
-  const pathname = usePathname() ?? "";
+  const path = usePathname() ?? "";
+  // On Vercel, a page that refreshes itself (`revalidate`) is told that "/" is
+  // "/index" (#741).
+  const pathname = path === "/index" ? "/" : path;
   const nav = useRef<HTMLElement>(null);
 
   // On a phone the links are one row that scrolls sideways: bring the marked

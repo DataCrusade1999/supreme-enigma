@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
-import HomePage from "./page";
+import HomePage, { metadata } from "./page";
 
 const all = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/keystatic-reader", () => ({
@@ -33,6 +33,10 @@ describe("HomePage", () => {
     expect(
       screen.getByText("I build small tools, check every change and keep them running."),
     ).toBeInTheDocument();
+  });
+
+  it("names its own official address, which its hourly refresh would get wrong", () => {
+    expect(metadata.alternates?.canonical).toBe("/");
   });
 
   it("links the four projects in order", async () => {
