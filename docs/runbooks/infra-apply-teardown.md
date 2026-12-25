@@ -73,6 +73,26 @@ Only the Terraform roles and the administrator role can decrypt these
 parameters. The `protect-parameter-secrets` SCP in the `aws-org` repo enforces
 it, so an `-ro` profile gets `AccessDeniedException`.
 
+## First-time setup
+
+Needs Terraform 1.10 or newer, the three AWS accounts, a Vercel account and API
+token, an OpenRouter key and a Google OAuth client.
+
+1. Create each account's state bucket, once. Use the workspace `default` for
+   production, `dev` with `-var aws_profile=personal-dev` for dev, and `stage` with
+   `-var aws_profile=personal-stage` for stage. The bucket name is hardcoded in each
+   stack's `backend.tf`:
+
+   ```bash
+   cd infra/bootstrap
+   terraform init && terraform apply
+   ```
+
+2. [Store the secrets](#store-the-secrets) in each account and fill in each
+   `account` stack's `terraform.tfvars`.
+3. Follow [applying from scratch](#recovery-applying-from-scratch-afterwards). Skip
+   the mail record imports: there is nothing to import yet.
+
 ## Plan before every merge
 
 The `Terraform` workflow (`.github/workflows/terraform.yml`) lints and plans
