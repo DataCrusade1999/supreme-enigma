@@ -7,6 +7,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-25
+
 ### Added
 
 - A link to the site shows a picture of the harbour, with the page's own title, when
