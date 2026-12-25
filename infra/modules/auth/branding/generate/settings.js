@@ -78,11 +78,18 @@ set('componentClasses.statusIndicator.lightMode.error.backgroundColor', paper);
 set('componentClasses.statusIndicator.lightMode.error.borderColor', redDeep);
 set('componentClasses.statusIndicator.lightMode.error.indicatorColor', redDeep);
 
-// Everything sits on the white card, so night takes the day's colours whole.
-// Only the page around the card differs.
+// Everything sits on the white card, so night takes the day's colours. Only the page
+// around the card differs. Cognito leaves a night colour that equals the day's out of its
+// stylesheet, and its own dark default shows instead (#785), so each is one step of blue away.
+const nudge = (hex) => {
+  const blue = parseInt(hex.slice(4, 6), 16);
+  return hex.slice(0, 4) + (blue ? blue - 1 : 1).toString(16).padStart(2, '0') + hex.slice(6);
+};
 (function nightLikeDay(o) {
   if (o === null || typeof o !== 'object') return;
-  if (o.lightMode && o.darkMode) o.darkMode = structuredClone(o.lightMode);
+  if (o.lightMode && o.darkMode) {
+    o.darkMode = JSON.parse(JSON.stringify(o.lightMode), (_, v) => (/^[0-9a-f]{8}$/i.test(v) ? nudge(v) : v));
+  }
   Object.values(o).forEach(nightLikeDay);
 })(s);
 set('components.pageBackground.darkMode.color', pale);
