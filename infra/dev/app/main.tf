@@ -1,17 +1,17 @@
 # The dev environment in the dev account (624586968135): its bucket, Lambda, alarm,
 # resume grant and preview Vercel vars. Apply infra/dev/account first; this
-# stack reads its outputs and finds its Vercel role, ECR repo and alerts topic by name.
+# stack reads the parameters it publishes and finds its Vercel role, ECR repo and alerts
+# topic by name.
 
-# The account stack's state, in the same account's bucket. No profile here: it reads
-# the same credentials as the backend, AWS_PROFILE=personal-dev locally, OIDC in CI.
-data "terraform_remote_state" "account" {
-  backend = "s3"
+# Published by infra/modules/nonprod-account/parameters.tf (#668). Read as insecure_value
+# below because none is a secret, and value would mark them sensitive in every plan.
+data "aws_ssm_parameter" "account" {
+  for_each = toset([
+    "avp_policy_store_id", "cognito_client_id", "cognito_domain_url",
+    "cognito_user_pool_id", "vercel_role_arn",
+  ])
 
-  config = {
-    bucket = "bgm-looper-tf-state-624586968135"
-    key    = "account/terraform.tfstate"
-    region = "us-east-1"
-  }
+  name = "/bgm-looper/account/${each.key}"
 }
 
 module "env" {
@@ -20,11 +20,11 @@ module "env" {
   env          = "dev"
   project_name = "bgm-looper"
 
-  vercel_role_arn      = data.terraform_remote_state.account.outputs.vercel_role_arn
-  cognito_user_pool_id = data.terraform_remote_state.account.outputs.cognito_user_pool_id
-  cognito_client_id    = data.terraform_remote_state.account.outputs.cognito_client_id
-  cognito_domain_url   = data.terraform_remote_state.account.outputs.cognito_domain_url
-  avp_policy_store_id  = data.terraform_remote_state.account.outputs.avp_policy_store_id
+  vercel_role_arn      = data.aws_ssm_parameter.account["vercel_role_arn"].insecure_value
+  cognito_user_pool_id = data.aws_ssm_parameter.account["cognito_user_pool_id"].insecure_value
+  cognito_client_id    = data.aws_ssm_parameter.account["cognito_client_id"].insecure_value
+  cognito_domain_url   = data.aws_ssm_parameter.account["cognito_domain_url"].insecure_value
+  avp_policy_store_id  = data.aws_ssm_parameter.account["avp_policy_store_id"].insecure_value
   openrouter_api_key   = data.aws_ssm_parameter.terraform["openrouter_api_key"].value
 
   # Only read when the function is first created; see the module's variable comment.
