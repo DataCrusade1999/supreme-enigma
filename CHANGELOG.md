@@ -9,6 +9,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Added
 
+- A pull request into `dev` that changes production's app stack shows its production plan,
+  instead of only the later one into `main` (#733).
 - Pull requests that touch the VPN server's Terraform are linted, validated and tested
   without credentials, including the size limit on the server's setup data (#733).
 - A workflow that runs chosen web checks on any branch, and one browser test many times
