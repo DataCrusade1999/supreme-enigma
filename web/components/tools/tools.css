@@ -745,10 +745,6 @@
 }
 
 .tool-icon {
-  --art-ground: var(--site-yellow);
-  --art-line: var(--site-ink);
-  --art-fill: var(--site-paper);
-  --art-second: var(--site-red);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -762,26 +758,6 @@
 
 .tool-icon svg {
   margin-left: -12px;
-}
-
-.tool-icon[data-kind="Audio"] {
-  --art-ground: var(--site-red);
-  --art-second: var(--site-yellow);
-}
-
-.tool-icon[data-kind="Network"] {
-  --art-ground: var(--site-green);
-  --art-line: var(--site-paper);
-  --art-fill: var(--site-green);
-  --art-second: var(--site-yellow);
-}
-
-.tool-icon[data-tool="dns"] {
-  --art-second: var(--site-red);
-}
-
-:root.dark .tool-icon[data-kind="Site"] {
-  --art-ground: var(--site-paper);
 }
 
 /* ---- The door ---- */
