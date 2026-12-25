@@ -7,11 +7,20 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Added
+
+- A link to the site shows a picture of the harbour, with the page's own title, when
+  it is shared (#737).
+- A sitemap, one official address per page and structured data for search engines
+  (#737).
+
 ### Fixed
 
 - Every page has its own title, and the public pages and tools their own
   description, so tabs, bookmarks and search results tell them apart (#718).
 - Money Planner's empty number fields no longer look as if they say 0 or 1 (#719).
+- The home page arrives with the right header, instead of the browser having to build
+  the page twice (#741).
 
 ### Changed
 
