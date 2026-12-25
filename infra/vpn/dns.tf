@@ -18,7 +18,7 @@ resource "vercel_dns_record" "dns_wildcard" {
 }
 
 # DNS-01 for the wildcard certificate: Let's Encrypt follows this CNAME to the deSEC
-# zone, where lego writes the TXT record with a deSEC token that stays on the VM.
+# zone, where lego writes the TXT record with a deSEC token from Parameter Store.
 resource "vercel_dns_record" "dns_acme" {
   team_id = local.vercel_team_id
   domain  = local.dns_domain

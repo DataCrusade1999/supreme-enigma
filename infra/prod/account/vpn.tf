@@ -68,6 +68,15 @@ data "aws_iam_policy_document" "vpn_agent" {
       values   = ["server", "dns"]
     }
   }
+
+  # The deSEC token and the Pi-hole admin password, stored by hand (docs/runbooks/vpn.md).
+  # The default aws/ssm key needs no grant of its own. The protect-parameter-secrets SCP
+  # in the aws-org repo lets only this role and the administrator role decrypt them.
+  statement {
+    sid       = "ReadSecrets"
+    actions   = ["ssm:GetParameter"]
+    resources = ["arn:aws:ssm:${var.aws_region}:${local.account_id}:parameter/vpn/*"]
+  }
 }
 
 resource "aws_iam_role_policy" "vpn_agent" {

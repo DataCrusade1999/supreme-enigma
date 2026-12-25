@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install Private DNS on the VPN VM: dnsdist (DoT on 853), Unbound, lego and its
 # renewal timer. Run as root: setup.sh <source-dir> <public-ip>
-# The deSEC token is read from stdin, only when /etc/lego/env is missing.
+# The deSEC token is read from Parameter Store, only when /etc/lego/env is missing.
 # Idempotent. DNS_ROOT (default empty) prefixes every destination path, for the
 # test; the installed dns-ctl reads the same variable.
 #
@@ -18,6 +18,7 @@ src="${1:?usage: setup.sh <source-dir> <public-ip>}"
 public_ip="${2:?usage: setup.sh <source-dir> <public-ip>}"
 R="${DNS_ROOT:-}"
 ctl="$R/usr/local/sbin/dns-ctl"
+secret="$R/usr/local/sbin/read-secret"
 lego="$R/usr/local/bin/lego"
 env_file="$R/etc/lego/env"
 lego_dir="$R/var/lib/lego"
@@ -35,13 +36,10 @@ trap 'degraded "setup.sh failed at line $LINENO"' ERR
 # 1. The deSEC token, before anything is installed.
 wrote_token=0
 if [ ! -s "$env_file" ]; then
-  token=""
-  IFS= read -r token || true
-  token="${token%$'\r'}"
-  if [ -z "$token" ]; then
-    echo "WARNING: no deSEC token on stdin and $env_file is missing; nothing installed" >&2
+  token="$(bash "$src/read-secret.sh" /vpn/desec_token)" || {
+    echo "WARNING: could not read /vpn/desec_token from Parameter Store; nothing installed" >&2
     exit 1
-  fi
+  }
   if ! [[ "$token" =~ ^[A-Za-z0-9._-]+$ ]]; then
     echo "WARNING: the deSEC token has unexpected characters; nothing installed" >&2
     exit 1
@@ -62,6 +60,7 @@ dnf install -y dnsdist unbound bind-utils policycoreutils-python-utils || degrad
 install -d -m 0750 "$R/etc/dnsdist" "$R/etc/dnsdist/tls"
 chown root:dnsdist "$R/etc/dnsdist" "$R/etc/dnsdist/tls"
 install -D -m 0755 "$src/dns-ctl.sh" "$ctl"
+install -D -m 0755 "$src/read-secret.sh" "$secret"
 install -D -m 0640 "$src/dnsdist.conf" "$R/etc/dnsdist/dnsdist.conf"
 chown root:dnsdist "$R/etc/dnsdist/dnsdist.conf"
 install -D -m 0644 "$src/unbound.conf" "$R/etc/unbound/conf.d/looper.conf"
@@ -98,7 +97,7 @@ if [ ! -s "$cert" ]; then
   DESEC_TOKEN="$(sed -n 's/^DESEC_TOKEN=//p' "$env_file")" DESEC_PROPAGATION_TIMEOUT=600 \
     "$lego" run --path "$lego_dir" --dns desec --domains '*.dns.ashutosh-pandey.com' \
     --key-type ec256 --accept-tos </dev/null || {
-    # A token entered on this run may be wrong: forget it so the next install asks again.
+    # A token read on this run may be wrong: forget it so the next install reads it again.
     if [ "$wrote_token" = 1 ]; then rm -f "$env_file"; fi
     degraded "certificate issuance failed"
   }
@@ -121,7 +120,7 @@ if [ "$fallback_active" = 1 ]; then systemctl restart dns-fallback.service || tr
 "$ctl" set-public-ip "$public_ip" >/dev/null || degraded "set-public-ip failed"
 
 # 10.
-restorecon -R "$ctl" "$lego" "$R/etc/dnsdist" "$R/etc/unbound/conf.d" "$R/etc/lego" "$lego_dir" \
+restorecon -R "$ctl" "$secret" "$lego" "$R/etc/dnsdist" "$R/etc/unbound/conf.d" "$R/etc/lego" "$lego_dir" \
   "$units/dnsdist.service.d" "$units/unbound.service.d" "$units/lego-renew.service" "$units/lego-renew.timer" \
   "$units/dns-stats.service" "$units/dns-stats.timer" "$units/dnsdist-upgrade.service" "$units/dnsdist-upgrade.timer"
 # SELinux lets Unbound bind only dns_port_t ports; 5335 is not one by default.

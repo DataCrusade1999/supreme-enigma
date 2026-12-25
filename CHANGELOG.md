@@ -13,6 +13,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
   nothing (#729).
 - The VPN server's Terraform reads the three values it needs from Parameter Store
   instead of production's whole state (#668).
+- A rebuilt VPN server reads its deSEC token and Pi-hole password from Parameter Store,
+  so neither has to be typed in or fetched over SSH (#667).
 
 ### Removed
 
