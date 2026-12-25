@@ -59,6 +59,14 @@ test("plan: prod/account on PRs into dev and main", () => {
   assert.equal(run("plan", { BASE: "main" }).out, "prod/account prod/app");
 });
 
+test("plan: a PR into dev plans prod/app last, only when its files changed", () => {
+  const dev = (CHANGED) => run("plan", { BASE: "dev", CHANGED }).out;
+  assert.equal(dev("infra/prod/app/main.tf"), "prod/account dev/account dev/app prod/app");
+  assert.equal(dev("CHANGELOG.md\ninfra/modules/app/lambda.tf"), "prod/account dev/account dev/app prod/app");
+  assert.equal(dev("infra/prod/account/app.tf\ninfra/modules/nonprod-app/main.tf"), "prod/account dev/account dev/app");
+  assert.equal(run("plan", { BASE: "stage", CHANGED: "infra/prod/app/main.tf" }).out, "stage/account stage/app");
+});
+
 test("role: each stack maps to its account's role", () => {
   const prod = "arn:aws:iam::223376380711:role/bgm-looper-tf-apply-prod";
   assert.equal(role("prod/account", "apply").out, prod);

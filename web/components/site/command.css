@@ -1,0 +1,55 @@
+/* The command bar: a white sheet with a hard shadow in both modes, like the
+ * tool pages' dialogs. globals.css gives it the rest of the site's colours. */
+.site-command {
+  --site-ground: var(--site-paper);
+  --site-text: var(--site-ink);
+  --site-mark: var(--site-red);
+  --rt-color-surface-sunk: var(--site-paper);
+  --rt-color-selected-text: var(--site-ink);
+  --rt-component-command-selected-bg: var(--site-pale);
+  border-width: 2px;
+  box-shadow: 8px 8px 0 0 var(--site-ink);
+  color-scheme: light;
+  font-weight: 700;
+}
+
+:root.dark .site-command {
+  box-shadow: 8px 8px 0 0 var(--site-blue);
+}
+
+.site-command .rt-command__item[data-selected="true"] {
+  border-inline-start-color: var(--site-red);
+  background-color: var(--site-pale);
+}
+
+/* The cursor is always in the input, so the line under it takes the ring's
+ * place. The outline still shows where the system picks the colours. */
+.site-command .rt-command__input:focus-visible {
+  outline: 2px solid transparent;
+}
+
+.site-command .rt-command__input::placeholder {
+  color: var(--rt-component-field-placeholder);
+}
+
+.site-command .rt-command__input-row:focus-within {
+  border-color: var(--site-red);
+}
+
+.site-command .rt-command__icon {
+  inline-size: 58px;
+  block-size: 32px;
+}
+
+.command-art {
+  display: block;
+  width: 58px;
+  height: 32px;
+  border: 2px solid var(--site-ink);
+  border-radius: 3px;
+  background-color: var(--art-ground, var(--site-paper));
+}
+
+.site-command .rt-command__empty {
+  background-image: none;
+}

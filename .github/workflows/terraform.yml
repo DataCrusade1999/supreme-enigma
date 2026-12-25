@@ -2,9 +2,8 @@
 # PRs plan, pushes apply, a plan that deletes, replaces or forgets anything stops for a
 # manual `apply-destroys` run, and a weekly plan files drift as an issue. Each branch
 # applies its own stacks; main applies `prod/account`, then `prod/app` (#524).
-# One job per event: GitHub bills each job rounded up to a minute (#320). The one
-# exception is a PR's `comment` job, which keeps the PR-write token away from every
-# step that runs the PR's code (#400).
+# One job per event, except a PR's `comment` job, which keeps the PR-write token away
+# from every step that runs the PR's code (#400).
 # The stacks read their secrets from Parameter Store (#666). TF_VAR_ALERT_EMAIL is no
 # Terraform input: it is here so Actions masks the owner's address in the public logs
 # and the comments can be redacted. Give it to those steps only, never workflow-wide (#400).
@@ -58,6 +57,8 @@ jobs:
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # HEAD is the PR's merge commit, so HEAD^ is its base
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: 1.15.1
@@ -86,6 +87,8 @@ jobs:
           TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
         run: |
           mkdir -p plans
+          CHANGED=$(git diff --name-only HEAD^ HEAD)
+          export CHANGED
           for stack in $(bash .github/scripts/tf-stacks.sh plan); do
             mkdir -p "plans/$stack"
             echo "::group::$stack"
@@ -118,7 +121,7 @@ jobs:
             title="$title — ❌ incomplete: lint or plan failed, and a stack missing below was not planned ([run]($RUN))"
           fi
           if [ "$BASE" = dev ]; then
-            title="$title — \`prod/account\` applies from \`main\`; its plan here includes everything on \`dev\` not yet on \`main\`"
+            title="$title — \`prod/*\` applies from \`main\`; its plan here includes everything on \`dev\` not yet on \`main\`"
           fi
           mkdir -p plans comment
           node .github/scripts/tf-summary.mjs comment plans "$title" > comment/comment.md

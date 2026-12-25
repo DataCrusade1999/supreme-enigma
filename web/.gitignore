@@ -6,6 +6,7 @@ node_modules/
 # Playwright / Vitest generated output
 /test-results/
 /playwright-report/
+/screenshots/
 playwright-results.json
 vitest-results.json
 

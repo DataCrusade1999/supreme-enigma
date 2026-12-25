@@ -218,7 +218,7 @@ locals {
 
 # Managed login v2 serves no pages for a client without a branding style.
 # branding.json is Cognito's full merged settings document with the site's
-# colours, square corners and left-aligned form written over the defaults.
+# colours, corners and left-aligned form written over the defaults.
 # Managed login has no font setting, so the site's type only appears in the
 # SVGs under branding/, where it is outlined to paths.
 resource "aws_cognito_managed_login_branding" "web" {
