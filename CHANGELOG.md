@@ -11,6 +11,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 - The VPN and DNS pages on dev and stage show labelled sample data instead of
   nothing (#729).
+- The VPN server's Terraform reads the three values it needs from Parameter Store
+  instead of production's whole state (#668).
 
 ### Removed
 

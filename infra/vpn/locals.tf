@@ -30,9 +30,9 @@ locals {
   user_data = templatefile("${path.module}/cloud-init.yaml.tftpl", {
     agent_files           = local.agent_files
     pihole_files          = local.pihole_files
-    trust_anchor_arn      = data.terraform_remote_state.prod_account.outputs.vpn_trust_anchor_arn
-    profile_arn           = data.terraform_remote_state.prod_account.outputs.vpn_profile_arn
-    role_arn              = data.terraform_remote_state.prod_account.outputs.vpn_role_arn
+    trust_anchor_arn      = data.aws_ssm_parameter.account["vpn_trust_anchor_arn"].insecure_value
+    profile_arn           = data.aws_ssm_parameter.account["vpn_profile_arn"].insecure_value
+    role_arn              = data.aws_ssm_parameter.account["vpn_role_arn"].insecure_value
     signing_helper_url    = local.signing_helper.url
     signing_helper_sha256 = local.signing_helper.sha256
   })

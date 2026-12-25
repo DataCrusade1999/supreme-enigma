@@ -9,6 +9,10 @@ terraform {
   }
 
   required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.62"
+    }
     oci = {
       source  = "oracle/oci"
       version = "~> 9.15"
