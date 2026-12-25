@@ -7,6 +7,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+## [1.19.1] - 2026-12-25
+
 ### Changed
 
 - The Terraform workflow no longer gets GitHub copies of the Vercel token, the
