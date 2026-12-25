@@ -26,7 +26,7 @@
     "@markdoc/markdoc": "^0.5.14",
     "@noble/curves": "^2.4.0",
     "@vercel/analytics": "^2.0.1",
-    "@vercel/oidc-aws-credentials-provider": "^3.3.22",
+    "@vercel/oidc-aws-credentials-provider": "^4.0.7",
     "@vercel/speed-insights": "^2.1.1",
     "aws-jwt-verify": "^5.2.1",
     "fast-xml-parser": "^5.12.1",
