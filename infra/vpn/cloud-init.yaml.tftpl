@@ -214,5 +214,6 @@ write_files:
       # 10. Pi-hole DNS on the tunnel address. A failure here must not fail the bootstrap.
       bash /opt/pihole-setup/setup.sh /opt/pihole-setup || echo 'Pi-hole is not set up: run ops.sh deploy-agent, ops.sh dns install, then ops.sh pihole install' >&2
 
+# xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 runcmd:
   - [/usr/local/sbin/vpn-bootstrap.sh]
