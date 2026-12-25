@@ -60,6 +60,16 @@ describe("renderEmail", () => {
     expect(good.text).toBe(quiet.text);
   });
 
+  // Gmail links a bare address itself, in a blue that can't be read on the blue footer.
+  it("links the site's address in the colour of the text around it", () => {
+    const line = "Shown at dev.ashutosh-pandey.com/tools.";
+    const { html, text } = renderEmail({ ...base, heading: line, intro: line, after: line, footer: [line] });
+    const links = [...html.matchAll(/<a href="([^"]*)" style="color:(#\w+);[^"]*">dev\.ashutosh-pandey\.com\/tools<\/a>\./g)];
+    expect(links.map((link) => link[1])).toEqual(Array(4).fill("https://dev.ashutosh-pandey.com/tools"));
+    expect(links.map((link) => link[2])).toEqual(["#d91e00", "#0a0a0f", "#0a0a0f", "#ffffff"]);
+    expect(text.split(line)).toHaveLength(5);
+  });
+
   it("asks for no picture or font, which many mail programs block", () => {
     const { html } = renderEmail(base);
     expect(html).not.toMatch(/<img|url\(|<link/);
