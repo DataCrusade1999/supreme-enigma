@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import type { ToolId } from "../../lib/route-gate";
 import "./tool-art.css";
 
-const ICONS: Partial<Record<ToolId, ReactNode>> = {
+// The hub lists the tools and has no picture of its own.
+const ICONS: Record<Exclude<ToolId, "hub">, ReactNode> & { hub?: ReactNode } = {
   "bgm-looper": (
     <>
       <circle cx="42" cy="32" r="21" fill="var(--art-fill)" stroke="var(--art-line)" strokeWidth="4" />

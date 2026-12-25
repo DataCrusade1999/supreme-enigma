@@ -1,21 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import dynamic from "next/dynamic";
 import { useCommandHotkey } from "@datacrusade1999/riso-tape/react";
 
-// Few visits open it, so its code is only loaded by the first Ctrl+K.
-const CommandPanel = dynamic(() => import("./CommandPanel"), { ssr: false });
+type Panel = typeof import("./CommandPanel").default;
 
 /** The list of every page and tool that opens on Ctrl+K, ⌘K or "/". */
 export function CommandBar({ onToolPage = false }: { onToolPage?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [wanted, setWanted] = useState(false);
+  const [Panel, setPanel] = useState<Panel | null>(null);
 
   useCommandHotkey(() => {
-    setWanted(true);
     setOpen(true);
+    if (Panel) return;
+    // Few visits open it, so its code is only loaded by the first Ctrl+K. Not
+    // with next/dynamic: when that can't load (offline, or a tab older than the
+    // last deployment), the error screen takes the place of the whole page.
+    import("./CommandPanel").then(
+      (loaded) => setPanel(() => loaded.default),
+      () => setOpen(false),
+    );
   });
 
-  return wanted ? <CommandPanel open={open} onOpenChange={setOpen} onToolPage={onToolPage} /> : null;
+  return Panel ? <Panel open={open} onOpenChange={setOpen} onToolPage={onToolPage} /> : null;
 }
