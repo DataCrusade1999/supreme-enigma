@@ -2,6 +2,8 @@ export type EmailRow = { tool: string; detail: string; button?: { label: string;
 
 export type EmailParts = {
   heading: string;
+  /** For good news: a word on the first card, and a line of flags over the letter. */
+  celebrate?: string;
   intro?: string;
   rows: EmailRow[];
   after?: string;
@@ -50,6 +52,35 @@ const top = [
   cell("height:22px;font-size:0;line-height:0;", "&nbsp;", GREEN),
 ].join("");
 
+/** Signal flags on a line, as ships hang them on a good day. Two colours each: top, bottom. */
+const FLAGS = [
+  [RED, RED],
+  [PAPER, BLUE],
+  [YELLOW, YELLOW],
+  [GREEN, PALE],
+  [BLUE, BLUE],
+  [YELLOW, RED],
+  [PALE, PALE],
+  [RED, PAPER],
+  [GREEN, GREEN],
+  [BLUE, YELLOW],
+];
+
+const flagRow = (half: 0 | 1) =>
+  `<tr>${FLAGS.map(
+    (flag) =>
+      `<td width="7%" height="16" bgcolor="${flag[half]}" style="width:7%;height:16px;background-color:${flag[half]};border:solid ${INK};border-width:0 2px ${half * 2}px;font-size:0;line-height:0;">&nbsp;</td>`,
+  ).join('<td style="font-size:0;line-height:0;">&nbsp;</td>')}</tr>`;
+
+const flags =
+  cell("height:14px;font-size:0;line-height:0;", "&nbsp;") +
+  cell("height:3px;font-size:0;line-height:0;", "&nbsp;", INK) +
+  cell("padding:0 12px;", `<table ${TABLE} width="100%" style="table-layout:fixed;">${flagRow(0)}${flagRow(1)}</table>`);
+
+/** A tab on the card's top edge. */
+const tab = (word: string) =>
+  `<table ${TABLE} style="margin-left:20px;"><tr><td bgcolor="${GREEN}" style="background-color:${GREEN};border:2px solid ${INK};border-bottom-width:0;border-radius:6px 6px 0 0;padding:6px 14px;font:800 16px/1.2 ${SANS};color:${PAPER};">${esc(word)}</td></tr></table>`;
+
 function rowHtml(r: EmailRow): string {
   const button = r.button
     ? `<table ${TABLE} style="margin-top:16px;"><tr><td bgcolor="${RED}" style="background-color:${RED};${raised(5)}border-radius:6px;"><a href="${esc(r.button.href)}" style="display:inline-block;padding:11px 20px;font:700 16px ${SANS};color:${INK};text-decoration:none;">${esc(r.button.label)}</a></td></tr></table>`
@@ -59,10 +90,11 @@ function rowHtml(r: EmailRow): string {
 
 export function renderEmail(p: EmailParts): { html: string; text: string } {
   const blocks = [
+    ...(p.celebrate ? [flags] : []),
     top,
     cell(`padding:32px 32px 0;font:800 34px/1.12 ${SANS};color:${RED_TEXT};`, esc(p.heading)),
     ...(p.intro ? [cell(`padding:16px 32px 0;font:400 17px/1.55 ${SANS};color:${INK};`, esc(p.intro))] : []),
-    ...p.rows.map((r) => cell("padding:24px 32px 0;", rowHtml(r))),
+    ...p.rows.map((r, i) => cell("padding:24px 32px 0;", (p.celebrate && i === 0 ? tab(p.celebrate) : "") + rowHtml(r))),
     ...(p.after ? [cell(`padding:22px 32px 0;font:400 16px/1.55 ${SANS};color:${INK};`, esc(p.after))] : []),
     cell("height:36px;font-size:0;line-height:0;", "&nbsp;"),
     cell(`padding:20px 32px 24px;font:400 14px/1.6 ${SANS};color:${PAPER};`, p.footer.map(esc).join("<br>"), BLUE),

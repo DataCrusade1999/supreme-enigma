@@ -55,6 +55,7 @@ export function sendWelcome(user: AccessUser, grant: Grant): Promise<string | nu
     `Welcome. ${toolOf(grant).name} is ready for you`,
     renderEmail({
       heading: "Welcome, and thank you for signing in.",
+      celebrate: "You're in",
       intro:
         "Thanks for trying the tools on my site. I've opened the one below for you. Sign in with the same Google account you used before.",
       rows: [grantRow(grant)],
@@ -74,6 +75,7 @@ export function sendUpdate(user: AccessUser, grant: Grant, opensTool: boolean): 
     opensTool ? `You can now use ${name}` : `Your access to ${name} has changed`,
     renderEmail({
       heading: opensTool ? "One more tool is open to you." : `Your access to ${name} has changed.`,
+      celebrate: opensTool ? "You're in" : undefined,
       rows: [grantRow(grant)],
       after: "Everything else you had stays as it was.",
       footer: ["Questions? Reply to this email."],

@@ -43,10 +43,21 @@ describe("renderEmail", () => {
   it("uses the site's colours and no others", () => {
     const css = readFileSync(join(__dirname, "../app/globals.css"), "utf8");
     const site = new Set([...css.matchAll(/--site-\w+(?:-\w+)?:\s*(#[0-9a-f]{6});/g)].map((match) => match[1]));
-    const { html } = renderEmail({ ...base, intro: "Hello", after: "Bye" });
+    const { html } = renderEmail({ ...base, celebrate: "You're in", intro: "Hello", after: "Bye" });
     const used = [...html.matchAll(/(?<!&)#[0-9a-f]{3,8}\b/gi)].map((match) => match[0]);
     expect(used.length).toBeGreaterThan(5);
     expect(used.filter((colour) => !site.has(colour))).toEqual([]);
+  });
+
+  it("adds a word on the first card and flags for good news, and nothing to the plain text", () => {
+    const quiet = renderEmail({ ...base, rows: [base.rows[0], base.rows[0]] });
+    const good = renderEmail({ ...base, rows: [base.rows[0], base.rows[0]], celebrate: "You're <in>" });
+    expect(good.html.split("You&#39;re &lt;in&gt;")).toHaveLength(2);
+    // Without flags, the footer is the only blue.
+    const blue = (html: string) => html.split('bgcolor="#1a0be0"').length - 1;
+    expect(blue(quiet.html)).toBe(1);
+    expect(blue(good.html)).toBeGreaterThan(1);
+    expect(good.text).toBe(quiet.text);
   });
 
   it("asks for no picture or font, which many mail programs block", () => {
