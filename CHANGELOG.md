@@ -20,6 +20,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Changed
 
+- CI runs the web checks, the Python tests and the browser tests at the same time instead
+  of one after another (#733).
 - The docs no longer plan CI around 2,000 free minutes a month: GitHub charges a public
   repo nothing for standard runners (#733).
 
