@@ -1,6 +1,6 @@
 # The dev account's base (624586968135): OIDC providers and CI roles, the ECR repo,
 # the alerts topic, SES and sign-in. Apply this before the dev app stack, which reads
-# its outputs.
+# the parameters it publishes.
 module "account" {
   source = "../../modules/nonprod-account"
 
