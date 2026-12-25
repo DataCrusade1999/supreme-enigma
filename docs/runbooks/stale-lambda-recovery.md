@@ -48,9 +48,6 @@ aws ecr describe-images --repository-name bgm-looper-lambda \
 | The digests differ | **Stale.** The image was copied but not deployed. |
 | `ImageNotFoundException` | **Stale.** The branch's image never reached this account. |
 
-A function last deployed before #670 has a `<branch>-<sha>` image, so it shows
-as stale until the branch gets its first deploy of the new kind.
-
 What ECR holds:
 
 ```bash

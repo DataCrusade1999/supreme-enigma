@@ -512,9 +512,8 @@ aws dynamodb get-item --table-name bgm-looper-vpn --key '{"pk":{"S":"server"}}' 
   --profile personal-ro --region us-east-1
 ```
 
-Production's `/tools/vpn` page exists only after the Phase 2 promotion
-`dev → stage → main`; until then production has the table and no page. Once the
-page is live it shows the server online with endpoint `<public_ip>:51820`.
+Production's `/tools/vpn` page shows the server online with endpoint
+`<public_ip>:51820`. The page on dev and stage shows sample data.
 
 ## Rotate the certificate (yearly)
 
