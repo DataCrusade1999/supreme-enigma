@@ -18,16 +18,14 @@ a plan (`docs/superpowers/specs/2026-08-05-bgm-extractor-design.md`,
 
 ## Architecture diagram
 
-The site and its AWS side, drawn with AWS icons: the
-GitHub repo and Actions, the Vercel project with one deployment per branch,
-the external services, and the three AWS accounts with what each one holds. It
-dates from 2026-10-30, so the VPN server, its DNS and the DynamoDB tables are
-missing; see [VPN](#vpn).
+Everything the site runs on, drawn on 2026-12-25 with the AWS and Oracle Cloud
+icons: Vercel, GitHub and the other services, the three AWS accounts, and the VPN
+and DNS server on Oracle Cloud. The arrows are drawn for production.
 The source is `docs/architecture.drawio`; open it in draw.io
-(app.diagrams.net or the desktop app) to edit, then re-export
-`docs/architecture.svg`.
+(app.diagrams.net or the desktop app) to edit, then re-export the picture:
+`draw.io -x -f svg -b 20 --theme auto --embed-svg-fonts false -o docs/architecture.svg docs/architecture.drawio`.
 
-![Architecture of bgm-looper and ashutosh-pandey.com](docs/architecture.svg)
+![Where ashutosh-pandey.com runs: Vercel, three AWS accounts and an Oracle Cloud server](docs/architecture.svg)
 
 ## High-level flow
 
