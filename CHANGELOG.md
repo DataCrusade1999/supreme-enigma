@@ -9,6 +9,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Added
 
+- Pull requests that change the site come with a picture of every page, by day and by
+  night (#733).
 - A pull request into `dev` that changes production's app stack shows its production plan,
   instead of only the later one into `main` (#733).
 - Pull requests that touch the VPN server's Terraform are linted, validated and tested
