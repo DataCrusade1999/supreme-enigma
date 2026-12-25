@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 490" width="840" height="490" role="img" font-family="'Segoe UI',-apple-system,'Helvetica Neue',Arial,sans-serif" text-anchor="middle">
+<title>How the parts fit together</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0a0a0f"/></marker></defs>
+<rect x="1.5" y="1.5" width="837" height="487" fill="#ffffff" stroke="#0a0a0f" stroke-width="3"/>
+<path d="M176 165H296" fill="none" stroke="#0a0a0f" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M496 165H636" fill="none" stroke="#0a0a0f" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M520 165V65H636" fill="none" stroke="#0a0a0f" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M520 165V265H636" fill="none" stroke="#0a0a0f" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M395 230V296" fill="none" stroke="#0a0a0f" stroke-width="2.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M234 335H296" fill="none" stroke="#0a0a0f" stroke-width="2.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M730 307V389" fill="none" stroke="#0a0a0f" stroke-width="2.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M42 205V425H636" fill="none" stroke="#0a0a0f" stroke-width="2.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="576" y="57" font-size="14.5" fill="#0a0a0f">signs people in</text>
+<text x="576" y="157" font-size="14.5" fill="#0a0a0f">checks access</text>
+<text x="576" y="257" font-size="14.5" fill="#0a0a0f">starts a job</text>
+<text x="400" y="417" font-size="14.5" fill="#0a0a0f">audio, by signed link</text>
+<rect x="30" y="141" width="146" height="60" rx="30" fill="#0a0a0f"/><rect x="24" y="135" width="146" height="60" rx="30" fill="#ffc400" stroke="#0a0a0f" stroke-width="2.5"/><text x="97" y="172" font-size="20" font-weight="700" fill="#0a0a0f">Browser</text>
+<rect x="306" y="116" width="190" height="110" rx="4" fill="#0a0a0f"/><rect x="300" y="110" width="190" height="110" rx="4" fill="#1a0be0" stroke="#0a0a0f" stroke-width="2.5"/><text x="395" y="152" font-size="20" font-weight="700" fill="#ffffff">Next.js on Vercel</text><text x="395" y="174" font-size="16" fill="#ffffff">public pages</text><text x="395" y="194" font-size="16" fill="#ffffff">and tools</text>
+<rect x="76" y="306" width="154" height="70" rx="4" fill="#0a0a0f"/><rect x="70" y="300" width="154" height="70" rx="4" fill="#00695c" stroke="#0a0a0f" stroke-width="2.5"/><text x="147" y="332" font-size="20" font-weight="700" fill="#ffffff">VPN and DNS</text><text x="147" y="354" font-size="16" fill="#ffffff">server</text>
+<rect x="306" y="306" width="190" height="70" rx="4" fill="#0a0a0f"/><rect x="300" y="300" width="190" height="70" rx="4" fill="#ff4326" stroke="#0a0a0f" stroke-width="2.5"/><text x="395" y="332" font-size="20" font-weight="700" fill="#0a0a0f">DynamoDB</text><text x="395" y="354" font-size="16" fill="#0a0a0f">access, VPN state</text>
+<rect x="646" y="39" width="176" height="64" rx="4" fill="#0a0a0f"/><rect x="640" y="33" width="176" height="64" rx="4" fill="#ff4326" stroke="#0a0a0f" stroke-width="2.5"/><text x="728" y="62" font-size="20" font-weight="700" fill="#0a0a0f">Cognito</text><text x="728" y="84" font-size="16" fill="#0a0a0f">accounts</text>
+<rect x="646" y="139" width="176" height="64" rx="4" fill="#0a0a0f"/><rect x="640" y="133" width="176" height="64" rx="4" fill="#ff4326" stroke="#0a0a0f" stroke-width="2.5"/><text x="728" y="162" font-size="20" font-weight="700" fill="#0a0a0f">Verified</text><text x="728" y="184" font-size="20" font-weight="700" fill="#0a0a0f">Permissions</text>
+<rect x="646" y="239" width="176" height="64" rx="4" fill="#0a0a0f"/><rect x="640" y="233" width="176" height="64" rx="4" fill="#ff4326" stroke="#0a0a0f" stroke-width="2.5"/><text x="728" y="262" font-size="20" font-weight="700" fill="#0a0a0f">Lambda</text><text x="728" y="284" font-size="16" fill="#0a0a0f">audio pipeline</text>
+<rect x="646" y="399" width="176" height="64" rx="4" fill="#0a0a0f"/><rect x="640" y="393" width="176" height="64" rx="4" fill="#ff4326" stroke="#0a0a0f" stroke-width="2.5"/><text x="728" y="422" font-size="20" font-weight="700" fill="#0a0a0f">S3</text><text x="728" y="444" font-size="16" fill="#0a0a0f">audio files</text>
+</svg>

@@ -138,20 +138,10 @@ opened to people who ask.
 
 ## How a change ships
 
-```mermaid
-flowchart LR
-    pr(["Pull request"]) --> dev
-    dev["<b>dev</b><br/>scanned, linted, tested"] --> stage
-    stage["<b>stage</b><br/>used by hand, then tested<br/>on Windows and macOS"] --> main
-    main["<b>main</b><br/>live, tagged and released"]
-
-    classDef sun fill:#ffc400,stroke:#0a0a0f,stroke-width:2px,color:#0a0a0f
-    classDef buoy fill:#ff4326,stroke:#0a0a0f,stroke-width:2px,color:#0a0a0f
-    classDef sea fill:#00695c,stroke:#0a0a0f,stroke-width:2px,color:#ffffff
-    class pr sun
-    class dev,stage buoy
-    class main sea
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/ships-night.svg">
+  <img src="docs/readme/ships-day.svg" width="100%" alt="A pull request goes to dev, where it is scanned, linted and tested; then to stage, where it is used by hand and tested on Windows and macOS; then to main, where it is live, tagged and released.">
+</picture>
 
 | Branch | Where it runs | What it is for |
 |---|---|---|
@@ -170,26 +160,10 @@ flowchart LR
 
 ## How it fits together
 
-```mermaid
-flowchart LR
-    you(["Browser"]) --> site["<b>Next.js on Vercel</b><br/>public pages and tools"]
-    site -->|"signs people in"| cognito["<b>Cognito</b>"]
-    site -->|"checks permission"| avp["<b>Verified Permissions</b>"]
-    site -->|"starts a job"| lambda["<b>Lambda</b><br/>audio pipeline"]
-    site <--> ddb["<b>DynamoDB</b><br/>access grants, VPN state"]
-    you <-->|"audio, by signed link"| s3["<b>S3</b>"]
-    lambda <--> s3
-    vm["<b>VPN and DNS server</b>"] <--> ddb
-
-    classDef sun fill:#ffc400,stroke:#0a0a0f,stroke-width:2px,color:#0a0a0f
-    classDef web fill:#1a0be0,stroke:#0a0a0f,stroke-width:2px,color:#ffffff
-    classDef aws fill:#ff4326,stroke:#0a0a0f,stroke-width:2px,color:#0a0a0f
-    classDef sea fill:#00695c,stroke:#0a0a0f,stroke-width:2px,color:#ffffff
-    class you sun
-    class site web
-    class cognito,avp,lambda,s3,ddb aws
-    class vm sea
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/fits-night.svg">
+  <img src="docs/readme/fits-day.svg" width="100%" alt="The browser talks to a Next.js site on Vercel. The site signs people in with Cognito, checks permission with Verified Permissions, starts audio jobs on Lambda, and shares DynamoDB with the VPN and DNS server. The browser and Lambda exchange audio through S3.">
+</picture>
 
 The public pages need no sign-in. For everything else, one file,
 [`route-gate.ts`](web/lib/route-gate.ts), lists what is private and which permission
@@ -200,7 +174,7 @@ $1–2 a month.
 
 ## Built with
 
-| | |
+| Part | Made with |
 |---|---|
 | **Site** | Next.js, React, TypeScript, Tailwind CSS, [riso-tape](https://github.com/DataCrusade1999/riso-tape), three.js, Keystatic |
 | **Audio** | Python, librosa, ffmpeg |
