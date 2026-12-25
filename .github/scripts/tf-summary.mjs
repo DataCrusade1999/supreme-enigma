@@ -13,7 +13,7 @@ export const MARKER = "<!-- terraform-plan -->";
 export const MAX_COMMENT = 65000;
 
 export function summarize(plan) {
-  const s = { add: 0, change: 0, destroy: 0, forget: 0, replace: [], deletes: [], forgets: [] };
+  const s = { add: 0, change: 0, destroy: 0, forget: 0, replace: [], deletes: [], forgets: [], outputs: [] };
   for (const { address, change } of plan.resource_changes ?? []) {
     const a = change.actions;
     const del = a.includes("delete");
@@ -31,6 +31,10 @@ export function summarize(plan) {
     }
     if (del || a.includes("forget")) s.deletes.push(address);
   }
+  // Names only: an output's value can be a secret, and the comment is public.
+  for (const [name, { actions }] of Object.entries(plan.output_changes ?? {})) {
+    if (!actions.includes("no-op")) s.outputs.push(name);
+  }
   return s;
 }
 
@@ -44,13 +48,16 @@ export function guardLines(s) {
 
 function section({ name, plan, text }) {
   const s = summarize(plan);
-  if (s.add + s.change + s.destroy + s.forget === 0) return `### \`${name}\` — No changes\n`;
+  if (s.add + s.change + s.destroy + s.forget === 0) {
+    return `### \`${name}\` — ${s.outputs.length ? `Only outputs change: ${code(s.outputs)}` : "No changes"}\n`;
+  }
   let counts = `${s.add} to add, ${s.change} to change, ${s.destroy} to destroy`;
   if (s.forget) counts += `, ${s.forget} to forget`;
   const lines = [`### \`${name}\` — ${counts}`];
   const destroys = s.deletes.filter((d) => !s.forgets.includes(d));
   if (destroys.length) lines.push("", `⚠ destroys or replaces: ${code(destroys)}`);
   if (s.forgets.length) lines.push("", `⚠ forgets (${FORGET_NOTE}): ${code(s.forgets)}`);
+  if (s.outputs.length) lines.push("", `Outputs that change: ${code(s.outputs)}`);
   const f = fence(text);
   lines.push("", "<details><summary>Plan</summary>", "", `${f}\n${text}\n${f}`, "", "</details>");
   return lines.join("\n") + "\n";

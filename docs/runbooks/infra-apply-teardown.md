@@ -64,7 +64,8 @@ not shown as you type, and the temporary file is deleted either way):
 
 If you change `alert_email`, set the repository secret to the same value too, with
 `gh secret set TF_VAR_ALERT_EMAIL`. Terraform doesn't read it: the workflow uses it
-to hide the owner's address in public logs and comments.
+to hide the owner's address in public logs and comments, and stops before planning
+when the two differ.
 
 A new value reaches Vercel or Cognito on the stack's next apply. Dispatch it for
 each affected stack: `gh workflow run terraform.yml --ref dev -f stack=dev/app`.
