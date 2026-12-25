@@ -114,7 +114,8 @@ function reason(error: unknown): string | null {
   return isRefusal(error) ? error : null;
 }
 
-export function DnsDashboard() {
+/** `sample`: the data isn't real (`showsSampleData`), so say so and hide the phone setup. */
+export function DnsDashboard({ sample = false }: { sample?: boolean }) {
   const [dns, setDns] = useState<DnsReport | null>(null);
   const [server, setServer] = useState<ServerReport | null>(null);
   const [peers, setPeers] = useState<NamedPeer[]>([]);
@@ -166,6 +167,7 @@ export function DnsDashboard() {
   return (
     <>
       <ToolBanner tool="dns" title="DNS" lead="Pi-hole over Private DNS and the VPN, the resolver behind it, and the VM it runs on.">
+        {sample ? <p className="font-bold">Sample data. The real server reports only to the live site.</p> : null}
         {dns ? (
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
             {badges(dns).map(([label, up]) => (
@@ -190,13 +192,13 @@ export function DnsDashboard() {
         </Band>
       ) : null}
 
-      {loaded && dns ? <Report dns={dns} server={server} peers={peers} now={now} /> : null}
+      {loaded && dns ? <Report dns={dns} server={server} peers={peers} now={now} sample={sample} /> : null}
     </>
   );
 }
 
-function Report({ dns, server, peers, now }: {
-  dns: DnsReport; server: ServerReport | null; peers: NamedPeer[]; now: number;
+function Report({ dns, server, peers, now, sample }: {
+  dns: DnsReport; server: ServerReport | null; peers: NamedPeer[]; now: number; sample: boolean;
 }) {
   const [week, setWeek] = useState(false);
   const hostname = useRef<HTMLElement>(null);
@@ -325,16 +327,20 @@ function Report({ dns, server, peers, now }: {
           </Section>
 
           <Section label="Phone setup" className="lg:col-span-5">
-            {dns.hostname ? (
+            {sample ? <p>Set up a phone from the live site.</p> : (
               <>
-                <code ref={hostname} className="font-semibold break-all">{dns.hostname}</code>
-                <div>
-                  <CopyButton aria-label="Copy hostname" text={dns.hostname} selectRef={hostname} />
-                </div>
+                {dns.hostname ? (
+                  <>
+                    <code ref={hostname} className="font-semibold break-all">{dns.hostname}</code>
+                    <div>
+                      <CopyButton aria-label="Copy hostname" text={dns.hostname} selectRef={hostname} />
+                    </div>
+                  </>
+                ) : <p>The VM hasn&apos;t set a hostname yet.</p>}
+                <p className="tool-note">On the phone: Settings, Network &amp; internet, Private DNS, then Private DNS provider hostname.</p>
+                <p className="tool-note">Signal or Wi-Fi but nothing loads? Set Private DNS to Off or Automatic first.</p>
               </>
-            ) : <p>The VM hasn&apos;t set a hostname yet.</p>}
-            <p className="tool-note">On the phone: Settings, Network &amp; internet, Private DNS, then Private DNS provider hostname.</p>
-            <p className="tool-note">Signal or Wi-Fi but nothing loads? Set Private DNS to Off or Automatic first.</p>
+            )}
           </Section>
         </div>
       </Band>

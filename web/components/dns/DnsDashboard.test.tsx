@@ -40,6 +40,19 @@ afterEach(() => {
 });
 
 describe("DnsDashboard", () => {
+  it("says when the data is a sample, and only then", async () => {
+    const dns = await sample();
+    fetchMock.mockImplementation(() => json({ dns, server: server() }));
+    const { rerender } = render(<DnsDashboard sample />);
+    expect(await screen.findByText(/^Sample data/)).toBeInTheDocument();
+    // A made-up hostname would cut off the phone it was entered on.
+    expect(await screen.findByText("Set up a phone from the live site.")).toBeInTheDocument();
+    expect(screen.queryByText(HOST)).not.toBeInTheDocument();
+    rerender(<DnsDashboard />);
+    expect(screen.queryByText(/^Sample data/)).not.toBeInTheDocument();
+    expect(screen.getByText(HOST)).toBeInTheDocument();
+  });
+
   it("shows the fresh sample: hostname, blocked share, Pi-hole on, top blocked domain", async () => {
     const dns = await sample();
     fetchMock.mockImplementation(() => json({ dns, server: server() }));

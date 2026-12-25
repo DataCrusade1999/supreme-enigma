@@ -135,9 +135,9 @@ besides WireGuard's UDP 51820. Design:
  phone / laptop == WireGuard UDP 51820 ==> A1 VM == NAT ==> internet (San Jose)
 ```
 
-- Each environment has its own `bgm-looper-vpn` table (`infra/modules/app`).
-  Only production has a VM and a Roles Anywhere trust anchor, so dev and stage
-  dashboards show that the server hasn't reported.
+- Only production has a VM, a Roles Anywhere trust anchor and the
+  `bgm-looper-vpn` table (`infra/modules/app`). The VPN and DNS pages on dev and
+  stage show sample data (`web/lib/vpn/sample.ts`).
 - The VM authenticates with an IAM Roles Anywhere client certificate signed by
   a CA the owner keeps offline (`infra/prod/account/vpn-ca.pem` is the public
   half).
@@ -218,7 +218,7 @@ backend or provider block names a profile, and each provider's
 | VPN — Oracle A1, 1 OCPU / 6 GB (**expected**, Always Free) | Always Free tier | $0 | ₹0 |
 | VPN — 50 GB boot volume (**expected**) | inside the 200 GB Always Free block storage | $0 | ₹0 |
 | VPN — VCN, internet gateway, security list, ephemeral IP, Bastion (**expected**) | no charge | $0 | ₹0 |
-| VPN — DynamoDB `bgm-looper-vpn` (**expected**) | provisioned 2 RCU / 2 WCU per environment, 6/6 across three accounts, inside the 25/25 always-free allowance (per payer account, shared across the organization) | $0 | ₹0 |
+| VPN — DynamoDB `bgm-looper-vpn` (**expected**) | provisioned 2 RCU / 2 WCU, production only, inside the 25/25 always-free allowance (per payer account, shared across the organization) | $0 | ₹0 |
 | VPN — IAM Roles Anywhere (**expected**) | no charge | $0 | ₹0 |
 | **Total** | | **$1.09–$1.69** | **₹104–₹161** |
 

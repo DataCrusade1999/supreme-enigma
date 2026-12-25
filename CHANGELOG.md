@@ -7,6 +7,16 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Changed
+
+- The VPN and DNS pages on dev and stage show labelled sample data instead of
+  nothing (#729).
+
+### Removed
+
+- Dev's and stage's `bgm-looper-vpn` tables, which were always empty: only
+  production has a VPN server (#729).
+
 ## [1.19.1] - 2026-12-25
 
 ### Changed
