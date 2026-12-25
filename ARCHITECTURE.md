@@ -156,8 +156,8 @@ verify its signature, copy it to that account's ECR, `update-function-code`)
 → `release` job (main-only: auto-version from Conventional Commits, updates
 `CHANGELOG.md`, creates GitHub Release, opens changelog-sync PR to `dev`). Windows and macOS
 Playwright run only on PRs into `main`; `promotion-guard.yml` checks every
-promotion PR. The layout is shaped by the free plan's 2,000 Actions
-minutes/month (#320).
+promotion PR. The single `test` job dates from when the repo was private and
+limited to 2,000 Actions minutes a month (#320); a public repo's runs are free.
 Vercel's own git integration deploys the app independently of GitHub
 Actions.
 
