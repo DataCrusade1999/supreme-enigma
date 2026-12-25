@@ -106,8 +106,9 @@ resource "vercel_firewall_config" "looper" {
   # Chat apps fetch a shared link's title and image from machines, or phones,
   # that Vercel can't verify, so bot_protection challenges them and the link
   # shows no preview (#737). Anyone can send these user agents, so the bypass
-  # covers only reading the public pages. Signal calls itself WhatsApp, and
-  # iMessage facebookexternalhit.
+  # covers only reading the public pages, and the tools still need a sign-in.
+  # SkypeUriPreview is Teams, Signal calls itself WhatsApp and
+  # iMessage calls itself facebookexternalhit.
   rules {
     rule {
       name        = "Link previews"
@@ -117,7 +118,7 @@ resource "vercel_firewall_config" "looper" {
           {
             type  = "user_agent"
             op    = "re"
-            value = "WhatsApp|facebookexternalhit|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|Twitterbot|LinkedInBot|Bluesky Cardyb"
+            value = "WhatsApp|facebookexternalhit|Slackbot|Slack-ImgProxy|Discordbot|TelegramBot|Twitterbot|LinkedInBot|SkypeUriPreview|Mastodon|Bluesky Cardyb"
           },
           {
             type   = "method"
@@ -128,7 +129,7 @@ resource "vercel_firewall_config" "looper" {
             type  = "path"
             op    = "re"
             neg   = true
-            value = "^/(tools|api|keystatic|login)"
+            value = "^/(_next|tools|api|keystatic|login)"
           },
         ]
       }]
