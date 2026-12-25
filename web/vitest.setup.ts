@@ -12,3 +12,7 @@ globalThis.ResizeObserver ??= class {
 // so they never do.
 globalThis.matchMedia ??= (media) =>
   ({ media, matches: false, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList;
+
+// Nor scrolling, which the command bar does to its selected row. Tests that run
+// in Node have no elements at all.
+if (typeof Element !== "undefined") Element.prototype.scrollIntoView ??= () => {};

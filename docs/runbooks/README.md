@@ -13,7 +13,7 @@ sequence), `.claude/rules/infra.md` (Terraform per-file detail),
 | [incident-tool-down.md](incident-tool-down.md) | BGM Looper is failing for a user. |
 | [infra-apply-teardown.md](infra-apply-teardown.md) | Running `terraform plan`/`apply`, or the kill switch. |
 | [account-suspension-recovery.md](account-suspension-recovery.md) | An AWS account is back after a suspension. |
-| [link-owner-google.md](link-owner-google.md) | Once, after access control ships: make Google sign in as the owner user. |
+| [link-owner-google.md](link-owner-google.md) | A user pool is new or rebuilt: make Google sign in as the owner user. Done for production. |
 | [nonprod-email-testing.md](nonprod-email-testing.md) | Testing an Access email on dev or stage before it reaches production. |
 | [vpn.md](vpn.md) | Building, reaching, updating, rebuilding or revoking the Oracle Cloud WireGuard VM. |
 

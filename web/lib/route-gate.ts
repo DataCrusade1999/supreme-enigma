@@ -54,8 +54,9 @@ export function isMetered(action: ActionId | GrantKey): action is MeteredAction 
 // Every tool the hub lists, in the order it lists them. Three consumers: the
 // /tools hub renders a row per entry the viewer may open, the login page's
 // "Continuing to → X" strip names the destination from it, and the command bar
-// gets an `open <tool>` row per entry. Adding a tool is one entry here, one row
-// in ROUTE_ACTIONS below, and the action in the Cedar schema.
+// lists it by name. Adding a tool is one entry here, one row
+// in ROUTE_ACTIONS below, its picture in components/tools/ToolIcon.tsx, and the
+// action in the Cedar schema.
 export type Tool = {
   id: ToolId;
   href: string;

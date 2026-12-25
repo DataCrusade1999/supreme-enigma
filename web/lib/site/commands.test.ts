@@ -1,78 +1,52 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
-import { COMMANDS } from "./commands";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { commands } from "./commands";
+import { TOOLS } from "../route-gate";
 
-describe("COMMANDS", () => {
-  beforeEach(() => {
-    document.documentElement.classList.remove("dark");
-    localStorage.clear();
-  });
+const inGroup = (group: string, onToolPage = false) =>
+  commands({ onToolPage, dark: false })
+    .filter((command) => command.group === group)
+    .map((command) => command.label);
 
-  it("has one command per nav destination, every tool, and a theme toggle", () => {
-    expect(COMMANDS.map((command) => command.id)).toEqual([
-      "cd-home",
-      "cd-about",
-      "cd-projects",
-      "cd-resume",
-      "cd-blog",
-      "cd-newsletter",
-      "cd-contact",
-      "cd-tools",
-      "open-bgm-looper",
-      "open-resume-admin",
-      "open-newsletter-admin",
-      "open-money-planner",
-      "open-news-desk",
-      "open-content-editor",
-      "open-vpn",
-      "open-dns",
-      "open-access-admin",
-      "theme",
+describe("commands", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("lists the site's pages by their names in the menu", () => {
+    vi.stubEnv("HAS_POSTS", "1");
+    expect(inGroup("Pages")).toEqual([
+      "Home",
+      "Projects",
+      "Blog",
+      "Newsletter",
+      "Resume",
+      "About",
+      "Contact",
+      "Tools",
     ]);
   });
 
-  it("pins five commands for the empty command bar, without the empty blog", () => {
-    expect(COMMANDS.filter((command) => command.pinned).map((command) => command.id)).toEqual([
-      "cd-projects",
-      "cd-resume",
-      "cd-contact",
-      "cd-tools",
-      "theme",
-    ]);
+  it("leaves the blog out while it has no posts, as the menu does", () => {
+    vi.stubEnv("HAS_POSTS", "");
+    expect(inGroup("Pages")).not.toContain("Blog");
   });
 
-  it("cd commands push their href", () => {
-    const push = vi.fn();
-    const projects = COMMANDS.find((command) => command.id === "cd-projects");
-    projects?.run({ push });
-    expect(push).toHaveBeenCalledWith("/projects");
+  it("lists every tool by its name, and on a public page says they need a sign-in", () => {
+    const names = TOOLS.map((tool) => tool.name);
+    expect(inGroup("Behind sign-in")).toEqual(names);
+    expect(inGroup("Tools", true)).toEqual(names);
   });
 
-  // Every gated destination is reachable by name, not just the one that has a
-  // header button — ⌘K is the only nav the tool pages themselves carry.
-  it.each([
-    ["cd-tools", "/tools"],
-    ["open-bgm-looper", "/tools/bgm-looper"],
-    ["open-resume-admin", "/tools/resume-admin"],
-    ["open-newsletter-admin", "/tools/newsletter-admin"],
-    ["open-money-planner", "/tools/money-planner"],
-    ["open-news-desk", "/tools/news-desk"],
-    ["open-content-editor", "/keystatic"],
-  ])("%s pushes %s", (id, href) => {
-    const push = vi.fn();
-    COMMANDS.find((command) => command.id === id)?.run({ push });
-    expect(push).toHaveBeenCalledWith(href);
+  it("sends each tool to its own address", () => {
+    const list = commands({ onToolPage: true, dark: false });
+    for (const tool of TOOLS) {
+      expect(list.find((command) => command.id === tool.id)?.href).toBe(tool.href);
+    }
   });
 
-  it("theme switches dark to light and persists the choice", () => {
-    document.documentElement.classList.add("dark");
-    COMMANDS.find((command) => command.id === "theme")?.run({ push: vi.fn() });
-    expect(document.documentElement.classList.contains("dark")).toBe(false);
-    expect(localStorage.getItem("theme")).toBe("light");
-  });
-
-  it("theme switches light to dark and persists the choice", () => {
-    COMMANDS.find((command) => command.id === "theme")?.run({ push: vi.fn() });
-    expect(document.documentElement.classList.contains("dark")).toBe(true);
-    expect(localStorage.getItem("theme")).toBe("dark");
+  it("names the mode the switch will bring", () => {
+    const action = (dark: boolean) =>
+      commands({ onToolPage: false, dark }).find((command) => command.id === "theme");
+    expect(action(true)?.label).toBe("Switch to day mode");
+    expect(action(false)?.label).toBe("Switch to night mode");
+    expect(action(false)?.href).toBeUndefined();
   });
 });

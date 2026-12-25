@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import type { ToolId } from "../../lib/route-gate";
+import "./tool-art.css";
 
-const ICONS: Partial<Record<ToolId, ReactNode>> = {
+// The hub lists the tools and has no picture of its own.
+const ICONS: Record<Exclude<ToolId, "hub">, ReactNode> & { hub?: ReactNode } = {
   "bgm-looper": (
     <>
       <circle cx="42" cy="32" r="21" fill="var(--art-fill)" stroke="var(--art-line)" strokeWidth="4" />
@@ -75,11 +77,20 @@ const ICONS: Partial<Record<ToolId, ReactNode>> = {
  * it is, in that kind's colour. */
 export function ToolIcon({ tool, kind }: { tool: ToolId; kind: string }) {
   return (
-    <span className="tool-icon" data-tool={tool} data-kind={kind}>
+    <span className="tool-icon tool-art" data-tool={tool} data-kind={kind}>
       <svg aria-hidden="true" viewBox="0 0 142 64" width="160" height="72" fill="none">
         {ICONS[tool]}
       </svg>
       <span>{kind}</span>
     </span>
+  );
+}
+
+/** The same drawing without the strip, for a row in the command bar. */
+export function ToolArt({ tool, kind }: { tool: ToolId; kind: string }) {
+  return (
+    <svg viewBox="13 0 116 64" fill="none" className="command-art tool-art" data-tool={tool} data-kind={kind}>
+      {ICONS[tool]}
+    </svg>
   );
 }

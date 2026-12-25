@@ -1,0 +1,27 @@
+/* The inks of a tool's flat drawing, by the kind of tool. */
+.tool-art {
+  --art-ground: var(--site-yellow);
+  --art-line: var(--site-ink);
+  --art-fill: var(--site-paper);
+  --art-second: var(--site-red);
+}
+
+.tool-art[data-kind="Audio"] {
+  --art-ground: var(--site-red);
+  --art-second: var(--site-yellow);
+}
+
+.tool-art[data-kind="Network"] {
+  --art-ground: var(--site-green);
+  --art-line: var(--site-paper);
+  --art-fill: var(--site-green);
+  --art-second: var(--site-yellow);
+}
+
+.tool-art[data-tool="dns"] {
+  --art-second: var(--site-red);
+}
+
+:root.dark .tool-art[data-kind="Site"] {
+  --art-ground: var(--site-paper);
+}
