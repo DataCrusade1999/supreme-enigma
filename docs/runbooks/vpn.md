@@ -230,8 +230,8 @@ cloud-init does not fail. Run `ops.sh deploy-agent`, `ops.sh dns install` and
 then `ops.sh pihole install` (see [Rebuilt or fresh VM](#rebuilt-or-fresh-vm)).
 cloud-init's `user_data` is 31,876 of its 32,000-byte limit (base64, measured
 2026-12-25), so 124 bytes are left for any future additions to cloud-init or
-its embedded files. CI never plans `infra/vpn`, so check the size before adding
-to either.
+its embedded files. The `VPN Terraform checks` job fails a PR that goes over
+(`infra/vpn/tests/user_data.tftest.hcl`).
 `vpn_agent/dns_stats.py` is left out of cloud-init to stay under the limit;
 `deploy-agent.sh` installs it.
 

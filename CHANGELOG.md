@@ -7,6 +7,11 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Added
+
+- Pull requests that touch the VPN server's Terraform are linted, validated and tested
+  without credentials, including the size limit on the server's setup data (#733).
+
 ## [1.21.0] - 2026-12-25
 
 ### Added
