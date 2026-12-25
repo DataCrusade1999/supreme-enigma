@@ -40,6 +40,7 @@ grep -q -- "--yes" <<<"$err" || fail "dns rotate says --yes (got: $err)"
 # check_public_dns with a closed 853: one warn line, no wrong-name probe, no failure.
 fn="$(sed -n '/^check_public_dns()/,/^}/p' "$script")"
 out853="$(
+  # shellcheck disable=SC2034 # for the function eval brings in below
   FAILS=0
   ok() { echo "OK $*"; }
   warn() { echo "WARN $*"; }
@@ -59,6 +60,7 @@ dnsfn="$(sed -n '/^cmd_dns()/,/^}/p' "$script")"
 grep -q "dns-ctl rotate'" <<<"$dnsfn" || fail "dns rotate runs dns-ctl rotate alone"
 grep -q "dns-ctl hostname" <<<"$dnsfn" && fail "dns rotate does not print the hostname a second time"
 grep -q "dns_stats.py" <<<"$dnsfn" || fail "dns install checks the agent has dns_stats.py"
+grep -qi "token" <<<"$dnsfn" && fail "dns install does not handle the deSEC token; the VM reads it itself"
 
 help="$(bash "$script" help 2>&1)"
 for w in "pihole status" "pihole off" "pihole on" "pihole install" "dns status" "dns rotate" "dns install"; do

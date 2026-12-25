@@ -1,280 +1,276 @@
-# Ashutosh Pandey — portfolio & personal tools
+<a href="https://ashutosh-pandey.com">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-night.webp">
+    <img src="docs/readme/hero-day.webp" width="100%" alt="The home page of ashutosh-pandey.com: a printed harbour with a lighthouse, a factory, a radio mast, a Ferris wheel and a cargo ship, under the line: I build small tools, check every change and keep them running.">
+  </picture>
+</a>
 
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/DataCrusade1999/supreme-enigma/badge)](https://scorecard.dev/viewer/?uri=github.com/DataCrusade1999/supreme-enigma)
-[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16878/badge)](https://www.bestpractices.dev/projects/16878)
+<p align="center">
+  <a href="https://ashutosh-pandey.com"><b>Visit the site</b></a> &nbsp;·&nbsp;
+  <a href="https://ashutosh-pandey.com/projects">Projects</a> &nbsp;·&nbsp;
+  <a href="https://ashutosh-pandey.com/resume">Resume</a> &nbsp;·&nbsp;
+  <a href="https://ashutosh-pandey.com/contact">Contact</a> &nbsp;·&nbsp;
+  <a href="ARCHITECTURE.md">Architecture</a> &nbsp;·&nbsp;
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-A personal portfolio site with a small workshop of private tools attached.
-The portfolio half (home, about, projects, resume, blog, contact) is public
-and needs no login. The tools half sits behind an owner-only sign-in —
-these are things built for one user, not a product with accounts.
+<p align="center">
+  <a href="https://github.com/DataCrusade1999/supreme-enigma/releases/latest"><img src="https://img.shields.io/github/v/release/DataCrusade1999/supreme-enigma?style=flat-square&label=release&labelColor=0a0a0f&color=ff4326" alt="Latest release"></a>
+  <a href="https://github.com/DataCrusade1999/supreme-enigma/actions/workflows/deploy.yml"><img src="https://img.shields.io/github/actions/workflow/status/DataCrusade1999/supreme-enigma/deploy.yml?branch=main&style=flat-square&label=main&labelColor=0a0a0f" alt="CI status of main"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/DataCrusade1999/supreme-enigma"><img src="https://img.shields.io/ossf-scorecard/github.com/DataCrusade1999/supreme-enigma?style=flat-square&label=openssf%20scorecard&labelColor=0a0a0f" alt="OpenSSF Scorecard"></a>
+  <a href="https://www.bestpractices.dev/projects/16878"><img src="https://www.bestpractices.dev/projects/16878/badge" alt="OpenSSF Best Practices"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-1a0be0?style=flat-square&labelColor=0a0a0f" alt="MIT licence"></a>
+</p>
 
-Live at **https://ashutosh-pandey.com**.
+This repo holds my portfolio site, the private tools behind its sign-in, and the
+infrastructure that runs both.
 
-## What's on the site
+## Things I run
 
-**Public — no login**
+<table>
+  <tr>
+    <td valign="top" width="50%">
+      <h3><a href="https://ashutosh-pandey.com/projects/this-website">This website</a></h3>
+      Three copies in three AWS accounts. A change has to pass on two before it reaches the live one.
+    </td>
+    <td valign="top" width="50%">
+      <h3><a href="https://ashutosh-pandey.com/projects/riso-tape">riso-tape</a></h3>
+      The design system the site is printed with. Every colour pair is checked and every release is signed. It has <a href="https://github.com/DataCrusade1999/riso-tape">its own repo</a>.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%">
+      <h3><a href="https://ashutosh-pandey.com/projects/private-network">Private network</a></h3>
+      A VPN with its own encrypted DNS, and an alarm for when it stops answering.
+    </td>
+    <td valign="top" width="50%">
+      <h3><a href="https://ashutosh-pandey.com/projects/bgm-looper">BGM Looper</a></h3>
+      Turns a music track into one that loops without a seam: trimmed, levelled, cut on the beat and crossfaded.
+    </td>
+  </tr>
+</table>
 
-| Path | What it is |
-|---|---|
-| `/` | Landing page |
-| `/about` | About |
-| `/projects` | Project index |
-| `/resume` | Resume |
-| `/blog`, `/blog/[slug]` | MDX blog posts, stored in `content/blog/` |
-| `/contact` | Contact |
+## The tools
 
-Press <kbd>⌘K</kbd> / <kbd>Ctrl-K</kbd> anywhere on the public site for a
-terminal-style command bar (`cd about`, `open bgm-looper`, `theme`, …).
+Nine tools sit behind the sign-in. Most are for running the site, and a few can be
+opened to people who ask.
 
-**Password-gated**
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="web/public/art/bgm-looper-night.webp">
+        <img src="web/public/art/bgm-looper-day.webp" width="150" alt="">
+      </picture>
+      <br><b>BGM Looper</b><br>
+      Finds the loop point in a track and hides the seam.
+    </td>
+    <td align="center" valign="top" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="web/public/art/news-desk-night.webp">
+        <img src="web/public/art/news-desk-day.webp" width="150" alt="">
+      </picture>
+      <br><b>News Desk</b><br>
+      Headlines on the Indian economy, reforms and legislation from 13 free sources.
+    </td>
+    <td align="center" valign="top" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="web/public/art/money-planner-night.webp">
+        <img src="web/public/art/money-planner-day.webp" width="150" alt="">
+      </picture>
+      <br><b>Money Planner</b><br>
+      Works out the date a purchase becomes affordable.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="web/public/art/vpn-night.webp">
+        <img src="web/public/art/vpn-day.webp" width="150" alt="">
+      </picture>
+      <br><b>VPN</b><br>
+      Adds and removes WireGuard devices, and shows when each last connected.
+    </td>
+    <td align="center" valign="top" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="web/public/art/dns-night.webp">
+        <img src="web/public/art/dns-day.webp" width="150" alt="">
+      </picture>
+      <br><b>DNS</b><br>
+      Shows what the resolver blocked, and whether it is up.
+    </td>
+    <td align="center" valign="top" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="web/public/art/access-admin-night.webp">
+        <img src="web/public/art/access-admin-day.webp" width="150" alt="">
+      </picture>
+      <br><b>Access</b><br>
+      Approves people who ask for access, and grants the actions that cost money.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="web/public/art/resume-admin-night.webp">
+        <img src="web/public/art/resume-admin-day.webp" width="150" alt="">
+      </picture>
+      <br><b>Resume admin</b><br>
+      Reads a resume PDF, then publishes it to the public page.
+    </td>
+    <td align="center" valign="top" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="web/public/art/newsletter-admin-night.webp">
+        <img src="web/public/art/newsletter-admin-day.webp" width="150" alt="">
+      </picture>
+      <br><b>Newsletter admin</b><br>
+      Reviews an issue and sends it to subscribers.
+    </td>
+    <td align="center" valign="top" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="web/public/art/keystatic-night.webp">
+        <img src="web/public/art/keystatic-day.webp" width="150" alt="">
+      </picture>
+      <br><b>Content editor</b><br>
+      Writes posts and issues, and commits them to this repo.
+    </td>
+  </tr>
+</table>
 
-| Path | Tool | Status |
+## How a change ships
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/ships-night.svg">
+  <img src="docs/readme/ships-day.svg" width="100%" alt="A pull request goes to dev, where it is scanned, linted and tested; then to stage, where it is used by hand and tested on Windows and macOS; then to main, where it is live, tagged and released.">
+</picture>
+
+| Branch | Where it runs | What it is for |
 |---|---|---|
-| `/tools/bgm-looper` | **BGM Looper** — upload a background-music track, get back a seamlessly looping version: silence trimmed, loudness-normalized, beat-aligned loop point, equal-power crossfaded seam. Output keeps the input's format. | Live |
-| `/tools/vpn` | **VPN** — manage a personal WireGuard VPN with a San Jose exit: add, remove and re-issue peers, with keys made in the browser and shown once as a QR code or `.conf`, and see each peer's last handshake and traffic. The page ships to every environment against that environment's own table, but only production has a VM (Oracle Cloud Always Free), so dev and stage show that the server hasn't reported. Setup is in `docs/runbooks/vpn.md`. | Live in production once the VM is built |
-| `/keystatic` | **Blog CMS** — [Keystatic](https://keystatic.com) in GitHub mode, editing `content/blog/*.mdx` by committing to this repo. | Live |
-| — | **BGM Extractor** — Demucs voice/music separation. Design spec and build plan approved; no code or infra yet (IAM policies already widened for it). | Specced |
-| — | **PDF Restorer** — see `docs/superpowers/specs/2026-08-13-pdf-restorer-design.md`. | Specced |
+| `dev` | [dev.ashutosh-pandey.com](https://dev.ashutosh-pandey.com) | The default branch, where every change lands first |
+| `stage` | [stage.ashutosh-pandey.com](https://stage.ashutosh-pandey.com) | The last check before a release |
+| `main` | [ashutosh-pandey.com](https://ashutosh-pandey.com) | Production |
 
-## Architecture
+- **Each branch has its own AWS account**, with its own storage, sign-in and
+  permissions. None can reach into another.
+- **Terraform builds all three.** An infrastructure pull request shows its plan, and
+  a production apply waits for approval.
+- **The Lambda image is built once.** `dev` builds and signs it; `stage` and `main`
+  check the signature and run the same image.
+- **There are no AWS access keys.** GitHub and Vercel sign in with short-lived
+  credentials.
 
-Two layers that barely touch each other: a mostly-static site, and per-tool
-compute in AWS that only the gated routes reach.
+## How it fits together
 
-```
-Browser
-  │
-  ▼
-Vercel — Next.js 16 / React 19 (root_directory = "web")
-  │  proxy.ts gates /tools/bgm-looper, /api/looper/*, /keystatic, /api/keystatic/*
-  │  public portfolio pages: no auth, no backend
-  │
-  ├─ POST /api/looper/upload-url → presigned S3 PUT URL
-  ├─ browser PUTs the file straight to S3 (Vercel never sees audio bytes)
-  ├─ POST /api/looper/process    → synchronous Lambda invoke, ~10–20s
-  └─ presigned S3 GET URL back   → in-page loop preview + download
-  │
-  ▼
-AWS — Lambda + S3, personal account, us-east-1, all Terraform-managed
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/fits-night.svg">
+  <img src="docs/readme/fits-day.svg" width="100%" alt="The browser talks to a Next.js site on Vercel. The site signs people in with Cognito, checks permission with Verified Permissions, starts audio jobs on Lambda, and shares DynamoDB with the VPN and DNS server. The browser and Lambda exchange audio through S3.">
+</picture>
 
-**The site.** Next.js App Router. Public pages live in the `app/(site)/`
-route group; the tools live outside it under `app/tools/`, so they don't
-inherit the site header or command bar. Styling is Tailwind CSS v4,
-configured CSS-first in `web/app/globals.css` (no `tailwind.config.js`) —
-light or dark from the device's setting until the visitor picks one, with the
-theme applied pre-hydration to avoid a flash.
-Portfolio content is hand-written data (`web/content/projects.ts`,
-`resume.ts`); blog posts are MDX in the repo-root `content/` directory,
-git-backed and edited through Keystatic.
+The public pages need no sign-in. For everything else, one file,
+[`route-gate.ts`](web/lib/route-gate.ts), lists what is private and which permission
+it needs, and Verified Permissions decides each request.
 
-**The gate.** Owner-only sign-in through Cognito (Google, an email code or a
-passkey), exchanged for an HMAC-signed HttpOnly cookie. No session store.
-`web/lib/route-gate.ts`'s `isGatedPath()` is the single source of truth for
-what's protected — adding a new tool means adding its prefix there and
-nothing else.
+[ARCHITECTURE.md](ARCHITECTURE.md) has the full diagram and the cost breakdown, about
+$1–2 a month.
 
-**The tools' backend.** BGM Looper's DSP pipeline (silence trim → loudness
-normalize to −14 LUFS → beat-aligned loop-point search → equal-power
-crossfade → ffmpeg transcode) runs as a containerized Python 3.12 Lambda,
-1024MB / 60s. Audio moves browser↔S3 directly via presigned URLs; the Vercel
-API routes only orchestrate. S3 objects expire after 1 day.
+## Built with
 
-**Infrastructure.** The whole stack (S3, ECR, Lambda, IAM, Cognito, the
-Vercel project itself) is Terraform, with each branch in its own AWS account.
-`terraform destroy` across `infra/{dev,stage}/{app,account}`, `infra/prod/app`
-and then `infra/prod/account` is the kill switch: it removes everything that can
-incur AWS cost.
+| Part | Made with |
+|---|---|
+| **Site** | Next.js, React, TypeScript, Tailwind CSS, [riso-tape](https://github.com/DataCrusade1999/riso-tape), three.js, Keystatic |
+| **Audio** | Python, librosa, ffmpeg |
+| **Cloud** | AWS (Lambda, S3, Cognito, Verified Permissions, DynamoDB, SES), Vercel, Oracle Cloud |
+| **Network** | WireGuard, Pi-hole, Unbound, dnsdist |
+| **Delivery** | Terraform, GitHub Actions, Trivy, CodeQL |
+| **Tests** | Vitest, Playwright, axe, Storybook with Chromatic, pytest |
 
-Full rationale and trade-offs live in `docs/superpowers/specs/` — one design
-spec and implementation plan per phase of this project.
+## Run it locally
 
-## Environments
-
-Three permanent branches, each with its own Vercel deployment and its own AWS
-account (Lambda, S3 bucket, ECR repo, sign-in and authorization, all separate).
-See "Branching & releases" in `CLAUDE.md` for how promotion works.
-
-| Branch  | URL | AWS account | Purpose |
-|---------|-----|-------------|---------|
-| `main`  | https://ashutosh-pandey.com | 223376380711 | Production |
-| `stage` | https://stage.ashutosh-pandey.com | 792682047320 | Pre-prod QA |
-| `dev`   | https://dev.ashutosh-pandey.com | 624586968135 | Default branch, integration |
-
-Promote by PR: `dev` → `stage` → `main`.
-
-How the repo, Vercel, the external services and the three accounts connect is
-drawn in [ARCHITECTURE.md](ARCHITECTURE.md#architecture-diagram)
-(`docs/architecture.svg`).
-
-## Repo layout
-
-```
-web/        Next.js app (TypeScript)
-  app/(site)/     public portfolio pages
-  app/tools/      password-gated tools
-  app/api/        login, per-tool API routes, Keystatic
-  components/     site chrome (header, footer, command bar, theme toggle)
-  content/        hand-written projects + resume data
-  lib/            auth, route gate, AWS helpers, blog reader
-content/    Blog posts (MDX), managed by Keystatic in GitHub mode
-lambda/     Python DSP pipeline + Lambda handler + Dockerfile
-infra/
-  bootstrap/  Terraform, applied once by hand — creates the TF state bucket
-              only. Deliberately outside the kill switch.
-  main/       Terraform, remote state — S3, ECR, Lambda, IAM, Vercel project.
-              `terraform destroy` here removes the entire application.
-docs/runbooks/            Operator checklists — release promotion, incident
-                          triage, stale-Lambda recovery, Terraform apply/teardown
-docs/superpowers/specs/   Design specs, one per phase
-docs/superpowers/plans/   TDD implementation plans, checkbox-tracked
-.github/workflows/        CI/CD — tests, Lambda image build and promotion,
-                          and (main only) tag + GitHub Release
-```
-
-## Local development
+The public pages need Node 22 and no AWS account:
 
 ```bash
-# Next.js app
 cd web
 npm install
-npm test                                              # vitest (unit/component)
-npx playwright install chromium                       # once, per checkout
-npm run test:e2e                                      # playwright (e2e + a11y)
-npm run lint
-COOKIE_SECRET=devsecret COGNITO_DOMAIN=https://auth.ashutosh-pandey.com COGNITO_CLIENT_ID=… COGNITO_USER_POOL_ID=… AUTHZ_MODE=local npm run dev   # real COGNITO_* values: see CLAUDE.md
-
-# Lambda DSP pipeline (into a local venv, to leave the global interpreter alone)
-cd lambda
-python -m venv .venv
-# Windows
-.venv/Scripts/python -m pip install --require-hashes -r requirements-dev.txt
-.venv/Scripts/python -m pytest -q
-# macOS/Linux
-# .venv/bin/python -m pip install --require-hashes -r requirements-dev.txt
-# .venv/bin/python -m pytest -q
+COOKIE_SECRET=devsecret npm run dev     # http://localhost:3000
 ```
 
-Re-run that `pip install` whenever a dependency bump to `lambda/requirements.txt`
-lands — the venv doesn't refresh itself.
+<details>
+<summary><b>Sign in to the tools</b></summary>
 
-`npm run test:e2e` builds the app and serves it on port 3100 itself — see
-`web/TESTING.md` for what belongs in each runner.
+<br>
 
-Needs Node 20+, Python 3.12, and ffmpeg on PATH for the Lambda pipeline.
-The public site runs without any AWS credentials; only the BGM Looper tool
-needs them.
-
-## Infrastructure setup
-
-Requires Terraform ≥1.10, three AWS accounts (production, dev, stage), a
-Vercel account + API token, an OpenRouter key and a Google OAuth client. The
-secrets are read from each account's Parameter Store: store them first, as in
-[Store the secrets](docs/runbooks/infra-apply-teardown.md#store-the-secrets).
-The three `account` stacks also need a gitignored `terraform.tfvars`: copy each
-directory's `terraform.tfvars.example` across and fill it in. Export the stack's
-profile first
-(`AWS_PROFILE=personal` for production's stacks, `personal-dev` or
-`personal-stage` for the nonprod ones); no backend block names a profile. The
-Lambda container image is built by GitHub Actions on `dev`, never locally,
-so bootstrap order matters. Below is production; dev and stage follow the same
-order in their own accounts, with the steps in
-[docs/runbooks/infra-apply-teardown.md](docs/runbooks/infra-apply-teardown.md#recovery-applying-from-scratch-afterwards).
-
-1. **State bucket** (one-time per account, manual; workspace `default` for
-   production, `dev` or `stage` with `-var aws_profile=personal-<env>` for the
-   others):
-   ```bash
-   cd infra/bootstrap
-   terraform init && terraform apply
-   ```
-   The bucket name is hardcoded into each stack's `backend.tf`.
-
-2. **ECR repo only** — the Lambda resource can't be created before an image
-   exists:
-   ```bash
-   cd infra/prod/account
-   terraform init
-   terraform apply -target=aws_ecr_repository.looper
-   ```
-
-3. **The rest of `infra/prod/account`** — the Lambda execution role, the two OIDC
-   providers and their roles, and the Vercel project:
-   ```bash
-   terraform apply
-   ```
-   Nothing to copy anywhere. CI and the app both authenticate by assuming a
-   role through OIDC, so there is no access key to distribute and no GitHub
-   secret to set.
-
-4. **Push to `main`** — CI tests, then copies the Lambda image from GHCR to
-   production's ECR. `dev` must have built that image and `stage` deployed it
-   first, so bring those accounts up before production, or rely on the images
-   already in GHCR.
-
-5. **Apply the environment stack** — main's Lambda function, bucket and env
-   vars, now that the image exists:
-   ```bash
-   cd ../prod/app && terraform init && terraform apply
-   ```
-   Vercel's git integration (created in step 3) deploys the app on every
-   push from then on, independently of GitHub Actions.
-
-Before a from-scratch recreate, update `bootstrap_image_tag` in
-`infra/prod/app/main.tf` and `infra/<env>/app/main.tf` to a tag that
-branch's CI has actually pushed — see `.claude/rules/infra.md`.
-
-## Tearing everything down (kill switch)
-
-In each account, the app stack and then its base stack, with production's
-`prod/account` last (it owns the Vercel project):
+Signing in needs the dev environment's Cognito values:
 
 ```bash
-for s in dev/app:personal-dev dev/account:personal-dev \
-         stage/app:personal-stage stage/account:personal-stage \
-         prod/app:personal prod/account:personal; do
-  d=${s%%:*}; p=${s##*:}
-  (cd infra/$d && AWS_PROFILE=$p terraform destroy)
-done
+COOKIE_SECRET=devsecret AUTHZ_MODE=local \
+COGNITO_DOMAIN=https://auth.dev.ashutosh-pandey.com \
+COGNITO_CLIENT_ID=… COGNITO_USER_POOL_ID=… npm run dev
 ```
 
-Removes the Vercel project, all three Lambdas, ECR repos, S3 buckets and
-Cognito pools, and the IAM resources in each account — including the OIDC
-providers and their roles. Re-applying recreates them with the same names and
-ARNs, so CI and the app work again with nothing to copy by hand. Each
-account's Terraform state bucket in `infra/bootstrap` is left alone: it holds
-no app data and costs nothing meaningful.
+`AUTHZ_MODE=local` decides permissions on your machine, from the same policy files
+production uses.
 
-The destroy will not run as written — no bucket sets `force_destroy`, and
-main's bucket holds the published resume indefinitely. Back it up and empty
-the buckets first: [docs/runbooks/infra-apply-teardown.md](docs/runbooks/infra-apply-teardown.md#kill-switch-full-teardown).
-The domain's mail DNS records (Zoho's MX, SPF and DKIM, and `_dmarc`) have to
-leave state before the destroy and come back by import before a re-apply:
-[Keep the domain's mail records](docs/runbooks/infra-apply-teardown.md#keep-the-domains-mail-records).
+</details>
 
-## Cost
+<details>
+<summary><b>Run the site's tests</b></summary>
 
-Roughly **$1–2 / month**, dominated by ECR image storage. Lambda and S3 sit
-comfortably inside the free tier at single-user volume — no always-on
-compute, no database, no queue. Measured numbers and the breakdown are in
-[ARCHITECTURE.md](ARCHITECTURE.md).
+<br>
 
-## Project management
+```bash
+cd web
+npm run lint
+npm test                           # unit and component tests
+npx playwright install chromium    # once
+npm run test:e2e                   # browser and accessibility tests
+```
 
-Work is tracked as GitHub issues on the
-[BGM Looper Roadmap](https://github.com/users/DataCrusade1999/projects/4)
-board, labeled by `area:` and `priority:`. See `CLAUDE.md` for conventions.
+[web/TESTING.md](web/TESTING.md) says which kind of test belongs where.
 
-## Feedback and contributing
+</details>
 
-- **Bugs and suggestions:** send them through the [contact page](https://ashutosh-pandey.com/contact).
-  GitHub issues and pull requests are limited to collaborators until 2027-04-02.
-- **Security issues:** report them privately as described in [SECURITY.md](SECURITY.md).
-- **Code:** get in touch first. Pull requests target `dev`, fill in the
-  [PR template](.github/pull_request_template.md) (test plan, `CHANGELOG.md`
-  entry), and need a green CI run. New behaviour comes with tests: Vitest or
-  Playwright for `web/`, pytest for `lambda/`.
+<details>
+<summary><b>Work on the audio pipeline</b></summary>
 
-## Changelog & License
+<br>
 
-See [CHANGELOG.md](CHANGELOG.md) for release history and [LICENSE](LICENSE) (MIT).
+Needs Python 3.12 or newer, and ffmpeg on the `PATH`. On Windows, use
+`.venv/Scripts/python` in place of `.venv/bin/python`.
+
+```bash
+cd lambda
+python -m venv .venv
+.venv/bin/python -m pip install --require-hashes -r requirements-dev.txt
+.venv/bin/python -m pytest -q
+```
+
+Run the `pip install` again whenever `requirements.txt` changes.
+
+</details>
+
+## Find your way around
+
+```text
+web/        the site and the tools (Next.js)
+lambda/     the audio pipeline (Python, packaged as a container)
+infra/      Terraform: one folder per environment, shared modules, the VPN server
+docs/       runbooks, design specs and plans
+scripts/    everyday operator commands
+```
+
+| To find | Read |
+|---|---|
+| What runs where, and what it costs | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| How to set up, release, fix or tear down | [Runbooks](docs/runbooks/README.md) |
+| Why something was built the way it was | [Design specs](docs/superpowers/specs) |
+| What changed, and when | [CHANGELOG.md](CHANGELOG.md) |
+| What is planned | [Open issues](https://github.com/DataCrusade1999/supreme-enigma/issues) |
+
+## Say hello
+
+- **Bugs and ideas:** use the [contact page](https://ashutosh-pandey.com/contact).
+  Issues and pull requests here are limited to collaborators.
+- **Security problems:** report them privately, as [SECURITY.md](SECURITY.md) describes.
+- **Code:** get in touch first. Pull requests go to `dev`, with tests and a changelog
+  entry.
+
+Released under the [MIT licence](LICENSE).

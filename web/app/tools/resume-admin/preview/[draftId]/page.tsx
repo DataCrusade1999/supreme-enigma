@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getObjectBytes } from "../../../../../lib/aws";
 import { draftJsonKey, resumeBucket } from "../../../../../lib/resume-keys";
 import { resumeSchema } from "../../../../../lib/resume-schema";
@@ -6,6 +7,9 @@ import { PageBand, PageBands } from "../../../../../components/site/PageTop";
 import { Band } from "../../../../../components/tools/Band";
 import { ToolBanner } from "../../../../../components/tools/ToolBanner";
 import { ToolFrame } from "../../../../../components/tools/ToolFrame";
+
+// "absolute", since the resume admin's own title clears the site's template here.
+export const metadata: Metadata = { title: { absolute: "Resume preview · Ashutosh Pandey" } };
 
 // Always fresh: a draft changes on every save, and a cached preview showing
 // the previous correction is worse than no preview.

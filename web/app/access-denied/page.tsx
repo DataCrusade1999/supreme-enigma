@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import NextLink from "next/link";
 import { Link } from "@datacrusade1999/riso-tape/react";
 import { Door, Gate } from "../../components/tools/Door";
@@ -8,6 +9,8 @@ import { TOOLS } from "../../lib/route-gate";
 const TOOL_NAMES: Record<string, string> = { hub: "Tools hub", ...Object.fromEntries(TOOLS.map((t) => [t.id, t.name])) };
 // Only the action shapes the gate produces; anything else is dropped from the subject.
 const ACTION = /^[a-z]+(:[a-z]+)?$/;
+
+export const metadata: Metadata = { title: "Not available" };
 
 export default async function AccessDeniedPage({
   searchParams,

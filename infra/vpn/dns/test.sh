@@ -223,6 +223,14 @@ cat >>"$STATE/sha256sum-input"
 if [ -e "$STATE/bad-checksum" ]; then echo "FAILED" >&2; exit 1; fi
 exit 0
 EOF
+# runuser: stands in for the agent's Python reading Parameter Store. The last
+# argument is the parameter's name; $STATE/parameters/<name> holds its value.
+cat >"$bin/runuser" <<'EOF'
+#!/usr/bin/env bash
+name="${!#}"
+echo "$name" >>"$STATE/parameter-reads"
+cat "$STATE/parameters/${name//\//_}" 2>/dev/null || { echo "ParameterNotFound" >&2; exit 1; }
+EOF
 chmod +x "$bin"/*
 export PATH="$bin:$PATH"
 
@@ -486,7 +494,13 @@ new_setup_state() {
   echo "93.184.216.34" >"$STATE/dig/127.0.0.1_5335_example.com"
   echo 'LISTEN 0 4096 0.0.0.0:853 0.0.0.0:* users:(("dnsdist",pid=1,fd=7))' >"$STATE/ss"
 }
-setup() { printf '%s' "$1" | bash "$here/setup.sh" "$here" "$IP1"; }
+# setup <token>: run setup.sh with that value in Parameter Store, or none if empty.
+setup() {
+  mkdir -p "$STATE/parameters"
+  rm -f "$STATE/parameters/_vpn_desec_token"
+  [ -z "$1" ] || printf '%s' "$1" >"$STATE/parameters/_vpn_desec_token"
+  bash "$here/setup.sh" "$here" "$IP1" </dev/null
+}
 env_file() { echo "$DNS_ROOT/etc/lego/env"; }
 
 test_setup_token() {
@@ -495,15 +509,17 @@ test_setup_token() {
   grep -qx "DESEC_TOKEN=$TOKEN" "$(env_file)" || fail "env file holds DESEC_TOKEN=<token>"
   mode_is "$(env_file)" 600 || fail "env file mode is 600"
   before="$(cat "$(env_file)")"
-  setup "" >/dev/null 2>&1 || fail "second setup with empty stdin exits 0"
+  setup "" >/dev/null 2>&1 || fail "second setup without the parameter exits 0"
   [ "$(cat "$(env_file)")" = "$before" ] || fail "second setup leaves the env file unchanged"
+  [ "$(grep -c . "$STATE/parameter-reads")" = 1 ] || fail "a stored token is not read again"
+  [ -s "$DNS_ROOT/usr/local/sbin/read-secret" ] || fail "read-secret is installed for the Pi-hole setup"
 }
 
 test_setup_no_token() {
   new_setup_state
   err="$(setup "" 2>&1 >/dev/null)"; rc=$?
   [ "$rc" = 1 ] || fail "setup with no token exits 1 (got $rc)"
-  grep -q '^WARNING:' <<<"$err" || fail "setup with no token prints WARNING ($err)"
+  grep -q '^WARNING:.*/vpn/desec_token' <<<"$err" || fail "setup with no token names the parameter ($err)"
   [ ! -e "$DNS_ROOT/etc/dnsdist" ] || fail "setup with no token installs nothing under /etc/dnsdist"
   [ ! -e "$(env_file)" ] || fail "setup with no token writes no env file"
 }
@@ -578,7 +594,7 @@ test_setup_lego() {
 }
 
 # A wrong token fails the first issuance: the env file this run wrote is removed,
-# so the next install asks for the token again.
+# so the next install reads the token again.
 test_setup_issuance_fails_forgets_new_token() {
   new_setup_state
   touch "$STATE/lego-fails"

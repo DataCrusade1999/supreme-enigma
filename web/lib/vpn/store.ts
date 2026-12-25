@@ -1,7 +1,8 @@
 import { ConditionalCheckFailedException, DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
 import { awsCredentials } from "../aws";
-import { DEFAULT_DESIRED, VpnError, type Desired, type ServerReport } from "./model";
+import { DEFAULT_DESIRED, VpnError, type Desired, type Peer, type ServerReport } from "./model";
+import { showsSampleData } from "./sample";
 
 export interface VpnStore {
   /** Eventually consistent unless `consistent`: dashboard polls don't need a strong
@@ -83,8 +84,47 @@ const memoryStore: VpnStore = {
   },
 };
 
+const samplePeer = (id: string, name: string, address: string): Peer => ({
+  id,
+  name,
+  publicKey: btoa(name.padEnd(32, ".")),
+  address,
+  createdAt: 1_764_547_200,
+  settingsVersion: 1,
+});
+
+const SAMPLE_PHONE = samplePeer("sample-phone", "Sample phone", "10.66.66.2");
+const SAMPLE_LAPTOP = samplePeer("sample-laptop", "Sample laptop", "10.66.66.3");
+
+// View only: a change held in one server instance's memory would be missing from the next.
+const sampleStore: VpnStore = {
+  async read() {
+    const now = Math.floor(Date.now() / 1000);
+    return {
+      desired: { ...structuredClone(DEFAULT_DESIRED), version: 1, peers: [SAMPLE_PHONE, SAMPLE_LAPTOP] },
+      server: {
+        pk: "server",
+        publicKey: "TESTSERVERKEYTESTSERVERKEYTESTSERVERKEY0000=",
+        endpoint: "203.0.113.10:51820",
+        appliedVersion: 1,
+        lastSeen: now,
+        certNotAfter: now + 365 * 86400,
+        error: null,
+        peers: {
+          [SAMPLE_PHONE.publicKey]: { latestHandshake: now - 40, rxBytes: 310_000_000, txBytes: 2_400_000_000 },
+          [SAMPLE_LAPTOP.publicKey]: { latestHandshake: now - 2 * 86400, rxBytes: 95_000_000, txBytes: 720_000_000 },
+        },
+      },
+    };
+  },
+  async writeDesired() {
+    return false;
+  },
+};
+
 export function getVpnStore(env: NodeJS.ProcessEnv = process.env): VpnStore | null {
   if (env.AUTHZ_MODE === "local" && !env.VERCEL) return memoryStore;
+  if (showsSampleData(env)) return sampleStore;
   const table = env.VPN_TABLE_NAME;
   return table ? dynamoStore(table) : null;
 }

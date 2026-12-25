@@ -1,6 +1,7 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand } from "@aws-sdk/lib-dynamodb";
 import { awsCredentials } from "../aws";
+import { showsSampleData } from "../vpn/sample";
 import type { DnsReport } from "./model";
 
 export interface DnsStore {
@@ -40,7 +41,7 @@ function sampleSeries(now: number, step: number, count: number, base: number): D
   return { start, step, queries, blocked };
 }
 
-// e2e has no AWS. Same guard as the local authorizer: never on a deployment.
+// For e2e, which has no AWS, and for dev and stage, which have no VPN server.
 const memoryStore: DnsStore = {
   async read() {
     const now = Math.floor(Date.now() / 1000);
@@ -88,7 +89,7 @@ const memoryStore: DnsStore = {
 };
 
 export function getDnsStore(env: NodeJS.ProcessEnv = process.env): DnsStore | null {
-  if (env.AUTHZ_MODE === "local" && !env.VERCEL) return memoryStore;
+  if ((env.AUTHZ_MODE === "local" && !env.VERCEL) || showsSampleData(env)) return memoryStore;
   const table = env.VPN_TABLE_NAME;
   return table ? dynamoStore(table) : null;
 }
