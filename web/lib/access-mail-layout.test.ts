@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { renderEmail } from "./access-mail-layout";
 
@@ -30,6 +32,26 @@ describe("renderEmail", () => {
     expect(html).toContain("<table");
     expect(html).toContain('width="600"');
     expect(html).not.toContain("<style");
+  });
+
+  // The width attribute is for Outlook; every other program follows the style.
+  it("narrows to fit a phone", () => {
+    expect(renderEmail(base).html).toContain('width="600" style="width:100%;max-width:600px;"');
+  });
+
+  // lib/portfolio-tokens.test.ts checks their contrast.
+  it("uses the site's colours and no others", () => {
+    const css = readFileSync(join(__dirname, "../app/globals.css"), "utf8");
+    const site = new Set([...css.matchAll(/--site-\w+(?:-\w+)?:\s*(#[0-9a-f]{6});/g)].map((match) => match[1]));
+    const { html } = renderEmail({ ...base, intro: "Hello", after: "Bye" });
+    const used = [...html.matchAll(/(?<!&)#[0-9a-f]{3,8}\b/gi)].map((match) => match[0]);
+    expect(used.length).toBeGreaterThan(5);
+    expect(used.filter((colour) => !site.has(colour))).toEqual([]);
+  });
+
+  it("asks for no picture or font, which many mail programs block", () => {
+    const { html } = renderEmail(base);
+    expect(html).not.toMatch(/<img|url\(|<link/);
   });
 
   it("puts the button URL and every row's detail in the text", () => {
