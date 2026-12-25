@@ -53,7 +53,6 @@ export function ExpenseTable({
                   label="Amount"
                   aria-label={`Expense ${index + 1} amount`}
                   type="number"
-                  placeholder="0"
                   inputMode="numeric"
                   value={Number.isNaN(expense.amount) ? "" : expense.amount}
                   onChange={(event) => replace(index, { amount: toNumber(event.target.value) })}

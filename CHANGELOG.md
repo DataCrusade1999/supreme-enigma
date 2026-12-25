@@ -18,6 +18,7 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 - Every page has its own title, and the public pages and tools their own
   description, so tabs, bookmarks and search results tell them apart (#718).
+- Money Planner's empty number fields no longer look as if they say 0 or 1 (#719).
 - The home page arrives with the right header, instead of the browser having to build
   the page twice (#741).
 
