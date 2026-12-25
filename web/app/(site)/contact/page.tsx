@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Link } from "@datacrusade1999/riso-tape/react";
 import { LetterBox } from "../../../components/site/drawings";
 import { PageBand, PageBands, PageTop } from "../../../components/site/PageTop";
@@ -16,6 +17,11 @@ const CHANNELS = [
     kind: "sheet",
   },
 ] as const;
+
+export const metadata: Metadata = {
+  title: "Contact",
+  description: "Email is the fastest way to reach me.",
+};
 
 export default function ContactPage() {
   return (

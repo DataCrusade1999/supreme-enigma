@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import { Button } from "@datacrusade1999/riso-tape/react";
 import { WorkAndSkills } from "../../../components/resume/WorkAndSkills";
 import { Chart } from "../../../components/site/drawings";
 import { PageBands, PageTop } from "../../../components/site/PageTop";
 import { getPublishedResume } from "../../../lib/resume-content";
+
+export const metadata: Metadata = {
+  title: "Resume",
+  description: "Where I have worked, newest first, and what I work with.",
+};
 
 export default async function ResumePage() {
   const { resume, pdfPublished } = await getPublishedResume();

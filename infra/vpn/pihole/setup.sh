@@ -45,6 +45,15 @@ if ! dig +short +time=2 +tries=1 @127.0.0.1 -p 5300 example.com 2>/dev/null | gr
   exit 1
 fi
 
+# Admin password, never printed. Read before step 3 stops a running Pi-hole.
+if [ ! -f "$pw" ]; then
+  v="$("$root/usr/local/sbin/read-secret" /vpn/pihole_admin_password)" || {
+    echo "WARNING: could not read /vpn/pihole_admin_password; nothing changed" >&2
+    exit 1
+  }
+  (umask 077; printf %s "$v" >"$pw")
+fi
+
 # 1. Files.
 install -D -m 0755 "$src/pihole-ctl.sh" "$ctl"
 install -D -m 0644 "$src/pihole.container" "$quadlet"
@@ -77,15 +86,8 @@ if ! firewall-cmd --reload >/dev/null; then
 fi
 systemctl restart dns-fallback.service
 
-# 5. Admin password, generated on the VM and never printed.
-# No trailing newline: the env-type secret below would carry it into the
-# password, and a password typed into the admin page has none. A file written
-# by an older version of this script is stripped in place.
-if [ ! -f "$pw" ]; then
-  (umask 077; mkdir -p "$(dirname "$pw")"; openssl rand -base64 24 | tr -d '\n' >"$pw.tmp" && mv "$pw.tmp" "$pw")
-else
-  (umask 077; tr -d '\n' <"$pw" >"$pw.tmp" && mv "$pw.tmp" "$pw")
-fi
+# 5. No trailing newline in the password: the env-type secret below would carry it.
+(umask 077; tr -d '\n' <"$pw" >"$pw.tmp" && mv "$pw.tmp" "$pw")
 
 # 6. Podman is not on the VM until here; the secret needs it.
 dnf install -y podman bind-utils || degraded "package install failed"

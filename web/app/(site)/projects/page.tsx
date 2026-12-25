@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import NextLink from "next/link";
 import { BUILDINGS } from "../../../components/home/Buildings";
 import { Crane } from "../../../components/site/drawings";
 import { PageBand, PageBands, PageTop } from "../../../components/site/PageTop";
 import { projects } from "../../../content/projects";
+
+export const metadata: Metadata = {
+  title: "Projects",
+  description: "Four things I built and keep running.",
+};
 
 export default function ProjectsPage() {
   return (

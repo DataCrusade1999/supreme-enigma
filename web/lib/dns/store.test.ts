@@ -42,6 +42,23 @@ describe("getDnsStore", () => {
   });
 });
 
+describe("sample DNS store", () => {
+  const site = (VERCEL_ENV: string) =>
+    ({ VERCEL: "1", VERCEL_ENV, VPN_TABLE_NAME: "t", APP_AWS_REGION: "us-east-1" }) as unknown as NodeJS.ProcessEnv;
+
+  it("gives dev and stage a report, without DynamoDB", async () => {
+    const report = (await getDnsStore(site("preview"))!.read())!;
+    expect(dnsStatus(report, Math.floor(Date.now() / 1000))).toBe("fresh");
+    expect(ddb.commandCalls(GetCommand)).toHaveLength(0);
+  });
+
+  it("is never used in production", async () => {
+    ddb.on(GetCommand).resolves({});
+    expect(await getDnsStore(site("production"))!.read()).toBeNull();
+    expect(ddb.commandCalls(GetCommand)).toHaveLength(1);
+  });
+});
+
 describe("memory DNS store", () => {
   it("returns a fresh sample with full series", async () => {
     const report = (await getDnsStore(memEnv)!.read())!;

@@ -68,7 +68,6 @@ export function MoneyPlanner() {
               <TextField
                 label="Balance today"
                 type="number"
-                placeholder="0"
                 inputMode="numeric"
                 value={Number.isNaN(plan.balance) ? "" : plan.balance}
                 onChange={(event) => setPlan({ ...plan, balance: toNumber(event.target.value) })}
@@ -76,7 +75,6 @@ export function MoneyPlanner() {
               <TextField
                 label="Monthly salary"
                 type="number"
-                placeholder="0"
                 inputMode="numeric"
                 value={Number.isNaN(plan.salary) ? "" : plan.salary}
                 onChange={(event) => setPlan({ ...plan, salary: toNumber(event.target.value) })}
@@ -84,7 +82,7 @@ export function MoneyPlanner() {
               <TextField
                 label="Pay day"
                 type="number"
-                placeholder="1"
+                placeholder="1 to 31"
                 inputMode="numeric"
                 min={1}
                 max={31}
@@ -104,7 +102,6 @@ export function MoneyPlanner() {
               <TextField
                 label="Price"
                 type="number"
-                placeholder="0"
                 inputMode="numeric"
                 value={Number.isNaN(plan.target.price) ? "" : plan.target.price}
                 onChange={(event) => target({ price: toNumber(event.target.value) })}

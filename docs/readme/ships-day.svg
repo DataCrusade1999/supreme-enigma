@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 210" width="840" height="210" role="img" font-family="'Segoe UI',-apple-system,'Helvetica Neue',Arial,sans-serif" text-anchor="middle">
+<title>How a change ships</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0a0a0f"/></marker></defs>
+<rect x="1.5" y="1.5" width="837" height="207" fill="#ffffff" stroke="#0a0a0f" stroke-width="3"/>
+<path d="M176 105H214" fill="none" stroke="#0a0a0f" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M396 105H434" fill="none" stroke="#0a0a0f" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M626 105H664" fill="none" stroke="#0a0a0f" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="30" y="81" width="146" height="60" rx="30" fill="#0a0a0f"/><rect x="24" y="75" width="146" height="60" rx="30" fill="#ffc400" stroke="#0a0a0f" stroke-width="2.5"/><text x="97" y="112" font-size="20" font-weight="700" fill="#0a0a0f">Pull request</text>
+<rect x="224" y="56" width="172" height="110" rx="4" fill="#0a0a0f"/><rect x="218" y="50" width="172" height="110" rx="4" fill="#ff4326" stroke="#0a0a0f" stroke-width="2.5"/><text x="304" y="92" font-size="20" font-weight="700" fill="#0a0a0f">dev</text><text x="304" y="114" font-size="16" fill="#0a0a0f">scanned, linted</text><text x="304" y="134" font-size="16" fill="#0a0a0f">and tested</text>
+<rect x="444" y="56" width="182" height="110" rx="4" fill="#0a0a0f"/><rect x="438" y="50" width="182" height="110" rx="4" fill="#ff4326" stroke="#0a0a0f" stroke-width="2.5"/><text x="529" y="82" font-size="20" font-weight="700" fill="#0a0a0f">stage</text><text x="529" y="104" font-size="16" fill="#0a0a0f">used by hand, then</text><text x="529" y="124" font-size="16" fill="#0a0a0f">tested on Windows</text><text x="529" y="144" font-size="16" fill="#0a0a0f">and macOS</text>
+<rect x="674" y="56" width="144" height="110" rx="4" fill="#0a0a0f"/><rect x="668" y="50" width="144" height="110" rx="4" fill="#00695c" stroke="#0a0a0f" stroke-width="2.5"/><text x="740" y="92" font-size="20" font-weight="700" fill="#ffffff">main</text><text x="740" y="114" font-size="16" fill="#ffffff">live, tagged</text><text x="740" y="134" font-size="16" fill="#ffffff">and released</text>
+</svg>

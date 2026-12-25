@@ -64,7 +64,11 @@ not shown as you type, and the temporary file is deleted either way):
 
 If you change `alert_email`, set the repository secret to the same value too, with
 `gh secret set TF_VAR_ALERT_EMAIL`. Terraform doesn't read it: the workflow uses it
-to hide the owner's address in public logs and comments.
+to hide the owner's address in public logs and comments, and stops before planning
+when the two differ. It hides only the new address, while the state still names the old
+one, so apply each account stack (`infra/prod/account`, `infra/dev/account`,
+`infra/stage/account`) from your machine before the next run of the workflow, or that
+run prints the old address in its public log.
 
 A new value reaches Vercel or Cognito on the stack's next apply. Dispatch it for
 each affected stack: `gh workflow run terraform.yml --ref dev -f stack=dev/app`.
@@ -72,6 +76,26 @@ each affected stack: `gh workflow run terraform.yml --ref dev -f stack=dev/app`.
 Only the Terraform roles and the administrator role can decrypt these
 parameters. The `protect-parameter-secrets` SCP in the `aws-org` repo enforces
 it, so an `-ro` profile gets `AccessDeniedException`.
+
+## First-time setup
+
+Needs Terraform 1.10 or newer, the three AWS accounts, a Vercel account and API
+token, an OpenRouter key and a Google OAuth client.
+
+1. Create each account's state bucket, once. Use the workspace `default` for
+   production, `dev` with `-var aws_profile=personal-dev` for dev, and `stage` with
+   `-var aws_profile=personal-stage` for stage. The bucket name is hardcoded in each
+   stack's `backend.tf`:
+
+   ```bash
+   cd infra/bootstrap
+   terraform init && terraform apply
+   ```
+
+2. [Store the secrets](#store-the-secrets) in each account and fill in each
+   `account` stack's `terraform.tfvars`.
+3. Follow [applying from scratch](#recovery-applying-from-scratch-afterwards). Skip
+   the mail record imports: there is nothing to import yet.
 
 ## Plan before every merge
 

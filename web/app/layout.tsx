@@ -1,12 +1,18 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { SITE_URL } from "@/lib/site/identity";
 import { THEME_INIT_SCRIPT } from "@/lib/theme-script";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Ashutosh Pandey",
+  title: { default: "Ashutosh Pandey", template: "%s · Ashutosh Pandey" },
   description: "I build small tools, check every change and keep them running.",
+  metadataBase: new URL(SITE_URL),
+  // "./" is the page being shown.
+  alternates: { canonical: "./" },
+  openGraph: { type: "website", siteName: "Ashutosh Pandey", locale: "en_GB" },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({

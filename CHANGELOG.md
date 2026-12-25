@@ -7,6 +7,43 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Added
+
+- A link to the site shows a picture of the harbour, with the page's own title, when
+  it is shared (#737).
+- A sitemap, one official address per page and structured data for search engines
+  (#737).
+
+### Fixed
+
+- Every page has its own title, and the public pages and tools their own
+  description, so tabs, bookmarks and search results tell them apart (#718).
+- The Terraform plan comment names changed outputs, moves and imports, instead of saying
+  "No changes" when a plan has nothing else (#725, #745).
+- The Terraform workflow stops before planning when its copy of the owner's address
+  differs from the stored one, which would show the address in public logs (#726).
+- Money Planner's empty number fields no longer look as if they say 0 or 1 (#719).
+- The home page arrives with the right header, instead of the browser having to build
+  the page twice (#741).
+- Two identical newsletter sends that reach different servers at once go out as one
+  (#131).
+
+### Changed
+
+- The VPN and DNS pages on dev and stage show labelled sample data instead of
+  nothing (#729).
+- The VPN server's Terraform reads the three values it needs from Parameter Store
+  instead of production's whole state (#668).
+- A rebuilt VPN server reads its deSEC token and Pi-hole password from Parameter Store,
+  so neither has to be typed in or fetched over SSH (#667).
+
+### Removed
+
+- Dev's and stage's `bgm-looper-vpn` tables, which were always empty: only
+  production has a VPN server (#729).
+
+## [1.19.1] - 2026-12-25
+
 ### Changed
 
 - The Terraform workflow no longer gets GitHub copies of the Vercel token, the

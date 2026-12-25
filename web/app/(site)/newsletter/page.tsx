@@ -1,9 +1,15 @@
+import type { Metadata } from "next";
 import { getReader } from "../../../lib/keystatic-reader";
 import { newestFirst } from "../../../lib/site/entries";
 import { Bottle } from "../../../components/newsletter/Bottle";
 import { SubscribeForm } from "../../../components/newsletter/SubscribeForm";
 import { EntryList } from "../../../components/reading/EntryList";
 import { PageBands, PageTop } from "../../../components/site/PageTop";
+
+export const metadata: Metadata = {
+  title: "Newsletter",
+  description: "What I built, broke and fixed since the last issue.",
+};
 
 export default async function NewsletterPage() {
   const issues = newestFirst(await getReader().collections.newsletter.all());

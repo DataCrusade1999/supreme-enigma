@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { mockClient } from "aws-sdk-client-mock";
 import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
-import { DEFAULT_DESIRED, VpnError, type Desired } from "./model";
+import { DEFAULT_DESIRED, isPublicKey, VpnError, type Desired } from "./model";
 import { getVpnStore, mutateDesired, resetMemoryVpnStore, type VpnStore } from "./store";
 
 const ddb = mockClient(DynamoDBDocumentClient);
@@ -133,6 +133,36 @@ describe("getVpnStore", () => {
     expect(dynamo).not.toBeNull();
     expect(dynamo).not.toBe(getVpnStore(memEnv));
     expect(getVpnStore({} as NodeJS.ProcessEnv)).toBeNull();
+  });
+});
+
+describe("sample VPN store", () => {
+  // A table name is set on purpose: a preview must not reach for DynamoDB.
+  const site = (VERCEL_ENV: string) =>
+    ({ VERCEL: "1", VERCEL_ENV, VPN_TABLE_NAME: "t", APP_AWS_REGION: "us-east-1" }) as unknown as NodeJS.ProcessEnv;
+
+  it("gives dev and stage devices the server has seen, without DynamoDB", async () => {
+    const { desired, server } = await getVpnStore(site("preview"))!.read();
+    expect(desired.peers.length).toBeGreaterThan(1);
+    for (const p of desired.peers) {
+      expect(isPublicKey(p.publicKey)).toBe(true);
+      expect(server!.peers[p.publicKey].latestHandshake).toBeGreaterThan(0);
+    }
+    expect(server!.appliedVersion).toBe(desired.version);
+    expect(ddb.commandCalls(GetCommand)).toHaveLength(0);
+  });
+
+  it("is never used in production", async () => {
+    ddb.on(GetCommand).resolves({});
+    expect((await getVpnStore(site("production"))!.read()).server).toBeNull();
+    expect(ddb.commandCalls(GetCommand)).toHaveLength(2);
+  });
+
+  it("refuses changes, which another server instance would not see", async () => {
+    const store = getVpnStore(site("preview"))!;
+    const { desired: before } = await store.read();
+    expect(await store.writeDesired({ ...before, version: before.version + 1, peers: [] }, before.version)).toBe(false);
+    expect((await store.read()).desired).toEqual(before);
   });
 });
 

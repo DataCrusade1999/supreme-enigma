@@ -2,9 +2,11 @@ import type { ReactNode } from "react";
 import NextLink from "next/link";
 import { Link } from "@datacrusade1999/riso-tape/react";
 import { longDate, type Neighbour } from "../../lib/site/entries";
+import { PERSON } from "../../lib/site/identity";
 import { Bottle } from "../newsletter/Bottle";
 import { SubscribeForm } from "../newsletter/SubscribeForm";
 import { Lamp } from "../site/drawings";
+import { JsonLd } from "../site/JsonLd";
 import { PageBands, PageTop } from "../site/PageTop";
 import { Tags } from "./Tags";
 import "./reading.css";
@@ -41,6 +43,9 @@ export function EntryPage({
 
   return (
     <PageBands>
+      <JsonLd
+        data={{ "@type": "BlogPosting", headline: title, author: PERSON, ...(date ? { datePublished: date } : {}) }}
+      />
       <PageTop
         low
         title={title}

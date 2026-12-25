@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import { getReader } from "../../../lib/keystatic-reader";
 import { newestFirst } from "../../../lib/site/entries";
 import { EntryList } from "../../../components/reading/EntryList";
 import { NoticeBoard } from "../../../components/site/drawings";
 import { PageBands, PageTop } from "../../../components/site/PageTop";
+
+export const metadata: Metadata = {
+  title: "Blog",
+  description: "Notes on testing, releases and keeping things running.",
+};
 
 export default async function BlogPage() {
   const posts = newestFirst(await getReader().collections.blog.all());
