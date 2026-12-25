@@ -20,6 +20,9 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Changed
 
+- The Cognito sign-in page looks like the site's own: the red door with its light, a white
+  card for the form, and day or night by the browser's setting. The tab icon is the home
+  page's lighthouse (#777).
 - CI runs the web checks, the Python tests and the browser tests at the same time instead
   of one after another (#733).
 - The docs no longer plan CI around 2,000 free minutes a month: GitHub charges a public
