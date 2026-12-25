@@ -103,6 +103,17 @@ resource "vercel_dns_record" "zoho_verification" {
   ttl     = 1800
 }
 
+# Google Search Console ownership of the whole domain (#737). Kept after verifying:
+# Google rechecks it, and removing it ends the access.
+resource "vercel_dns_record" "google_verification" {
+  team_id = local.vercel_team_id
+  domain  = vercel_project_domain.custom.domain
+  name    = ""
+  type    = "TXT"
+  value   = "google-site-verification=8ZqkcvrWKYBpHLAkv1YYEnacWSYSEQta8hcRnjWKfFw"
+  ttl     = 1800
+}
+
 # Zoho Mail receives the domain's mail (#403). Keyed by priority, so an instance's
 # address stays the same if a host name changes. Don't add another apex MX:
 # receivers would split mail between providers.
