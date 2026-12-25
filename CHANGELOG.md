@@ -9,6 +9,13 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Added
 
+- A DNS record that proves to Google Search Console who owns the domain, so the sitemap
+  can be submitted there (#737).
+
+## [1.20.0] - 2026-12-25
+
+### Added
+
 - A link to the site shows a picture of the harbour, with the page's own title, when
   it is shared (#737).
 - A sitemap, one official address per page and structured data for search engines
