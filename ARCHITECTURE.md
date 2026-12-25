@@ -142,22 +142,22 @@ besides WireGuard's UDP 51820. Design:
   a CA the owner keeps offline (`infra/prod/account/vpn-ca.pem` is the public
   half).
 - `infra/vpn/` holds the Oracle stack (VM, VCN, Bastion), the cloud-init
-  template, `vpn-agent` (Python, tests in the CI `test` job) and the signing
+  template, `vpn-agent` (Python, tests in the CI `python` job) and the signing
   and deploy scripts. It has no Oracle credential in CI and is planned and
   applied only locally; `terraform.yml` ignores `infra/vpn/**`.
 
 ## CI/CD
 
 `.github/workflows/deploy.yml`: `changes` job on push (whether `lambda/`
-changed) → one `test` job (Trivy, lint, Vitest, pytest, Linux Playwright;
+changed) → `web` (Trivy, lint, Vitest), `python` (pytest) and `e2e` (Linux Playwright)
+at the same time → `test`, the gate that needs all three (all four are
 skipped on a `dev` push that does not touch `lambda/`, and on docs-only PRs)
 → `deploy` job (on `dev`, build and sign the image in GHCR; on every branch,
 verify its signature, copy it to that account's ECR, `update-function-code`)
 → `release` job (main-only: auto-version from Conventional Commits, updates
 `CHANGELOG.md`, creates GitHub Release, opens changelog-sync PR to `dev`). Windows and macOS
 Playwright run only on PRs into `main`; `promotion-guard.yml` checks every
-promotion PR. The single `test` job dates from when the repo was private and
-limited to 2,000 Actions minutes a month (#320); a public repo's runs are free.
+promotion PR.
 Vercel's own git integration deploys the app independently of GitHub
 Actions.
 
