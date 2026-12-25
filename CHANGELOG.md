@@ -20,6 +20,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Changed
 
+- The emails about access to the tools look like the site: its colours, a stack of
+  containers on the quay and a yellow card for each tool. They also fit a phone (#777).
 - CI runs the web checks, the Python tests and the browser tests at the same time instead
   of one after another (#733).
 - The docs no longer plan CI around 2,000 free minutes a month: GitHub charges a public
