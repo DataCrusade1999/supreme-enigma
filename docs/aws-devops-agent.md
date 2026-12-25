@@ -32,8 +32,7 @@ day-to-day; the MCP tools here are for driving it from Claude Code instead.
 
 ## What it's used for here
 
-- **Release readiness review** — analyze the diff between `dev` and `main`
-  before promoting, or a specific PR, for policy compliance, IAM blast
+- **Release readiness review** — analyze a promotion, or a specific PR, for policy compliance, IAM blast
   radius, dependency breakage, cross-repo impact. Reviews are billed, so
   they run only on `dev → stage` promotions, PRs with a significant infra
   change, and `stage → main` promotions carrying unreviewed commits (#392;
@@ -64,18 +63,14 @@ day-to-day; the MCP tools here are for driving it from Claude Code instead.
 - **Poll `get_task` on a ~30s cadence** until `status` is one of `COMPLETED`,
   `FAILED`, `CANCELED`, `TIMED_OUT`, then call `get_release_readiness_report`
   with the `executionId` for the actual findings.
-- **On a PR, the verdict and the findings live in two different places.** The
-  approve/reject verdict is a **commit status** (`gh api
-  repos/<owner>/<repo>/commits/<sha>/status`, not `.../check-runs`); the
-  findings are **inline review comments** (`gh api --paginate
-  repos/<owner>/<repo>/pulls/<N>/comments` — `--paginate` matters, the REST
-  default is 30 per page and a truncated read hides later findings). `gh pr
-  view <N> --json
-  reviews,comments` shows neither usefully — it returns the review summary body,
-  which is routinely empty, plus issue-level comments. The two are independent:
-  the agent approved #83 and filed a correctness bug on it in the same run, so
-  a green verdict never means "no findings". Check both before merging; missing
-  this is what let #83 merge with a known bug, fixed after the fact in #84.
+- **On a private repo, the verdict and the findings live in two different
+  places**, and neither shows in `gh pr view`. The verdict is a commit status
+  (`gh api repos/<owner>/<repo>/commits/<sha>/status`); the findings are inline
+  review comments (`gh api --paginate repos/<owner>/<repo>/pulls/<N>/comments`).
+  An approval doesn't mean there are no findings: #83 was approved with a
+  correctness bug filed in the same run, and merged with it. While this repo is
+  public there is neither, only the report: read its `risks` as well as its
+  `recommendedAction`.
 - **`list_recommendations` starts empty.** Proactive recommendations only
   populate after the agent has run investigations/reviews over time — an
   empty result on a freshly created space is expected, not a misconfiguration.
@@ -91,11 +86,11 @@ Manual-dispatch workflow that runs the agent's UI release testing against the
 `stage` deployment and reports the verdict as a GitHub Check Run.
 
 ```bash
-gh workflow run release-tests.yml --ref dev   -f test_requirement="verify the home/about/projects nav and the resume page"
+gh workflow run release-tests.yml --ref stage -f test_requirement="verify the home/about/projects nav and the resume page"
 ```
 
-Use `--ref dev` until the file has been promoted to `stage`/`main` — the run
-tests the stage URL either way (that comes from the test profile, not the ref).
+The run tests the stage URL whatever the ref (that comes from the test profile).
+The Check Run lands on the ref's head commit, so use `stage`.
 
 **The action name in the AWS docs is wrong.** The prose says
 `aws-actions/devops-agent-release-testing@v1`; that repo 404s. The real action
@@ -165,52 +160,13 @@ viewport testing.
 
 Gotchas:
 
-- **`workflow_dispatch` only lists branches where the file already exists**, and
-  the Check Run lands on that branch's HEAD SHA. The file lands on `dev` first,
-  so until it is promoted you must dispatch `--ref dev` — the run still tests
-  the *stage* URL (that's baked into the test profile, not the workflow), but
-  the check attaches to a `dev` commit. Promote through `dev → stage → main` as
-  usual and this resolves itself.
 - **The agent performs real writes** (POST/PUT/DELETE) while exploring. Against
   stage that means real uploads to `portfolio-data-stage-792682047320` and real
   `bgm-looper-processor-stage` invocations, in stage's account. Objects expire after 1 day, so the
   cost is bounded but not zero.
-- **`/tools/bgm-looper` is not reachable by the agent.** The Vercel bypass gets
-  it past Vercel Authentication, but `web/lib/route-gate.ts` gates the tool,
-  `/api/looper`, and `/keystatic` behind the Cognito sign-in independently. Scope
+- **`/tools/bgm-looper` is not reachable by the agent.** `web/lib/route-gate.ts`
+  gates `/tools`, its API routes and `/keystatic` behind the Cognito sign-in. Scope
   `test_requirement` to the public portfolio pages; the agent cannot complete a
   Google, email-code or passkey sign-in.
 - The profileless path (`target-url` + `agent-type: ui` inputs, no profile) is
   in the action's `action.yml` but undocumented by AWS — treat it as a fallback.
-
-## Sample review: `dev` → `main` (2026-08-06)
-
-First real run, reviewing 29 commits (Next.js 15→16 upgrade, CI/CD refactor,
-ECR lifecycle tightening, doc additions). Static-only, no PR needed — took
-~5 min end to end.
-
-**Verdict:** Deploy with Caution. Three low-severity findings, all
-verification gaps rather than confirmed bugs:
-
-1. **Dependency compatibility unverified** — `@keystatic/next` (`^5.0.4`) and
-   `next-mdx-remote` (`^6.0.0`) weren't co-bumped with `next` (`^16.0.0`); if
-   either declares a `next<16` peer dep, Keystatic/MDX could break at
-   install or runtime. Fix: run `npm run build` locally, load `/keystatic`
-   and `/blog/hello-world` before merging.
-2. **New ESLint flat-config not covered by CI** — `eslint.config.mjs`'s new
-   `eslint-config-next@16` subpath-import pattern is untested by CI, since
-   the `test` job runs `npm test` but not `npm run lint`. Fix: run
-   `npm run lint` locally; consider adding a lint step to CI.
-3. **`release` job can run even if the `changes` job fails** — a failed
-   `changes` job makes `deploy` show `skipped` (not `failed`), which
-   satisfies `release`'s current non-failure check. Low likelihood
-   (`actions/checkout` rarely fails), but `deploy.yml`'s `release` condition
-   could add `needs.changes.result == 'success' || 'skipped'` for certainty.
-
-Confirmed correct (no issues raised): the `middleware.ts`→`proxy.ts` rename,
-the CI `changes`-job path-filter logic itself, and the ECR keep-5→keep-1
-retention change (doesn't threaten in-use images).
-
-Full report (with file/line evidence and monitoring runbook) is in the
-Agent Space journal — `execution_id: c51c75a5-48da-5875-870d-6cc9424e8206`,
-retrievable via `get_release_readiness_report`.

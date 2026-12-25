@@ -9,6 +9,36 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Added
 
+- Pull requests that change the site come with a picture of every page, by day and by
+  night (#733).
+- A pull request into `dev` that changes production's app stack shows its production plan,
+  instead of only the later one into `main` (#733).
+- Pull requests that touch the VPN server's Terraform are linted, validated and tested
+  without credentials, including the size limit on the server's setup data (#733).
+- A workflow that runs chosen web checks on any branch, and one browser test many times
+  on Linux, Windows or macOS (#733).
+
+### Changed
+
+- The emails about access to the tools look like the site: its colours, a stack of
+  containers on the quay and a yellow card for each tool. They also fit a phone (#777).
+- The emails that say a tool is open to you celebrate: a line of signal flags and a
+  "You're in" tab on the card (#783).
+- The command bar (Ctrl+K) has the site's look instead of a terminal's: every page and tool
+  by name, in groups, each with its drawing. It opens on `/` too, and is a sheet at the
+  bottom of the screen on a phone (#778).
+- CI runs the web checks, the Python tests and the browser tests at the same time instead
+  of one after another (#733).
+- The docs no longer plan CI around 2,000 free minutes a month: GitHub charges a public
+  repo nothing for standard runners (#733).
+- The Cognito sign-in page looks like the site's own: the red door with its light, a white
+  card for the form, and day or night by the browser's setting. The tab icon is the home
+  page's lighthouse (#777).
+
+## [1.21.0] - 2026-12-25
+
+### Added
+
 - A DNS record that proves to Google Search Console who owns the domain, so the sitemap
   can be submitted there (#737).
 

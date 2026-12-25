@@ -19,8 +19,7 @@ const files = ["app", "components", "lib", "content", ".storybook"]
     readdirSync(join(WEB, folder), { recursive: true, encoding: "utf8" }).map((file) => join(folder, file)),
   )
   .filter((file) => /\.(tsx?|css)$/.test(file))
-  // This file, and the emails, which have a look of their own.
-  .filter((file) => !["old-styles.test.ts", "access-mail-layout.ts"].includes(file.split(sep).at(-1)!));
+  .filter((file) => file.split(sep).at(-1) !== "old-styles.test.ts");
 
 it("nothing uses the styles from before riso-tape", () => {
   const found = files.flatMap((file) =>
