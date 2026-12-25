@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 const BUTTONDOWN_API_BASE = "https://api.buttondown.com/v1";
 
 function getApiKey(): string {
@@ -102,6 +104,11 @@ export async function listEmailSlugs(): Promise<Set<string>> {
   return slugs;
 }
 
+/** How long one idempotency key is reused. Buttondown answers a key it knows with
+ * the earlier response, maybe a failure, so a later retry needs a new one. */
+const KEY_WINDOW_MS = 10 * 60 * 1000;
+
+/** `in_progress`: another request is sending this issue right now. */
 export async function sendIssue({
   slug,
   subject,
@@ -110,21 +117,31 @@ export async function sendIssue({
   slug: string;
   subject: string;
   body: string;
-}): Promise<void> {
+}): Promise<"sent" | "in_progress"> {
+  const payload = JSON.stringify({
+    subject,
+    slug,
+    body,
+    status: "about_to_send",
+  });
+  // Buttondown runs only one request per key, so two servers sending the same
+  // content at once send it once (#131).
+  const key = createHash("sha256")
+    .update(`${Math.floor(Date.now() / KEY_WINDOW_MS)} ${payload}`)
+    .digest("hex");
   const res = await fetch(`${BUTTONDOWN_API_BASE}/emails`, {
     method: "POST",
     headers: {
       ...headers(),
       "X-Buttondown-Live-Dangerously": "true",
+      "X-Idempotency-Key": key,
     },
-    body: JSON.stringify({
-      subject,
-      slug,
-      body,
-      status: "about_to_send",
-    }),
+    body: payload,
   });
   if (res.status !== 201) {
-    throw new Error(`Buttondown send failed: ${res.status} ${await res.text()}`);
+    const text = await res.text();
+    if (res.status === 409 && text.includes("idempotency_key_in_use")) return "in_progress";
+    throw new Error(`Buttondown send failed: ${res.status} ${text}`);
   }
+  return "sent";
 }

@@ -25,6 +25,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 - Money Planner's empty number fields no longer look as if they say 0 or 1 (#719).
 - The home page arrives with the right header, instead of the browser having to build
   the page twice (#741).
+- Two identical newsletter sends that reach different servers at once go out as one
+  (#131).
 
 ### Changed
 
