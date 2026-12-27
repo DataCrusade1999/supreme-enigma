@@ -17,10 +17,12 @@ RUN rm -rf /usr/local/lib/node_modules /opt/yarn-* \
       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg && \
     install -d -o node -g node /data
 COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
+# The compiled project is the app, with no tsconfig.json: Strapi's commands (export, import)
+# would see it and compile the TypeScript again, on the server, each time.
+COPY --from=build /app/dist ./
 COPY --from=build /app/database ./database
 COPY --from=build --chown=node:node /app/public ./public
-COPY --from=build /app/package.json /app/tsconfig.json /app/favicon.png ./
+COPY --from=build /app/package.json /app/favicon.png ./
 # Not named after the build key, because scanners take any *_KEY for a secret.
 ARG BUILD_ID
 ENV NODE_ENV=production STRAPI_TELEMETRY_DISABLED=true DATABASE_FILENAME=/data/cms.db BUILD_ID=$BUILD_ID
