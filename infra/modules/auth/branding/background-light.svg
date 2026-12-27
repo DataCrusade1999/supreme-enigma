@@ -14,10 +14,9 @@
 <g clip-path="url(#room)">
 <circle cx="1040" cy="467" r="62" fill="#00695c" stroke="#ffffff" stroke-width="3.5"/>
 <g transform="rotate(16 1040 467)">
-<ellipse cx="1040" cy="467" rx="0" ry="62" fill="none" stroke="#ffffff" stroke-width="3.5"/>
 <ellipse cx="1040" cy="467" rx="24" ry="62" fill="none" stroke="#ffffff" stroke-width="3.5"/>
 <ellipse cx="1040" cy="467" rx="46" ry="62" fill="none" stroke="#ffffff" stroke-width="3.5"/>
-<path fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" d="M978 467H1102M986 437H1094M986 497H1094"/>
+<path fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" d="M1040 405V529M978 467H1102M986 437H1094M986 497H1094"/>
 </g>
 <rect x="940" y="469" width="34" height="27" fill="#ff4326" stroke="#0a0a0f" stroke-width="1.5"/>
 <rect x="944" y="479" width="15" height="6" fill="#ffffff"/>

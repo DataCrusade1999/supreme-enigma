@@ -18,6 +18,7 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Fixed
 
+- The globe behind the door on the Cognito sign-in page has its middle line (#794).
 - The chain on the door of the access-requested page has links that look like links (#816).
 
 ### Security
