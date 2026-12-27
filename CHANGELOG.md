@@ -7,6 +7,12 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Added
+
+- A bare Strapi project in `cms/`, the start of the CMS, and a workflow that builds its
+  image once on `dev`, scans, runs and signs it, and promotes the same image to `stage`
+  and `main`. No server runs it yet (#798).
+
 ## [1.22.0] - 2026-12-25
 
 ### Added

@@ -21,7 +21,7 @@ status() { curl -s -o /dev/null -w '%{http_code}' -m 10 "$@" || true; }
 
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -rf "$logs"' EXIT
 
-# One container per missing secret, all at once: each has to stop by itself, naming it.
+# One container per missing secret, all at once: each has to stop by itself.
 declare -A pids
 for missing in "${secrets[@]}"; do
   args=()
@@ -45,6 +45,10 @@ done
 check "it is healthy" 204 "$(status "$base/_health")"
 check "/api/version says which build it is" "{\"build\":\"$key\"}" "$(curl -s -m 10 "$base/api/version" || true)"
 check "it does not run as root" 1000 "$(docker exec "$name" id -u || true)"
+# The copy to dev and stage depends on it, and it loads parts of Strapi that serving doesn't.
+exported=0; docker exec "$name" node_modules/.bin/strapi export --no-encrypt -f /tmp/export >"$logs/export" 2>&1 || exported=$?
+check "content can be exported" 0 "$exported"
+[ "$exported" -eq 0 ] || tail -20 "$logs/export"
 check "the admin panel is in the image" 200 "$(status "$base/admin")"
 
 refused() { # <what> <curl arguments...>

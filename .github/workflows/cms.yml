@@ -45,23 +45,13 @@ jobs:
         with:
           persist-credentials: false
 
-      # TEMPORARY: makes the first lockfile. Removed before review.
-      - name: Make the lockfile
-        if: hashFiles('cms/package-lock.json') == ''
-        working-directory: cms
-        run: npx -y npm@11 install --package-lock-only --ignore-scripts --no-audit --no-fund --before "$(date -u -d '7 days ago' +%FT%TZ)"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: lockfile
-          path: cms/package-lock.json
-
       - name: Build the image
         run: |
           KEY=$(bash .github/scripts/cms-build-key.sh HEAD)
           echo "KEY=$KEY" >> "$GITHUB_ENV"
           # The key is a label too, so the signature covers which key this is for.
           docker build --provenance=false --sbom=false \
-            --build-arg "BUILD_KEY=$KEY" \
+            --build-arg "BUILD_ID=$KEY" \
             --label "build-key=$KEY" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             -t "$IMAGE:unsigned-$KEY" cms
