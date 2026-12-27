@@ -39,8 +39,9 @@ AVD-AWS-0015
 # react-router: slow matching of a crafted path. It runs only in the admin panel, in the
 # owner's own browser, over the VPN. domutils: slow reading of a crafted RSS feed. It comes
 # with html-webpack-plugin, which reads no feeds. cms/Dockerfile leaves both out of the
-# image. web/ uses neither; if it ever does, this file hides them there too, so check
-# again then, and at each Strapi update. Accepted 2026-12-27 (#798).
+# image, and cms.yml scans the image without this file. web/ uses neither; if it ever
+# does, this file hides them there too, so check again then, and at each Strapi update.
+# Accepted 2026-12-27 (#798).
 CVE-2026-139998
 CVE-2026-145164
 CVE-2026-145165

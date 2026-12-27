@@ -7,16 +7,14 @@ name: CMS image
 on:
   push:
     branches: [dev, stage, main]
-    paths:
-      - "cms/**"
-      - ".github/workflows/cms.yml"
-  pull_request:
-    branches: [dev]
-    paths:
+    paths: &paths
       - "cms/**"
       - ".github/workflows/cms.yml"
       - ".github/scripts/cms-build-key.sh"
       - ".github/scripts/install-cosign.sh"
+  pull_request:
+    branches: [dev]
+    paths: *paths
 
 permissions: {}
 
@@ -29,6 +27,11 @@ env:
   IMAGE: ghcr.io/datacrusade1999/bgm-looper-cms
   # The identity cosign puts in a signature, up to the branch's name.
   SIGNER: ${{ github.server_url }}/${{ github.repository }}/.github/workflows/cms.yml@refs/heads/
+
+# Named, because only then does a failure in the middle of a pipe fail the step.
+defaults:
+  run:
+    shell: bash
 
 jobs:
   # Packages' install scripts run in here, so this job can't write anywhere. On dev it
@@ -58,6 +61,16 @@ jobs:
 
       - name: Run it
         run: bash cms/scripts/smoke.sh "$IMAGE:unsigned-$KEY" "$KEY"
+
+      # .trivyignore excuses packages in the lockfile that the image is built without.
+      - name: Scan without the repo's exceptions
+        if: "!cancelled()"
+        run: rm .trivyignore
+
+      # Installed only by the jobs after a merge, so a bad checksum has to show here.
+      - name: Check cosign's download
+        if: "!cancelled() && github.event_name == 'pull_request'"
+        run: bash .github/scripts/install-cosign.sh
 
       - name: Scan it
         if: "!cancelled() && env.KEY != ''"

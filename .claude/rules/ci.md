@@ -18,7 +18,7 @@ The branch model, the CI-minutes rules and the merge rules live in the root `CLA
 - **The CMS image has its own workflow, `cms.yml` (#798)**, on the Lambda image's model: built once on `dev`, a build key (`cms-build-key.sh`: the `cms/` tree and `cms.yml`), the key's tag written last, a signature per branch passed. `release` never waits for it. What differs:
   - **`cms.yml`'s name is part of the signing identity** that the promotion checks and the CMS servers will check. Renaming the file makes every signed image unusable.
   - **Packages' install scripts run only in `build`**, which has a read-only token. `publish` gets the finished image as an artifact and is the job that can write to GHCR and sign.
-  - **`build` runs the image** (`cms/scripts/smoke.sh`) before anything is pushed: it must refuse to start without each of its secrets, report its build key at `/api/version`, and refuse the API without a token.
+  - **`build` runs the image** (`cms/scripts/smoke.sh`) before anything is pushed: it must refuse to start without each of its secrets, report its build key at `/api/version`, refuse the API without a token, and be able to export content.
   - **`promote` waits up to 30 minutes** for the earlier branch's signature instead of failing at once. It only runs on a push to `stage` or `main`.
   - **`tag` moves the branch's tag to the image of the branch's head**, not of its own run, one at a time, so an older run that finishes late can't put an old image back.
   - `cosign`'s version is pinned in `.github/scripts/install-cosign.sh`; keep it the same as `deploy.yml`'s.

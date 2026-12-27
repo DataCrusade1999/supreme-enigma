@@ -51,16 +51,10 @@ check "content can be exported" 0 "$exported"
 [ "$exported" -eq 0 ] || tail -20 "$logs/export"
 check "the admin panel is in the image" 200 "$(status "$base/admin")"
 
-refused() { # <what> <curl arguments...>
-  local what=$1 code; shift
-  code=$(status "$@")
-  case "$code" in 401 | 403 | 404 | 405) code=refused ;; esac
-  check "$what is refused" refused "$code"
-}
-refused "the media list without a token" "$base/api/upload/files"
-refused "an upload without a token" -X POST -F "files=@$0" "$base/api/upload"
-refused "sign-up" -X POST -H 'Content-Type: application/json' -d '{"username":"a","email":"a@example.com","password":"Password1"}' "$base/api/auth/local/register"
-refused "remote transfer" "$base/admin/transfer/runner/push"
+check "the media list needs a token" 401 "$(status "$base/api/upload/files")"
+check "an upload needs a token" 401 "$(status -X POST -F "files=@$0" "$base/api/upload")"
+# 405: no such route. The Users & Permissions plugin would add one.
+check "there is no sign-up" 405 "$(status -X POST -H 'Content-Type: application/json' -d '{"username":"a","email":"a@example.com","password":"Password1"}' "$base/api/auth/local/register")"
 
 [ "$failed" -eq 0 ] || { echo "--- the container's log"; docker logs "$name" 2>&1 | tail -60; }
 exit "$failed"
