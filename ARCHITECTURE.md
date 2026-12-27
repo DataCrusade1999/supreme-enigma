@@ -76,6 +76,10 @@ own resume.
   its own bucket
 - A Cognito user pool, a Verified Permissions policy store and the
   `site-access-grants` DynamoDB table
+- The `bgm-looper-access-admin` Lambda (Python, 256 MB), which makes every change to
+  the pool's users and to grants for the Access page, and only for a caller whose ID token
+  Verified Permissions allows `access:manage` (#493). It runs only when that page is used,
+  well inside Lambda's always-free requests
 - Two OIDC identity providers (`token.actions.githubusercontent.com` and
   `oidc.vercel.com/<team slug>`) and federated roles. **No IAM users
   and no long-lived access keys anywhere** — both replaced permanent key

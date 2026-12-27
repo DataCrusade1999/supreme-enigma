@@ -155,7 +155,7 @@ There is no one-command rollback. In order of preference:
    `stage` to `main` as above. Slower, but it is the only path that keeps all
    three branches consistent.
 3. **Lambda** — revert on `dev` and promote. If `deploy.yml` is also back to
-   what it was, the old image is still in GHCR and nothing is rebuilt. Within a
+   what it was and the old image is among the 10 GHCR keeps, nothing is rebuilt. Within a
    day of the bad deploy the job stops at the ECR copy; see
    [stale-lambda-recovery.md](stale-lambda-recovery.md#the-image-is-in-ecr-but-is-not-the-newest).
 

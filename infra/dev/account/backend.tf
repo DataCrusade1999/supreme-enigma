@@ -19,6 +19,11 @@ terraform {
       source  = "vercel/vercel"
       version = "~> 5.15"
     }
+    # Used by modules/access-admin (the function's zip).
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2.7"
+    }
     # Used by modules/auth (the owner user's random_password).
     random = {
       source  = "hashicorp/random"

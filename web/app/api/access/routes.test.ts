@@ -9,17 +9,16 @@ vi.mock("@/lib/access-admin", async (importOriginal) => ({
   dismiss: vi.fn(),
   grantAction: vi.fn(),
   revokeGrant: vi.fn(),
+  markWelcomed: vi.fn(),
 }));
 vi.mock("@/lib/access-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/access-api")>()),
   actingEmail: vi.fn(async () => "owner@example.com"),
 }));
 vi.mock("@/lib/access-mail", () => ({ sendWelcome: vi.fn(), sendUpdate: vi.fn(), sendEnded: vi.fn() }));
-const marker = vi.hoisted(() => ({ wasWelcomed: vi.fn(), markWelcomed: vi.fn() }));
-vi.mock("@/lib/authz/grants", () => ({ getGrantStore: vi.fn(() => marker) }));
 import { sendEnded, sendUpdate, sendWelcome } from "@/lib/access-mail";
 
-import { AccessError, approve, dismiss, grantAction, listUsers, removeMember, revokeGrant } from "@/lib/access-admin";
+import { AccessError, approve, dismiss, grantAction, listUsers, markWelcomed, removeMember, revokeGrant } from "@/lib/access-admin";
 import { GET as users } from "./users/route";
 import { POST as approveRoute } from "./members/route";
 import { DELETE as removeRoute } from "./members/[sub]/route";
@@ -37,8 +36,7 @@ beforeEach(() => {
   vi.mocked(sendWelcome).mockResolvedValue(null);
   vi.mocked(sendUpdate).mockResolvedValue(null);
   vi.mocked(sendEnded).mockResolvedValue(null);
-  marker.wasWelcomed.mockResolvedValue(false);
-  marker.markWelcomed.mockResolvedValue(undefined);
+  vi.mocked(markWelcomed).mockResolvedValue(undefined);
 });
 
 describe("/api/access", () => {
@@ -67,7 +65,7 @@ describe("/api/access", () => {
   });
 
   it("PUT grants validates, applies defaults and grants", async () => {
-    vi.mocked(grantAction).mockResolvedValue({ user, grant: { expiresAt: 99 } as never, opensTool: true });
+    vi.mocked(grantAction).mockResolvedValue({ user, grant: { expiresAt: 99 } as never, opensTool: true, welcomed: false });
     const res = await grantRoute(json({ sub: "u1", action: "newsdesk:ask" }));
     expect(res.status).toBe(200);
     // The Access page shows the saved grant without waiting for a reload (#526).
@@ -78,14 +76,14 @@ describe("/api/access", () => {
   });
 
   it("PUT grants for a time-only key needs no limit and passes none", async () => {
-    vi.mocked(grantAction).mockResolvedValue({ user, grant: { action: "moneyplanner:use", expiresAt: 99 } as never, opensTool: true });
+    vi.mocked(grantAction).mockResolvedValue({ user, grant: { action: "moneyplanner:use", expiresAt: 99 } as never, opensTool: true, welcomed: false });
     const res = await grantRoute(json({ sub: "u1", action: "moneyplanner:use" }));
     expect(res.status).toBe(200);
     expect(vi.mocked(grantAction).mock.calls[0][0]).not.toHaveProperty("limit");
   });
 
   it("PUT grants drops a limit sent for a time-only key", async () => {
-    vi.mocked(grantAction).mockResolvedValue({ user, grant: { action: "moneyplanner:use", expiresAt: 99 } as never, opensTool: true });
+    vi.mocked(grantAction).mockResolvedValue({ user, grant: { action: "moneyplanner:use", expiresAt: 99 } as never, opensTool: true, welcomed: false });
     await grantRoute(json({ sub: "u1", action: "moneyplanner:use", limit: 5 }));
     expect(vi.mocked(grantAction).mock.calls[0][0]).not.toHaveProperty("limit");
   });
@@ -149,37 +147,36 @@ describe("/api/access emails", () => {
   });
 
   it("the first grant sends the welcome, then marks the member welcomed", async () => {
-    vi.mocked(grantAction).mockResolvedValue({ user, grant: ask, opensTool: true });
+    vi.mocked(grantAction).mockResolvedValue({ user, grant: ask, opensTool: true, welcomed: false });
     const res = await grantFor();
     expect(await res.json()).toEqual({ ok: true, grant: ask });
     expect(sendWelcome).toHaveBeenCalledWith(user, ask);
-    expect(marker.markWelcomed).toHaveBeenCalledWith("u1", expect.any(Number));
+    expect(markWelcomed).toHaveBeenCalledWith("u1");
     expect(sendUpdate).not.toHaveBeenCalled();
   });
 
   it("a failed welcome is reported and the member is not marked", async () => {
-    vi.mocked(grantAction).mockResolvedValue({ user, grant: ask, opensTool: true });
+    vi.mocked(grantAction).mockResolvedValue({ user, grant: ask, opensTool: true, welcomed: false });
     vi.mocked(sendWelcome).mockResolvedValue("MessageRejected: Email address is not verified.");
     const res = await grantFor();
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, grant: ask, emailError: "MessageRejected: Email address is not verified." });
-    expect(marker.markWelcomed).not.toHaveBeenCalled();
+    expect(markWelcomed).not.toHaveBeenCalled();
   });
 
   it("a welcome that throws still answers 200 with the error", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.mocked(grantAction).mockResolvedValue({ user, grant: ask, opensTool: true });
+    vi.mocked(grantAction).mockResolvedValue({ user, grant: ask, opensTool: true, welcomed: false });
     vi.mocked(sendWelcome).mockRejectedValue(new Error("boom"));
     const res = await grantFor();
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, grant: ask, emailError: "Error: boom" });
-    expect(marker.markWelcomed).not.toHaveBeenCalled();
+    expect(markWelcomed).not.toHaveBeenCalled();
   });
 
   it("an update that throws still answers 200 with the error", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    marker.wasWelcomed.mockResolvedValue(true);
-    vi.mocked(grantAction).mockResolvedValue({ user, grant: ask, opensTool: false });
+    vi.mocked(grantAction).mockResolvedValue({ user, grant: ask, opensTool: false, welcomed: true });
     vi.mocked(sendUpdate).mockRejectedValue(new Error("boom"));
     const res = await grantFor();
     expect(res.status).toBe(200);
@@ -187,29 +184,17 @@ describe("/api/access emails", () => {
   });
 
   it.each([true, false])("a welcomed member gets an update with opensTool %s", async (opensTool) => {
-    marker.wasWelcomed.mockResolvedValue(true);
-    vi.mocked(grantAction).mockResolvedValue({ user, grant: ask, opensTool });
+    vi.mocked(grantAction).mockResolvedValue({ user, grant: ask, opensTool, welcomed: true });
     await grantFor();
     expect(sendUpdate).toHaveBeenCalledWith(user, ask, opensTool);
     expect(sendWelcome).not.toHaveBeenCalled();
-    expect(marker.markWelcomed).not.toHaveBeenCalled();
-  });
-
-  it("answers 200 and sends the update when reading the marker throws", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    marker.wasWelcomed.mockRejectedValue(new Error("ProvisionedThroughputExceededException"));
-    vi.mocked(grantAction).mockResolvedValue({ user, grant: ask, opensTool: true });
-    const res = await grantFor();
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, grant: ask });
-    expect(sendUpdate).toHaveBeenCalledWith(user, ask, true);
-    expect(sendWelcome).not.toHaveBeenCalled();
+    expect(markWelcomed).not.toHaveBeenCalled();
   });
 
   it("answers 200 without an email error when writing the marker throws", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    marker.markWelcomed.mockRejectedValue(new Error("boom"));
-    vi.mocked(grantAction).mockResolvedValue({ user, grant: ask, opensTool: true });
+    vi.mocked(markWelcomed).mockRejectedValue(new Error("boom"));
+    vi.mocked(grantAction).mockResolvedValue({ user, grant: ask, opensTool: true, welcomed: false });
     const res = await grantFor();
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, grant: ask });

@@ -5,9 +5,11 @@ import {
   Float32BufferAttribute,
   MeshBasicMaterial,
   PlaneGeometry,
+  QuadraticBezierCurve3,
   Scene,
   SphereGeometry,
   TorusGeometry,
+  Vector3,
 } from "three";
 import { box, cylinder } from "../../home/harbour/shapes";
 import type { DoorState } from "../Door";
@@ -30,11 +32,32 @@ const OPEN: Record<DoorState, number> = { ajar: 1.1, chain: 0.62, shut: 0, locke
 /** An open door when the way in is under the mouse or the keyboard. */
 const INVITING = 1.6;
 
+/** The chain: its links, half a link's length and the wire's radius, and how far
+ * one link is from the next when they pull on each other. */
 const LINKS = 7;
+const HALF = 0.135;
+const WIRE = 0.026;
+const PITCH = 2 * (HALF - WIRE);
+/** Where it is fixed to the door, and to the frame. */
+const ON_DOOR = new Vector3(2 * W + 0.1, 2.95, 0);
+const ON_FRAME = new Vector3(W + FRAME / 2, 2.95, 0.3);
+const ALONG = new Vector3(1, 0, 0);
 const KNOB = [2 * W - 0.17, 1.98] as const;
 
 const knob = (r: number, z: number) => plain(new SphereGeometry(r, 16, 12).translate(...KNOB, z));
 const bulb = (r: number) => new SphereGeometry(r, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.1, 0);
+
+/** A link lying along x: a ring with its two halves pulled apart. */
+function link(thick: number) {
+  const round = 0.075;
+  const made = new TorusGeometry(round, thick, 6, 24);
+  const { position } = made.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    if (Math.abs(x) > 1e-6) position.setX(i, x + Math.sign(x) * (HALF - round));
+  }
+  return plain(made);
+}
 
 /** Flat shapes with four corners each, going round. */
 function quads(list: Point[][]) {
@@ -128,10 +151,20 @@ export function createDoor(state: DoorState): World {
     kit.flat(root, YELLOW, new BoxGeometry(2 * W, 0.05, 0.5).translate(0, 0.02, 0.35));
   }
 
+  // From a plate on the door's edge to one on the frame.
+  if (state === "chain") {
+    kit.add(door, "yellow", box(0.04, 0.36, 0.11, 2 * W + 0.02, 2.77, 0));
+    kit.add(root, "yellow", box(0.13, 0.36, 0.04, ON_FRAME.x, 2.77, 0.22));
+    for (const [part, at] of [[door, ON_DOOR], [root, ON_FRAME]] as const) {
+      kit.add(part, "yellow", plain(new SphereGeometry(0.055, 12, 8).translate(at.x, at.y, at.z)));
+      kit.outline(part, new SphereGeometry(0.068, 12, 8).translate(at.x, at.y, at.z));
+    }
+  }
   const chain = Array.from({ length: state === "chain" ? LINKS : 0 }, () => {
-    const link = kit.part();
-    kit.add(link, "black", plain(new TorusGeometry(0.12, 0.042, 6, 16).scale(1.45, 1, 1)));
-    return link;
+    const part = kit.part();
+    kit.add(part, "paper", link(WIRE));
+    kit.outline(part, link(WIRE + 0.013));
+    return part;
   });
 
   if (state === "locked") {
@@ -169,21 +202,22 @@ export function createDoor(state: DoorState): World {
       light.scale.x = Math.min(1, 0.02 + open * 0.62);
       turn?.(seconds, false);
 
-      // From the door's free edge to the frame, hanging a little.
-      const from = [
-        -W + Math.cos(open) * (2 * W - 0.12) + Math.sin(open) * 0.1,
-        0.32 + Math.sin(open) * (2 * W - 0.12),
-      ];
-      const end = [W + 0.12, 0.3];
-      chain.forEach((link, i) => {
-        const along = i / (LINKS - 1);
-        link.position.set(
-          from[0] + (end[0] - from[0]) * along,
-          2.95 - 0.3 * Math.sin(Math.PI * along),
-          from[1] + (end[1] - from[1]) * along,
-        );
-        link.rotation.set(i % 2 ? 1.3 : 0.2, Math.atan2(from[1] - end[1], end[0] - from[0]), 0);
-      });
+      if (chain.length > 0) {
+        door.updateMatrix();
+        const from = ON_DOOR.clone().applyMatrix4(door.matrix);
+        // It keeps its length, so it hangs lower the closer its ends are.
+        const apart = from.distanceTo(ON_FRAME);
+        const sag = Math.sqrt(0.375 * apart * Math.max(0, LINKS * PITCH - apart));
+        const middle = from.clone().lerp(ON_FRAME, 0.5).setY(from.y - 2 * sag);
+        const curve = new QuadraticBezierCurve3(from, middle, ON_FRAME);
+        chain.forEach((part, i) => {
+          const at = (i + 0.5) / LINKS;
+          part.position.copy(curve.getPointAt(at));
+          part.quaternion.setFromUnitVectors(ALONG, curve.getTangentAt(at));
+          // Every other link is turned a quarter, as they hook into each other.
+          part.rotateX(0.35 + (i % 2) * (Math.PI / 2));
+        });
+      }
       root.updateMatrixWorld();
     },
     aim(camera) {

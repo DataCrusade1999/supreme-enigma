@@ -9,6 +9,33 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Added
 
+- A monthly workflow that deletes the images in GHCR that are neither among the newest
+  10 nor in use, with their signatures (#802).
+
+### Changed
+
+- The Contact page shows hello@ashutosh-pandey.com (#813).
+
+### Fixed
+
+- The globe behind the door on the Cognito sign-in page has its middle line (#794).
+- The chain on the door of the access-requested page has links that look like links (#816).
+
+### Security
+
+- The site can no longer change users or grants by itself. The Access page calls a small
+  function that first checks the caller's sign-in belongs to an owner, so code in a preview
+  deployment can't approve people or give itself access (#493).
+- Other mail services are now asked to refuse mail that pretends to come from
+  ashutosh-pandey.com, instead of marking it as spam. Mail to the domain gets an MTA-STS
+  policy, in testing mode for now, and TLS failure reports (#590).
+- The CMS is on Strapi 5.68.0, which has security fixes of its own, and 14 of the 20 alerts
+  on its packages are fixed (#801).
+
+## [1.23.0] - 2026-12-27
+
+### Added
+
 - A bare Strapi project in `cms/`, the start of the CMS, and a workflow that builds its
   image once on `dev`, scans, runs and signs it, and promotes the same image to `stage`
   and `main`. No server runs it yet (#798).

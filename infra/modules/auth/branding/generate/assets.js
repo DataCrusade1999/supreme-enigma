@@ -78,7 +78,7 @@ function background(c) {
     }
     return `<path fill="url(#light)" opacity="${opacity}" d="${d.join('')}"/>`;
   };
-  const globe = [0, 24, 46].flatMap((rx) => [
+  const globe = [24, 46].flatMap((rx) => [
     `<ellipse cx="1040" cy="467" rx="${rx}" ry="62" fill="none" stroke="${PAPER}" stroke-width="3.5"/>`,
   ]);
   const box = (bx, by) => [
@@ -104,7 +104,7 @@ function background(c) {
     `<circle cx="1040" cy="467" r="62" fill="${GREEN}" stroke="${PAPER}" stroke-width="3.5"/>`,
     '<g transform="rotate(16 1040 467)">',
     ...globe,
-    line('M978 467H1102M986 437H1094M986 497H1094', 3.5, PAPER),
+    line('M1040 405V529M978 467H1102M986 437H1094M986 497H1094', 3.5, PAPER),
     '</g>',
     ...box(940, 469),
     ...box(1041, 443),
