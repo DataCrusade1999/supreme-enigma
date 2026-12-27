@@ -7,6 +7,11 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Added
+
+- A monthly workflow that lists the images in GHCR that are neither among the newest 10
+  nor in use. It deletes nothing yet (#802).
+
 ## [1.23.0] - 2026-12-27
 
 ### Added
