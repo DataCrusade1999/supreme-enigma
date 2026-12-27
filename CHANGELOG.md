@@ -9,6 +9,18 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Added
 
+- A bare Strapi project in `cms/`, the start of the CMS, and a workflow that builds its
+  image once on `dev`, scans, runs and signs it, and promotes the same image to `stage`
+  and `main`. No server runs it yet (#798).
+- What the CMS needs in each AWS account: an identity for its server, a private picture
+  bucket behind CloudFront's free plan, a 30-day limit on database backups, and an email
+  before a certificate expires (#803). `sign-vm-cert.sh` signs the CMS's certificates too
+  and now needs the certificate's name as its last argument.
+
+## [1.22.0] - 2026-12-25
+
+### Added
+
 - Pull requests that change the site come with a picture of every page, by day and by
   night (#733).
 - A pull request into `dev` that changes production's app stack shows its production plan,

@@ -39,7 +39,7 @@ resource "aws_sns_topic_policy" "budget_alerts" {
         Action    = "SNS:Publish"
         Resource  = aws_sns_topic.budget_alerts.arn
         Condition = {
-          ArnEquals = { "aws:SourceArn" = aws_cloudwatch_event_rule.parameter_changes.arn }
+          ArnEquals = { "aws:SourceArn" = [aws_cloudwatch_event_rule.parameter_changes.arn, module.cms_identity.expiry_rule_arn] }
         }
       }
     ]
