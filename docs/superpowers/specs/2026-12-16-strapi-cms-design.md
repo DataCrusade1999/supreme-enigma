@@ -1,6 +1,6 @@
 # Self-hosted Strapi CMS on Oracle Cloud Always Free — design
 
-Issue: #671 (epic). Written 2026-12-16. Parked until #672 (the site rebuilt on riso-tape) lands.
+Issue: #671 (epic). Written 2026-12-16, corrected 2026-12-27 when the work started (#798). #672, the site rebuilt on riso-tape, has landed.
 
 Decisions marked **(owner)** were made by the owner in the conversation on 2026-12-16. Decisions marked **(call)** were made while writing this and stand unless the owner overrides them.
 
@@ -8,7 +8,7 @@ Decisions marked **(owner)** were made by the owner in the conversation on 2026-
 
 Text on ashutosh-pandey.com is written into the code today: page copy sits in page components and `web/content/projects.ts`, and the blog and newsletter live in Keystatic (git-backed). The owner wants the split larger sites use: editorial content in a CMS, and interface text (buttons, labels, error messages) in one file in the code. Editing copy or writing a post should not need a code change.
 
-The owner wants Strapi itself (owner), self-hosted, at no new cost beyond a few cents of S3, with security as the first priority (owner). The local machine is slow, so builds run on GitHub Actions (owner).
+The owner wants Strapi itself (owner), self-hosted, for a few cents a month from AWS at most and nothing from anyone else (owner, 2026-12-27), with security as the first priority (owner). The local machine is slow, so builds run on GitHub Actions (owner).
 
 ## Goals
 
@@ -40,7 +40,7 @@ These would make it a failure even if it works:
 - Prod running an image that did not pass through dev and stage, or one whose signatures were not checked.
 - A public site that fails or goes blank because Strapi is down.
 - Draft content served to anyone but the signed-in owner, or cached.
-- A new monthly cost beyond S3 storage for media and backups.
+- A new monthly cost of more than a few cents, or any at all outside AWS. The DevOps Agent reviews are the one exception (owner, 2026-12-27).
 - Any trust or resource policy between the AWS accounts (#397).
 
 ## Constraints
@@ -70,7 +70,7 @@ These would make it a failure even if it works:
 
 ### Media
 
-1. **A new S3 bucket per AWS account, private, behind CloudFront.** Picked (owner). Fits the account split; costs cents.
+1. **A new S3 bucket per AWS account, private, behind CloudFront.** Picked (owner). Fits the account split, and CloudFront's Free plan covers the storage (Media).
 2. **The existing `portfolio-data-*` buckets.** Rejected: they hold private data with all public access blocked.
 3. **Oracle Object Storage.** Rejected: free, but the quota guard blocks it and per-environment separation would need Oracle users and keys outside the existing AWS tooling.
 4. **The VM's disk.** Rejected in favour of object storage, so media survives a VM rebuild.
@@ -90,7 +90,7 @@ These would make it a failure even if it works:
 
 ### Oracle and the network
 
-- **Compartment** (call): the CMS VM goes in compartment `vpn`, which `personal-oci` already manages and the Oracle budget alert already covers. `aws-org` needs no change. A separate compartment would add little while one operator manages both VMs, and would need a new compartment, policy and budget in `aws-org`.
+- **Compartment** (call): the CMS VM goes in compartment `vpn`, which `personal-oci` already manages and the Oracle budget alert already covers, so the Oracle side of `aws-org` needs no change. Its AWS side did (Secrets and AWS access; Media). A separate compartment would add little while one operator manages both VMs, and would need a new compartment, policy and budget in `aws-org`.
 - **VM**: A1, 1 OCPU / 6 GB, Oracle Linux 9 (SELinux enforcing), 50 GB boot volume, in the quota's availability domain. `prevent_destroy`, with user data and image ignored after first boot, as the VPN VM does.
 - **Subnet** (call): a new subnet in the VPN's VCN, with its own security list:
   - Ingress 443 from `0.0.0.0/0` (the public API).
@@ -103,7 +103,7 @@ These would make it a failure even if it works:
 ### Admin access over WireGuard
 
 - Pi-hole answers `cms.ashutosh-pandey.com`, `cms.dev.` and `cms.stage.` with the CMS VM's private address. Off the VPN, the same names resolve publicly to the CMS VM's public address, where only `GET /api/*` is served. One hostname per instance means one certificate, and the admin origin is same-site with the site, which preview needs.
-- The VPN VM forwards WireGuard client traffic to the CMS VM's private address on 443 only. This changes the VPN VM's firewalld setup in `infra/vpn/cloud-init.yaml.tftpl`: the `wg-out` policy (ingress zone `wg`, egress zone `public`) rejects `10.0.0.0/16` today, and gets one rich rule accepting TCP 443 to the CMS VM's private address `/32`, with a priority that puts it before the reject. The `public` zone already masquerades, so the traffic reaches the CMS VM from the VPN VM's private address, which is what Caddy checks. The change is applied to the running VM through `scripts/ops.sh` (cloud-init runs only at first boot), and `docs/runbooks/vpn.md` is updated. These `infra/vpn/` changes land in phase 1.
+- The VPN VM forwards WireGuard client traffic to the CMS VM's private address on 443 only. This changes the VPN VM's firewalld setup in `infra/vpn/cloud-init.yaml.tftpl`: the `wg-out` policy (ingress zone `wg`, egress zone `public`) rejects `10.0.0.0/16` today, and gets one rich rule accepting TCP 443 to the CMS VM's private address `/32`, with a priority that puts it before the reject. The `public` zone already masquerades, so the traffic reaches the CMS VM from the VPN VM's private address, which is what Caddy checks. The change is applied to the running VM through `scripts/ops.sh` (cloud-init runs only at first boot), and `docs/runbooks/vpn.md` is updated. These `infra/vpn/` changes land in stage 5.
 - Clients on a full tunnel already route the address. A split-tunnel client needs the CMS VM's private address `/32` in its allowed IPs, which the VPN dashboard's split list can carry. The client must use Pi-hole for DNS (the VPN dashboard's client DNS setting), or the names resolve to the public address, where the admin is refused.
 - On the CMS VM, Caddy serves the admin panel and every non-`/api/` route only to requests from the VPN VM's private address. Everything else from that address is still TLS on 443.
 - Strapi's admin has no single sign-on in the free edition. The admin is protected by the network path plus a long password; admin password reset is through the CLI over the Bastion, so no email provider is configured.
@@ -121,22 +121,26 @@ Caddy gets certificates from Let's Encrypt with the TLS-ALPN-01 challenge on 443
   - Strapi lets any token with read access ask for drafts (`status=draft`), so the separate draft token is a boundary only because Caddy enforces it: with the site token, a request may carry no `status` or `status=published` and nothing else; any other `status` value needs the draft token.
 - systemd CPU and memory limits per instance, with prod given the larger share. Caddy runs once, in front of all three.
 - SQLite per instance, on the boot volume.
-- Strapi telemetry is off. The Public role has no permissions.
+- Strapi telemetry is off. The Users & Permissions plugin is not installed: the site has its own sign-in, and without the plugin there is no Public role, no sign-up route and no `JWT_SECRET`. Remote data transfer is off too, because the content copy works through files.
 - A public version route, `GET /api/version`, returns the running image's build key (below) and nothing else, so the pipeline can confirm a rollout.
 
 ### Secrets and AWS access
 
-- Each instance authenticates to its own AWS account with IAM Roles Anywhere: a trust anchor in each account (dev and stage have none today), a role and a profile, using a certificate signed by the owner's offline CA, the VPN's: its public certificate is `infra/prod/account/vpn-ca.pem`. Its signer, `infra/vpn/scripts/sign-vm-cert.sh`, refuses any CSR whose subject is not exactly `CN=vpn-vm`, so phase 1 extends it: the caller names the expected subject, which must be one of a fixed list (`vpn-vm`, `cms-dev`, `cms-stage`, `cms-prod`), and the CSR must match it exactly, as today. Each instance's CSR uses its own subject. AWS Private CA is not used. Certificates are valid for 365 days, as the VPN's are, so renewal is a yearly manual step. Each role's trust is pinned to its certificate's subject, so the VPN's certificate cannot assume a CMS role and no instance can assume another's.
+- Each instance authenticates to its own AWS account with IAM Roles Anywhere: a trust anchor in each account (dev and stage have none today), a role and a profile, using a certificate signed by the owner's offline CA, the VPN's: its public certificate is `infra/prod/account/vpn-ca.pem`. Its signer, `infra/vpn/scripts/sign-vm-cert.sh`, refuses any CSR whose subject is not exactly `CN=vpn-vm`, so stage 2 extends it: the caller names the expected subject, which must be one of a fixed list (`vpn-vm`, `cms-dev`, `cms-stage`, `cms-prod`), and the CSR must match it exactly, as today. Each instance's CSR uses its own subject. AWS Private CA is not used. Certificates are valid for 365 days, as the VPN's are, so renewal is a yearly manual step. Each role's trust is pinned to its certificate's subject, so the VPN's certificate cannot assume a CMS role and no instance can assume another's.
 - Certificate expiry is reported through Roles Anywhere's own expiry notifications, routed by EventBridge to the account's alerts topic, not a CloudWatch alarm (the free 10 are nearly used).
 - Where the AWS pieces live (call): trust anchor, profile and role in each account stack (`infra/prod/account`, and `infra/modules/nonprod-account` for dev and stage), next to the VPN's; the media bucket, CloudFront, the `cms-backups/` lifecycle rule and the Vercel variables in each app stack (`infra/modules/app`), next to the data bucket. The stacks find each other's resources by fixed names, as `prod/account` and `prod/app` already do. Names start with `bgm-looper-cms-`. Production's apply role is scoped to named services and resources, so its grants for CloudFront and the new names ship in `infra/prod/account/terraform-ci-roles.tf` and apply before the resources that need them. Dev's and stage's apply roles already have administrator access within their account.
 - Each role can read its account's `/cms/*` parameters, write to its account's media bucket, and (prod only) write and read `cms-backups/` in the prod data bucket: `s3:PutObject` and `s3:GetObject` on `cms-backups/*`, and `s3:ListBucket` limited to that prefix by `s3:prefix`. The restore after a rebuild needs both reads: the list to find the latest backup, the get to download it. Nothing else.
-- Strapi's secrets (`APP_KEYS`, `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `JWT_SECRET`, `ENCRYPTION_KEY`) are generated once by the owner and stored by hand with the AWS CLI as standard-tier `SecureString` parameters under `/cms/` in each account, using the AWS-managed `aws/ssm` key. They never enter Terraform state. The instance reads them at start.
-- The site's API token, the draft token, the webhook secret and the preview secret are created after first boot (tokens are made in the Strapi admin), stored the same way, and passed to Vercel as sensitive variables: through `git_branch`-scoped variables for dev and stage, as `S3_BUCKET_NAME` is, with feature-branch previews getting dev's values, and through `infra/prod/app` for production. The app stacks read them from Parameter Store, so they apply in a second pass, after the instances are up and the tokens exist. Those values do pass through Terraform state, as the OpenRouter key does today.
+- Strapi's secrets (`APP_KEYS`, `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `ENCRYPTION_KEY`) are generated once by the owner and stored by hand with the AWS CLI as standard-tier `SecureString` parameters under `/cms/server/` in each account, using the AWS-managed `aws/ssm` key. They never enter Terraform state. The instance reads them at start.
+- An `aws-org` policy, `protect-parameter-secrets`, decides who can decrypt them, on top of each role's own permissions (live since 2026-12-27). `/cms/*`: the instance's role, Terraform's roles and the administrator role. `/cms/server/*`: only the instance's role and the administrator role. The policy knows the instance's role by name, so it must be called `bgm-looper-cms-instance` in every account.
+- The site's API token, the draft token, the webhook secret and the preview secret are created after first boot (tokens are made in the Strapi admin), stored the same way but under `/cms/`, outside `/cms/server/`, and passed to Vercel as sensitive variables: through `git_branch`-scoped variables for dev and stage, as `S3_BUCKET_NAME` is, with feature-branch previews getting dev's values, and through `infra/prod/app` for production. The app stacks read them from Parameter Store, so they apply in a second pass, after the instances are up and the tokens exist. Those values do pass through Terraform state, as the OpenRouter key does today.
 - #669 (an email on every Parameter Store change) covers these once it lands.
 
 ### Media
 
 - A new bucket per account (`cms-media-<env>-<account>` or similar), with all public access blocked, versioning on, served through a CloudFront distribution with origin access control. The instance's role writes; only CloudFront reads.
+- Each distribution is on CloudFront's Free flat-rate plan: $0 a month, no overage charges, and a credit for 5 GB of S3 Standard storage. An account can hold three such plans. The plan needs a WAF web ACL, which bills about a cent an hour until the plan attaches to it, and again if the plan is cancelled and the ACL is left behind.
+- An `aws-org` policy, `deny-paid-cloudfront-plans`, stops any member account from approving a paid plan or changing a plan (live since 2026-12-27).
+- S3 has no size limit of its own, so a lifecycle rule deletes old versions of media files and keeps the bucket far below 5 GB.
 - Strapi's S3 upload provider writes to it, and the stored media URLs use the CloudFront domain.
 - The data bucket's lifecycle rules don't cover `cms-backups/`; add an expiry rule for it (call: 30 days).
 
@@ -159,20 +163,20 @@ The Strapi project lives in `cms/`. Content types are changed in code; the visua
 
 This is a new workflow (call), separate from `deploy.yml`, triggered by changes under `cms/` and to the workflow itself. It never gates `deploy.yml`'s `release` job, and it runs on the free `ubuntu-24.04-arm` and standard runners.
 
-**On a pull request touching `cms/`**: build and scan the image, run the `cms/` tests. Nothing is pushed.
+**On a pull request touching `cms/`**: build and scan the image, then start it with throwaway secrets and check that `/api/version` returns the build key and that any other API request without a token is refused. Nothing is pushed.
 
-**On a push to `dev` touching `cms/`** (the only build):
+**On a push to `dev` touching `cms/`** (the only build). Building and publishing are separate jobs, so no package's install script ever runs in a job that can write to the registry or sign:
 
 1. Build the image on `ubuntu-24.04-arm`. The admin panel is built here, never on the VM.
-2. Trivy scans it (vulnerabilities and secrets); a fixable high or critical finding fails the run.
-3. Push to GHCR, tagged with the build key. The build key is a hash of everything that shapes the image: the `cms/` tree hash (`git rev-parse HEAD:cms`) and the workflow file's blob hash. Both are identical on every branch when their contents are, so the key survives `--merge` promotions, and a workflow-only change still produces a new key. A rerun whose key already has an image skips the build, so a key never points at two digests.
-4. Sign the digest with cosign keyless (GitHub OIDC). cosign stores the signature in GHCR next to the image, so this needs `packages: write`.
+2. Trivy scans it (vulnerabilities and secrets); a fixable high or critical finding fails the run. The same checks as on a pull request follow, and the image goes to the publishing job as an artifact of the run.
+3. Push to GHCR under a temporary tag, `unsigned-<build key>`. The build key is a hash of everything that shapes the image: the `cms/` tree hash (`git rev-parse HEAD:cms`) and the workflow file's blob hash. Both are identical on every branch when their contents are, so the key survives `--merge` promotions, and a workflow-only change still produces a new key. A rerun whose key already has an image publishes nothing, so a key never points at two digests.
+4. Sign the digest with cosign keyless (GitHub OIDC). cosign stores the signature in GHCR next to the image, so this needs `packages: write`. Then give the same digest its real tag, the build key. That tag comes last, as the Lambda image's does, so an image under it is always a finished one.
 5. Move the `dev` tag, as described under "Moving a branch tag".
 
 **On a push to `stage` or `main`**:
 
 1. Compute the build key.
-2. Wait, retrying for up to 30 minutes, until the image tagged with the key exists and its digest passes verification for the signature this branch requires: the `dev` build signature for stage, the `stage` promotion signature for main. The wait covers both, because the `dev` build may still be running, its tag is pushed before its signature, and a `main` push can arrive before the stage promotion finishes. If the time runs out, fail.
+2. Wait, retrying for up to 30 minutes, until the image tagged with the key exists and its digest passes verification for the signature this branch requires: the `dev` build signature for stage, the `stage` promotion signature for main. The wait covers both, because the `dev` build may still be running, and a `main` push can arrive before the stage promotion finishes. If the time runs out, fail.
 3. Sign the same digest as promoted for this branch, unless it already carries that signature.
 4. Move the branch tag, as described next.
 
@@ -186,9 +190,9 @@ Stage and main never build.
 - If the tag already points at that digest, there is nothing to do. The comparison is by digest, so nothing that differs is skipped.
 
 **Token permissions**: the workflow sets `permissions: {}` at the top, and each job lists exactly what it needs, since a job-level block sets everything it leaves out to `none`.
-- The `dev` build job and the `stage` and `main` signing jobs: `contents: read`, `packages: write` (pushing an image or a signature is a registry write; public visibility allows anonymous pulls, not writes) and `id-token: write` (cosign's keyless signing gets its identity from GitHub's OIDC token). Each runs only on a push to its own branch.
+- The `dev` publishing job and the `stage` and `main` signing jobs: `contents: read`, `packages: write` (pushing an image or a signature is a registry write; public visibility allows anonymous pulls, not writes) and `id-token: write` (cosign's keyless signing gets its identity from GitHub's OIDC token). Each runs only on a push to its own branch.
 - The job that moves a branch tag: `contents: read` and `packages: write`. It signs nothing, so it has no `id-token`.
-- Pull-request jobs: `contents: read` only.
+- The build job, on a pull request and on `dev`: `contents: read` only.
 - The rollout check: `contents: read` only; it reads a public URL.
 
 **On the VM**, a systemd timer per instance (not `podman auto-update`, which cannot verify by workflow identity or back up first):
@@ -210,11 +214,13 @@ These describe behaviour, not files, because #672 rebuilds `web/` first.
 - **Draft preview**: Strapi's Preview (included in the free edition) links to `/api/preview` on the same environment's site. That route is gated (owner sign-in through Cognito and Verified Permissions, a new Cedar action in `route-gate.ts`'s scheme), checks the preview secret, turns on Next.js draft mode and redirects to the page. In draft mode, pages read `status=draft` with the separate draft token and are not cached. Draft responses, and only those, allow framing by the environment's CMS origin: they send `frame-ancestors https://cms[.<env>].ashutosh-pandey.com` and leave out `X-Frame-Options` (whose `DENY` would otherwise still block the iframe). Every other response keeps `frame-ancestors 'none'` and `X-Frame-Options: DENY`. Cognito sign-in can't complete inside the iframe, so the owner signs in to the site in a normal tab first.
 - **Interface text**: one typed file in `web/`, no translation library (one language).
 - **Newsletter**: the newsletter admin tool and the send route read issues from Strapi instead of Keystatic. Sending through Buttondown is unchanged.
-- **Keystatic removal**: the `/keystatic` and `/api/keystatic` routes, `keystatic.config.ts` and the reader, the package, the three `KEYSTATIC_*` variables, the route-gate entry and its Cedar action, the GitHub App, and `content/`. Existing posts (one blog post, one newsletter issue, no custom components) are moved into Strapi first.
+- **Keystatic removal**: the `/keystatic` and `/api/keystatic` routes, `keystatic.config.ts` and the reader, the package, the three `KEYSTATIC_*` variables, the route-gate entry and its Cedar action, the GitHub App, and `content/`. `content/` holds no posts today; any written in Keystatic before then are moved into Strapi first.
 
 ### Content model
 
 Fixed pages (owner).
+
+The fields below were written before #672 redesigned the pages, and Home, About and Project no longer match them. Stage 6 defines them again from the pages as they are, with the outline of the fuller project pages (#791), which the owner approves first.
 
 Collection types:
 - **Project**: slug, name, summary, description, tool link, demo media, highlights (title + detail), order.
@@ -253,26 +259,35 @@ The sites keep serving cached pages throughout. Prod's API tokens and admin user
 | Item | Cost |
 |---|---|
 | A1 VM, 1 OCPU / 6 GB, 50 GB boot volume | $0 (Always Free) |
-| CloudFront, three distributions | $0 (always-free 1 TB and 10M requests a month) |
+| CloudFront and its WAF web ACL, three distributions | $0 (Free flat-rate plan); up to about a cent once per account until the plan attaches |
 | Parameter Store standard parameters, `aws/ssm` key | $0 |
 | IAM Roles Anywhere | $0 |
 | GHCR public images, GitHub Actions on a public repo | $0 |
-| S3 media and backups | about $0.023 per GB-month |
+| S3 media | $0 up to 5 GB per account (the Free plan's credit) |
+| S3 backups | about $0.023 per GB-month, kept 30 days; well under a cent a month |
+| S3 requests | about $0.005 per 1,000 uploads |
 
-## Phases
+## Stages
 
-Each phase gets its own issue and plan when it starts.
+The three phases first planned here became ten stages on 2026-12-27, so the owner can take breaks between them. Each stage gets its own issue and plan when it starts, and ends with a note on #671. The work can stop after any stage, but not partway through 4 or 5.
 
-1. **Strapi on Oracle**: the VM and subnet, the three instances, Caddy and TLS, Pi-hole records and the VPN forwarding change, Roles Anywhere and Parameter Store in all three accounts, media buckets and CloudFront, backups, the content copy, and the build-and-promote pipeline. Touches nothing in `web/`.
-2. **Content into Strapi**, after #672: the content types, the client with fixtures, revalidation, draft preview, the blog and newsletter moved, the newsletter admin tool, and interface text into one file.
-3. **Remove Keystatic.**
+0. `aws-org` policies: who can decrypt `/cms/*`, and no paid CloudFront plans. Done 2026-12-27.
+1. The image pipeline: a bare Strapi project in `cms/`, built, scanned, signed and promoted. The rollout check waits for stage 4.
+2. The AWS side: Roles Anywhere, media buckets, CloudFront, the backup expiry rule and the certificate signer.
+3. The server's files (Caddy, containers, update, backup, restore and copy scripts), tested in CI.
+4. The VM and three instances, and the rollout check.
+5. Admin over the VPN, tokens, a test restore and a test copy.
+6. Content types and the site's reader, with today's text loaded.
+7. The pages read from Strapi, and the text of #791 written there.
+8. Blog, newsletter and draft preview.
+9. Keystatic removed.
 
 ## Calls to check
 
 Made while writing; the owner can override any of them:
 
 - The newsletter moves to Strapi and Keystatic goes entirely.
-- The CMS VM goes in compartment `vpn`, so `aws-org` needs no change.
+- The CMS VM goes in compartment `vpn`, so the Oracle side of `aws-org` needs no change.
 - A new subnet in the VPN's VCN, reusing the existing Bastion.
 - Admin access through Pi-hole split DNS and a single forwarding hole on the VPN VM.
 - TLS-ALPN-01 certificates, so no DNS credential sits on the VM.
@@ -295,6 +310,6 @@ Made while writing; the owner can override any of them:
 - Whether podman's own signature policy can match a GitHub workflow identity; if it can, it may replace the cosign binary.
 - Whether `strapi export` carries S3-stored files; if not, the copy moves them bucket to bucket.
 - Whether `strapi import` keeps the target's admin users and API tokens (the copy section says what to do if it doesn't).
-- Bucket and parameter names.
+- Bucket names, and parameter names below `/cms/`.
 - Next.js caching and draft-mode APIs for the version in use.
 - The exact shape of Roles Anywhere's expiry notifications and the EventBridge rule that forwards them.
