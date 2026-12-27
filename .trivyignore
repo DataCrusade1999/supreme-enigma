@@ -34,14 +34,10 @@ AVD-DS-0002
 # API calls. Accepted 2026-10-03 (#375).
 AVD-AWS-0015
 
-# CVE-2026-139998 (react-router) and CVE-2026-145164, CVE-2026-145165 (domutils), all in
-# cms/package-lock.json. The fixes are major versions that Strapi 5 doesn't accept.
-# react-router: slow matching of a crafted path. It runs only in the admin panel, in the
-# owner's own browser, over the VPN. domutils: slow reading of a crafted RSS feed. It comes
-# with html-webpack-plugin, which reads no feeds. cms/Dockerfile leaves both out of the
-# image, and cms.yml scans the image without this file. web/ uses neither; if it ever
-# does, this file hides them there too, so check again then, and at each Strapi update.
+# CVE-2026-139998 (react-router), in cms/package-lock.json. The fix is a major version that
+# Strapi 5 doesn't accept. Slow matching of a crafted path. It runs only in the admin panel,
+# in the owner's own browser, over the VPN. cms/Dockerfile leaves it out of the image, and
+# cms.yml scans the image without this file. web/ doesn't use it; if it ever does, this file
+# hides it there too, so check again then, and at each Strapi update.
 # Accepted 2026-12-27 (#798).
 CVE-2026-139998
-CVE-2026-145164
-CVE-2026-145165
