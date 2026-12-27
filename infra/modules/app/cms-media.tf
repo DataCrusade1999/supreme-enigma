@@ -89,7 +89,7 @@ resource "aws_cloudfront_origin_access_control" "cms_media" {
 # so never leave one behind without its subscription.
 resource "aws_wafv2_web_acl" "cms_media" {
   name        = "${var.project_name}-cms-media${local.suffix}"
-  description = "Required by CloudFront's Free plan"
+  description = "Required by the CloudFront Free plan"
   scope       = "CLOUDFRONT"
 
   default_action {
