@@ -32,6 +32,9 @@ locals {
   lambda_function_names = { for e, s in local.env_suffix : e => "${var.project_name}-processor${s}" }
   data_bucket_names     = { for e, s in local.env_suffix : e => "portfolio-data${s}-${data.aws_caller_identity.current.account_id}" }
 
+  # Built like the bucket in infra/modules/app/cms-media.tf.
+  cms_media_bucket_name = "${var.project_name}-cms-media-${data.aws_caller_identity.current.account_id}"
+
   all_lambda_function_arns = [
     for e in keys(local.env_suffix) :
     "arn:aws:lambda:${var.aws_region}:${data.aws_caller_identity.current.account_id}:function:${local.lambda_function_names[e]}"

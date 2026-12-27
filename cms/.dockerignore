@@ -1,0 +1,14 @@
+node_modules
+dist
+build
+.strapi
+.tmp
+.cache
+.env
+*.db
+public/uploads/*
+!public/uploads/.gitkeep
+Dockerfile
+.dockerignore
+.gitignore
+scripts
