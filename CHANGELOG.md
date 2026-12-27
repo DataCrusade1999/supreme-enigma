@@ -7,6 +7,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+## [1.23.0] - 2026-12-27
+
 ### Added
 
 - A bare Strapi project in `cms/`, the start of the CMS, and a workflow that builds its
