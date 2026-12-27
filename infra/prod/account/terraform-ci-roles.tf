@@ -189,6 +189,16 @@ data "aws_iam_policy_document" "tf_apply_prod" {
     ]
   }
   statement {
+    # AWS checks these creates against no resource ARN at all, so an account-scoped grant
+    # refuses them.
+    sid = "CmsMediaDeliveryCreates"
+    actions = [
+      "cloudfront:CreateDistribution", "cloudfront:CreateConnectionGroup",
+      "cloudfront:CreateOriginAccessControl",
+    ]
+    resources = ["*"]
+  }
+  statement {
     # These take no resource ARN. ApprovePaidSubscription and UpdateSubscription, which can
     # start billing, are left out here and denied by the organization (aws-org).
     sid = "CmsMediaFreePlan"

@@ -52,7 +52,9 @@ data "aws_iam_policy_document" "instance" {
   statement {
     sid     = "ReadSecrets"
     actions = ["ssm:GetParameter", "ssm:GetParametersByPath"]
+    # The bare /cms is what a recursive read of the whole path is checked against.
     resources = [
+      "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/cms",
       "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/cms/*",
     ]
   }
@@ -74,9 +76,27 @@ data "aws_iam_policy_document" "instance" {
   dynamic "statement" {
     for_each = var.backups_bucket_name == null ? [] : [var.backups_bucket_name]
     content {
-      sid       = "Backups"
-      actions   = ["s3:GetObject", "s3:PutObject"]
+      sid       = "ReadBackups"
+      actions   = ["s3:GetObject"]
       resources = ["arn:aws:s3:::${statement.value}/cms-backups/*"]
+    }
+  }
+
+  # New objects only. The data bucket keeps no old versions, so without the condition a
+  # compromised instance could overwrite every backup. S3 answers 412 when the key exists;
+  # an upload without the If-None-Match header is refused.
+  dynamic "statement" {
+    for_each = var.backups_bucket_name == null ? [] : [var.backups_bucket_name]
+    content {
+      sid       = "AddBackups"
+      actions   = ["s3:PutObject"]
+      resources = ["arn:aws:s3:::${statement.value}/cms-backups/*"]
+
+      condition {
+        test     = "Null"
+        variable = "s3:if-none-match"
+        values   = ["false"]
+      }
     }
   }
 
@@ -149,6 +169,6 @@ resource "aws_cloudwatch_event_target" "certificate_expiry" {
     }
     # Not jsonencode(): it writes < and > as \u003c and \u003e, which EventBridge
     # doesn't read as placeholders.
-    input_template = "\"A certificate used to sign in to AWS account <account> expires in <days> days. Serial <serial>, issued by <issuer>. Renew it with infra/vpn/scripts/sign-vm-cert.sh.\""
+    input_template = "\"A certificate that AWS account <account> trusts for signing in expires in <days> days. Serial <serial>, issued by <issuer>. It is a server certificate or the CA itself: see docs/runbooks/vpn.md.\""
   }
 }
