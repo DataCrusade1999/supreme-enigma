@@ -229,7 +229,7 @@ describe("proxy: metered grants", () => {
     expect(isAuthorized).toHaveBeenCalledWith(
       expect.objectContaining({ context: { now: expect.any(Number), grant: { remaining: 3, expiresAt: liveGrant.expiresAt } } }),
     );
-    expect(grants.consume).toHaveBeenCalledWith("u1", "newsdesk:ask", expect.any(Number));
+    expect(grants.consume).toHaveBeenCalledWith(liveGrant);
   });
 
   it("checks but doesn't consume on a route that doesn't consume (the looper's upload URL)", async () => {

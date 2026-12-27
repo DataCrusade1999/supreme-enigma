@@ -12,6 +12,12 @@ git tags / GitHub Releases cut automatically by the `release` job in
 - A monthly workflow that deletes the images in GHCR that are neither among the newest
   10 nor in use, with their signatures (#802).
 
+### Security
+
+- The site can no longer change users or grants by itself. The Access page calls a small
+  function that first checks the caller's sign-in belongs to an owner, so code in a preview
+  deployment can't approve people or give itself access (#493).
+
 ## [1.23.0] - 2026-12-27
 
 ### Added

@@ -167,7 +167,7 @@ async function decide(request: NextRequest, session: Session): Promise<NextRespo
   if (counted && route.consumes) {
     let consumed: boolean;
     try {
-      consumed = await getGrantStore().consume(session.sub, route.action as MeteredAction, context.now);
+      consumed = grant !== null && (await getGrantStore().consume(grant));
     } catch (err) {
       console.error("authz: grant consume failed", err);
       return deny(request, "authorization_unavailable", route);

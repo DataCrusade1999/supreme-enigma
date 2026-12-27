@@ -108,9 +108,10 @@ resource "aws_iam_role" "vercel_preview" {
 }
 
 # Verified Permissions decides every gated request from the Cedar files under
-# infra/modules/auth/cedar/; this lets the app ask this account's store, lets the
-# Access page read and write grants and manage the pool's users and groups, and lets
-# it send the Access emails (#530) from one address on this environment's identity.
+# infra/modules/auth/cedar/; this lets the app ask this account's store, read grants and
+# count their uses, call the function behind the Access page, and send the Access emails
+# (#530) from one address on this environment's identity. Any preview deployment can
+# assume this role, so it can't change a user or a grant itself.
 # ACCESS_FROM_EMAIL in infra/modules/nonprod-app names the same address.
 resource "aws_iam_role_policy" "vercel_preview_access" {
   name = "${var.project_name}-vercel-preview-access"
@@ -125,23 +126,29 @@ resource "aws_iam_role_policy" "vercel_preview_access" {
         Resource = [module.auth.policy_store_arn]
       },
       {
-        Sid      = "AccessGrants"
+        Sid      = "ReadGrants"
         Effect   = "Allow"
-        Action   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query"]
+        Action   = ["dynamodb:GetItem", "dynamodb:Query"]
         Resource = [module.auth.access_grants_table_arn]
       },
       {
-        Sid    = "ManageAccess"
-        Effect = "Allow"
-        Action = [
-          "cognito-idp:ListUsers",
-          "cognito-idp:AdminListGroupsForUser",
-          "cognito-idp:AdminAddUserToGroup",
-          "cognito-idp:AdminRemoveUserFromGroup",
-          "cognito-idp:AdminUserGlobalSignOut",
-          "cognito-idp:AdminDeleteUser",
-        ]
-        Resource = [module.auth.user_pool_arn]
+        # Counts a use, and can touch nothing else on a grant: DynamoDB lists every
+        # attribute a request names, its condition included (web/lib/authz/grants.ts).
+        Sid      = "CountUses"
+        Effect   = "Allow"
+        Action   = ["dynamodb:UpdateItem"]
+        Resource = [module.auth.access_grants_table_arn]
+        Condition = {
+          "ForAllValues:StringEquals" = { "dynamodb:Attributes" = ["sub", "action", "used"] }
+          Null                        = { "dynamodb:Attributes" = "false" }
+        }
+      },
+      {
+        # Users and grants change only through this function, on an owner's token (#493).
+        Sid      = "ManageAccess"
+        Effect   = "Allow"
+        Action   = ["lambda:InvokeFunction"]
+        Resource = [module.access_admin.function_arn]
       },
       {
         # In the sandbox SES also authorizes the send against the recipient's
