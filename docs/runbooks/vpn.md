@@ -485,13 +485,14 @@ itself when the file appears; the block starts it.
   stty -echo
   cat > "$d/ca.key"
   stty echo
-  bash infra/vpn/scripts/sign-vm-cert.sh "$d/ca.key" "$PWD/infra/prod/account/vpn-ca.pem" "$d/vm.csr" "$d/vm-cert.pem"
+  bash infra/vpn/scripts/sign-vm-cert.sh "$d/ca.key" "$PWD/infra/prod/account/vpn-ca.pem" "$d/vm.csr" "$d/vm-cert.pem" vpn-vm
   scp -i <key> -P 2222 "$d/vm-cert.pem" opc@localhost:cert.pem
   ssh -i <key> -p 2222 opc@localhost "sudo install -o vpn-agent -g vpn-agent -m 0644 cert.pem /var/lib/vpn-agent/cert.pem && rm cert.pem && sudo restorecon /var/lib/vpn-agent/cert.pem && sudo systemctl $action vpn-agent"
 )
 ```
 
-The signing script refuses any CSR whose subject is not exactly `CN=vpn-vm`.
+The signing script refuses any CSR whose subject is not exactly the name given last,
+here `CN=vpn-vm`. The CMS instances' names are the only others it accepts.
 The certificate is valid for 365 days.
 
 Then read the agent's log:
