@@ -1,9 +1,7 @@
 name: GHCR cleanup
 
-# Lists the images in GHCR that are neither among the newest 10 nor in use (#802), in the
-# run's summary. It only lists for now: deleting needs `--delete` below and
-# `packages: write`, and waits until the owner has read a list.
-# To see what a smaller number would remove:
+# Deletes the images in GHCR that are neither among the newest 10 nor in use, with their
+# signatures (#802). Only the monthly run deletes. A run on a PR or by hand only lists:
 #   gh workflow run ghcr-cleanup.yml -f keep=1
 on:
   schedule:
@@ -11,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       keep:
-        description: "How many of the newest images to keep"
+        description: "List what would go if this many of the newest images were kept"
         default: "10"
   pull_request:
     branches: [dev]
@@ -32,7 +30,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      packages: read
+      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,10 +38,11 @@ jobs:
 
       # Each branch's function runs the image of that branch's build key, worked out with
       # the branch's own script, as its deploy does. The CMS servers follow branch tags.
-      - name: List old images
+      - name: Find old images, and delete them in the monthly run
         env:
           GITHUB_TOKEN: ${{ github.token }}
           KEEP: ${{ inputs.keep || '10' }}
+          DELETE: ${{ github.event_name == 'schedule' && '--delete' || '' }}
         run: |
           KEYS=()
           for branch in dev stage main; do
@@ -53,6 +52,6 @@ jobs:
             KEYS+=("$KEY")
           done
           failed=0
-          node .github/scripts/ghcr-cleanup.mjs bgm-looper-lambda "$KEEP" "${KEYS[@]}" || failed=1
-          node .github/scripts/ghcr-cleanup.mjs bgm-looper-cms "$KEEP" dev stage main || failed=1
+          node .github/scripts/ghcr-cleanup.mjs $DELETE bgm-looper-lambda "$KEEP" "${KEYS[@]}" || failed=1
+          node .github/scripts/ghcr-cleanup.mjs $DELETE bgm-looper-cms "$KEEP" dev stage main || failed=1
           exit "$failed"
