@@ -24,6 +24,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 - Other mail services are now asked to refuse mail that pretends to come from
   ashutosh-pandey.com, instead of marking it as spam. Mail to the domain gets an MTA-STS
   policy, in testing mode for now, and TLS failure reports (#590).
+- The CMS is on Strapi 5.68.0, which has security fixes of its own, and 14 of the 20 alerts
+  on its packages are fixed (#801).
 
 ## [1.23.0] - 2026-12-27
 
