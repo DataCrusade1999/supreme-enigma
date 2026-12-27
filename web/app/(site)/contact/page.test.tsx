@@ -9,7 +9,7 @@ describe("ContactPage", () => {
     expect(
       screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]),
     ).toEqual([
-      ["ashutosh.pandeyhlr007@gmail.com", "mailto:ashutosh.pandeyhlr007@gmail.com"],
+      ["hello@ashutosh-pandey.com", "mailto:hello@ashutosh-pandey.com"],
       ["github.com/DataCrusade1999", "https://github.com/DataCrusade1999"],
     ]);
   });

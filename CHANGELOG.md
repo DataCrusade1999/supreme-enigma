@@ -12,6 +12,10 @@ git tags / GitHub Releases cut automatically by the `release` job in
 - A monthly workflow that deletes the images in GHCR that are neither among the newest
   10 nor in use, with their signatures (#802).
 
+### Changed
+
+- The Contact page shows hello@ashutosh-pandey.com (#813).
+
 ### Security
 
 - The site can no longer change users or grants by itself. The Access page calls a small
