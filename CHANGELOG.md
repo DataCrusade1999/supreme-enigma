@@ -16,6 +16,10 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 - The Contact page shows hello@ashutosh-pandey.com (#813).
 
+### Fixed
+
+- The chain on the door of the access-requested page has links that look like links (#816).
+
 ### Security
 
 - The site can no longer change users or grants by itself. The Access page calls a small
