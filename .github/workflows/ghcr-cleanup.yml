@@ -23,15 +23,17 @@ concurrency:
   group: ghcr-cleanup-${{ github.ref }}
   cancel-in-progress: false
 
+# Two jobs, so that a run that only lists has a token that can't delete.
 jobs:
-  cleanup:
+  list:
     name: Old images
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
-      packages: write
-    steps:
+      packages: read
+    steps: &steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -55,3 +57,13 @@ jobs:
           node .github/scripts/ghcr-cleanup.mjs $DELETE bgm-looper-lambda "$KEEP" "${KEYS[@]}" || failed=1
           node .github/scripts/ghcr-cleanup.mjs $DELETE bgm-looper-cms "$KEEP" dev stage main || failed=1
           exit "$failed"
+
+  delete:
+    name: Delete old images
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps: *steps

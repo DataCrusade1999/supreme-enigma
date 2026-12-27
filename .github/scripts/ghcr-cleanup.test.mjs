@@ -99,7 +99,7 @@ function server({ versions, manifests }, { fail } = {}) {
   };
   return { calls, fetch };
 }
-const options = { name: "cms", keep: 10, owner: "Owner", token: "t", now: NOW };
+const options = { name: "cms", keep: 10, owner: "Owner", token: "t", now: NOW, log: () => {} };
 
 test("it deletes only when told to, and reads every page", async () => {
   const s = store(40);
@@ -118,10 +118,12 @@ test("it deletes nothing when a manifest can't be read", async () => {
   assert.deepEqual(calls, []);
 });
 
-test("it stops at the first deletion that fails", async () => {
+test("it stops at the first deletion that fails, having logged the ones before it", async () => {
+  const logged = [];
   const { calls, fetch } = server(store(12), { fail: (url, method) => method === "DELETE" && url.endsWith("/1") });
-  await assert.rejects(run({ ...options, fetch, inUse: [key(12)], remove: true }), /DELETE/);
+  await assert.rejects(run({ ...options, fetch, inUse: [key(12)], remove: true, log: (line) => logged.push(line) }), /DELETE/);
   assert.deepEqual(calls, [2]);
+  assert.deepEqual(logged, [`Deleted ${digest(2)} ${key(2)} unsigned-${key(2)}`]);
 });
 
 test("the summary says what a dry run would delete", () => {
