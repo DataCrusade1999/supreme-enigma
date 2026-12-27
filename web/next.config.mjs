@@ -39,6 +39,14 @@ const nextConfig = {
         destination: "/tools/bgm-looper",
         permanent: true,
       },
+      // mta-sts. exists only for the mail policy in public/.well-known. Without
+      // this it would be a second copy of the site.
+      {
+        source: "/:path((?!\\.well-known/).*)",
+        has: [{ type: "host", value: "mta-sts.ashutosh-pandey.com" }],
+        destination: "https://ashutosh-pandey.com/:path",
+        permanent: true,
+      },
     ];
   },
   async headers() {

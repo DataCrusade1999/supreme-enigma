@@ -28,8 +28,9 @@ resource "vercel_dns_record" "ses_dkim" {
   ttl     = 1800
 }
 
-# p=quarantine: mail whose From is this domain and that fails both aligned SPF
-# and aligned DKIM goes to spam (#508). Both senders pass: Zoho on SPF and DKIM
+# p=reject: receivers are asked to refuse mail whose From is this domain and that
+# fails both aligned SPF and aligned DKIM (#590; it went to spam before, #508).
+# No sp=, so it covers dev. and stage. too. Both senders pass: Zoho on SPF and DKIM
 # selector zoho, SES on DKIM and SPF for mail. (checked 2026-11-13, #403).
 # No rua= address, which would publish the owner's email in DNS.
 resource "vercel_dns_record" "dmarc" {
@@ -37,7 +38,31 @@ resource "vercel_dns_record" "dmarc" {
   domain  = vercel_project_domain.custom.domain
   name    = "_dmarc"
   type    = "TXT"
-  value   = "v=DMARC1; p=quarantine;"
+  value   = "v=DMARC1; p=reject;"
+  ttl     = 1800
+}
+
+# MTA-STS (#590): tells senders to deliver to Zoho only over verified TLS. The policy
+# is web/public/.well-known/mta-sts.txt, served on mta-sts. (vercel-project.tf), and
+# its mx lines must match zoho_mx below. Senders fetch it again only when id changes,
+# so set id to the date on every change to that file.
+resource "vercel_dns_record" "mta_sts" {
+  team_id = local.vercel_team_id
+  domain  = vercel_project_domain.custom.domain
+  name    = "_mta-sts"
+  type    = "TXT"
+  value   = "v=STSv1; id=20261227"
+  ttl     = 1800
+}
+
+# Where senders report TLS failures (#590). tls-reports@ is a Zoho alias: this record is
+# public, so it must not name the owner's mailbox.
+resource "vercel_dns_record" "tls_rpt" {
+  team_id = local.vercel_team_id
+  domain  = vercel_project_domain.custom.domain
+  name    = "_smtp._tls"
+  type    = "TXT"
+  value   = "v=TLSRPTv1; rua=mailto:tls-reports@${vercel_project_domain.custom.domain}"
   ttl     = 1800
 }
 

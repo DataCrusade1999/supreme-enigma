@@ -6,8 +6,8 @@ import { PageBand, PageBands, PageTop } from "../../../components/site/PageTop";
 const CHANNELS = [
   {
     label: "Email",
-    href: "mailto:ashutosh.pandeyhlr007@gmail.com",
-    text: "ashutosh.pandeyhlr007@gmail.com",
+    href: "mailto:hello@ashutosh-pandey.com",
+    text: "hello@ashutosh-pandey.com",
     kind: "yellow",
   },
   {

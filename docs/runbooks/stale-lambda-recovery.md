@@ -159,10 +159,11 @@ MSYS_NO_PATHCONV=1 aws logs tail "/aws/lambda/$FN" --since 10m \
 
 ## Rollback
 
-ECR holds no previous image, but GHCR holds every one. Revert the change on
-`dev` and promote it. If `deploy.yml` is back to what it was too, the build key
-is the old one again and nothing is rebuilt; otherwise `dev` builds an image of
-the reverted code. Budget for the full promotion cycle, and within a day of the
+ECR holds no previous image, but GHCR holds the newest 10 (`ghcr-cleanup.yml`
+deletes older ones). Revert the change on `dev` and promote it. If `deploy.yml`
+is back to what it was too, the build key is the old one again and nothing is
+rebuilt while GHCR still has its image; otherwise `dev` builds an image of the
+reverted code. Budget for the full promotion cycle, and within a day of the
 bad deploy expect [the stop above](#the-image-is-in-ecr-but-is-not-the-newest)
 in each account.
 
