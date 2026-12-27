@@ -66,6 +66,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "data" {
     status = "Enabled"
     filter { prefix = "cms-backups/" }
     expiration { days = 30 }
+    # Parts of an upload that never finished are billed but not listed as objects.
+    abort_incomplete_multipart_upload { days_after_initiation = 1 }
   }
 
   # There is deliberately NO catch-all rule for keys outside these prefixes,
