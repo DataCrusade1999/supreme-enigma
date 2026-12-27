@@ -170,9 +170,44 @@ data "aws_iam_policy_document" "tf_apply_prod" {
     resources = ["*"]
   }
   statement {
-    sid       = "Bucket"
-    actions   = local.tf_bucket_actions
-    resources = ["arn:aws:s3:::${local.data_bucket_names["main"]}", "arn:aws:s3:::${local.audit_bucket_name}"]
+    sid     = "Bucket"
+    actions = local.tf_bucket_actions
+    resources = [
+      "arn:aws:s3:::${local.data_bucket_names["main"]}",
+      "arn:aws:s3:::${local.audit_bucket_name}",
+      "arn:aws:s3:::${local.cms_media_bucket_name}",
+    ]
+  }
+  statement {
+    # The CMS's pictures (#803): CloudFront and the web ACL its Free plan requires.
+    # AWS picks the distribution's ID, so these are limited to the account.
+    sid     = "CmsMediaDelivery"
+    actions = ["cloudfront:*", "wafv2:*"]
+    resources = [
+      "arn:aws:cloudfront::${local.account_id}:*",
+      "arn:aws:wafv2:${var.aws_region}:${local.account_id}:global/*",
+    ]
+  }
+  statement {
+    # AWS checks these creates against no resource ARN at all, so an account-scoped grant
+    # refuses them.
+    sid = "CmsMediaDeliveryCreates"
+    actions = [
+      "cloudfront:CreateDistribution", "cloudfront:CreateConnectionGroup",
+      "cloudfront:CreateOriginAccessControl",
+    ]
+    resources = ["*"]
+  }
+  statement {
+    # These take no resource ARN. ApprovePaidSubscription and UpdateSubscription, which can
+    # start billing, are left out here and denied by the organization (aws-org).
+    sid = "CmsMediaFreePlan"
+    actions = [
+      "pricingplanmanager:CreateSubscription", "pricingplanmanager:CancelSubscription",
+      "pricingplanmanager:AssociateResourcesToSubscription",
+      "pricingplanmanager:DisassociateResourcesFromSubscription",
+    ]
+    resources = ["*"]
   }
   statement {
     sid       = "AuditTrail"
