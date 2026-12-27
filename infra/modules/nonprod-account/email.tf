@@ -8,7 +8,7 @@
 # access@<env> and no-reply@<env> are Zoho aliases of the owner's mailbox, so replies
 # and SES bounce notices reach the owner, as on production.
 #
-# No DMARC record of its own: the apex _dmarc record (p=quarantine since #508, in
+# No DMARC record of its own: the apex _dmarc record (p=reject since #590, in
 # infra/prod/account) covers subdomains that publish none. A custom MAIL FROM at
 # mail.<env>.<dns_domain> (#514) aligns the mail on SPF as well as DKIM, so a DKIM
 # failure alone no longer sends it to spam.

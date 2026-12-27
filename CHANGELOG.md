@@ -17,6 +17,9 @@ git tags / GitHub Releases cut automatically by the `release` job in
 - The site can no longer change users or grants by itself. The Access page calls a small
   function that first checks the caller's sign-in belongs to an owner, so code in a preview
   deployment can't approve people or give itself access (#493).
+- Other mail services are now asked to refuse mail that pretends to come from
+  ashutosh-pandey.com, instead of marking it as spam. Mail to the domain gets an MTA-STS
+  policy, in testing mode for now, and TLS failure reports (#590).
 
 ## [1.23.0] - 2026-12-27
 

@@ -81,6 +81,13 @@ resource "vercel_project_domain" "custom_www" {
   redirect_status_code = 308
 }
 
+# Serves the MTA-STS policy (email.tf), whose address the standard fixes. Every other
+# path there redirects to the site (web/next.config.mjs).
+resource "vercel_project_domain" "mta_sts" {
+  project_id = vercel_project.looper.id
+  domain     = "mta-sts.${vercel_project_domain.custom.domain}"
+}
+
 # Branch domains: each serves the latest deployment of its branch, so they pick
 # up the same git_branch-scoped env vars (bucket, Lambda) as the vercel.app
 # branch URLs. Previews have no Vercel Authentication (see above), so these
@@ -94,7 +101,7 @@ resource "vercel_project_domain" "custom_branch" {
 
 # --- Firewall ---
 
-# One custom rule, for link previews. The "Rate limit login" rule (#137) was removed in #306: it
+# Two custom rules, for link previews and mail servers. The "Rate limit login" rule (#137) was removed in #306: it
 # matched /api/login, which #294 deleted when sign-in moved to Cognito, so it
 # never fired. Vercel's API also now refuses this provider's full-config PUT
 # whenever it contains a rate-limit rule ("Rate limiting is not available for
@@ -130,6 +137,30 @@ resource "vercel_firewall_config" "looper" {
             op    = "re"
             neg   = true
             value = "^/(_next|tools|api|keystatic|login)"
+          },
+        ]
+      }]
+      action = {
+        action = "bypass"
+      }
+    }
+
+    # Mail servers can't pass bot_protection's challenge, and a policy they can't
+    # fetch is ignored (#590).
+    rule {
+      name        = "MTA-STS policy"
+      description = "Let mail servers read the MTA-STS policy"
+      condition_group = [{
+        conditions = [
+          {
+            type  = "path"
+            op    = "eq"
+            value = "/.well-known/mta-sts.txt"
+          },
+          {
+            type   = "method"
+            op     = "inc"
+            values = ["GET", "HEAD"]
           },
         ]
       }]
