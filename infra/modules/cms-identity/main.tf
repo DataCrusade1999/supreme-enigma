@@ -100,6 +100,23 @@ data "aws_iam_policy_document" "instance" {
     }
   }
 
+  # The parts of a large upload can't carry that header. They create no object: the call
+  # that joins them does, and it needs the header like any other write.
+  dynamic "statement" {
+    for_each = var.backups_bucket_name == null ? [] : [var.backups_bucket_name]
+    content {
+      sid       = "UploadBackupParts"
+      actions   = ["s3:PutObject", "s3:AbortMultipartUpload"]
+      resources = ["arn:aws:s3:::${statement.value}/cms-backups/*"]
+
+      condition {
+        test     = "Bool"
+        variable = "s3:ObjectCreationOperation"
+        values   = ["false"]
+      }
+    }
+  }
+
   dynamic "statement" {
     for_each = var.backups_bucket_name == null ? [] : [var.backups_bucket_name]
     content {
