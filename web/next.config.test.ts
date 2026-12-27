@@ -56,4 +56,14 @@ describe("the MTA-STS policy", () => {
     expect(policy).toMatch(/^version: STSv1\n/);
     expect(mx(policy, /^mx: (.+)$/gm)).toEqual(mx(terraform, /^\s+"\d+" = "(.+)"$/gm));
   });
+
+  // Mail servers don't follow redirects when they fetch it.
+  it("isn't redirected, unlike the rest of its host", async () => {
+    const rules = (await nextConfig.redirects?.()) ?? [];
+    const rule = rules.find((r) => r.has?.some((h) => h.value?.startsWith("mta-sts.")));
+    const source = new RegExp(`^${rule!.source.replace(":path", "")}$`);
+    const redirects = (path: string) => source.test(path);
+    expect(["/", "/projects/a"].map(redirects)).toEqual([true, true]);
+    expect(redirects("/.well-known/mta-sts.txt")).toBe(false);
+  });
 });
