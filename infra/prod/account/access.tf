@@ -42,8 +42,10 @@ resource "aws_iam_role_policy" "vercel_access" {
         Resource = [module.auth.access_grants_table_arn]
       },
       {
-        # Counts a use, and can touch nothing else on a grant: DynamoDB lists every
+        # Counts a use. It can't raise a limit or extend a grant: DynamoDB lists every
         # attribute a request names, its condition included (web/lib/authz/grants.ts).
+        # It could reset a count, which gains hacked code nothing: this role can already
+        # call what the counts protect.
         Sid      = "CountUses"
         Effect   = "Allow"
         Action   = ["dynamodb:UpdateItem"]

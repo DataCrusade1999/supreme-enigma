@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 import pytest
-from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError, ReadTimeoutError
 
 os.environ.update(
     AWS_DEFAULT_REGION="us-east-1",
@@ -56,13 +56,12 @@ class FakeCognito:
 class FakeTable:
     def __init__(self, items=()):
         self.items = {(i["sub"], i["action"]): i for i in items}
-        self.failing_reads = 0
+        self.read_errors = []
 
     def query(self, KeyConditionExpression, ConsistentRead):
         assert ConsistentRead
-        if self.failing_reads:
-            self.failing_reads -= 1
-            raise aws_error("InternalServerError")
+        if self.read_errors:
+            raise self.read_errors.pop(0)
         sub = KeyConditionExpression.get_expression()["values"][1]
         return {"Items": [i for i in self.items.values() if i["sub"] == sub]}
 
@@ -193,10 +192,18 @@ def test_remove_leaves_the_group_signs_out_and_deletes_the_rows(aws):
     out = call("remove", sub="f")
     assert [g["action"] for g in out["before"]] == ["newsdesk:ask"]
     assert aws.cognito.changes == [
-        ("admin_remove_user_from_group", "Google_f", "friends"),
         ("admin_user_global_sign_out", "Google_f"),
+        ("admin_remove_user_from_group", "Google_f", "friends"),
     ]
     assert aws.table.items == {}
+
+
+def test_a_remove_that_cannot_delete_the_grants_leaves_a_member_who_can_be_removed(aws):
+    aws.table.read_errors = [aws_error("InternalServerError")] * 2
+    with pytest.raises(ClientError):
+        call("remove", sub="f")
+    assert aws.cognito.changes == []
+    assert "error" not in call("remove", sub="f")
 
 
 def test_grant_writes_a_metered_row_and_returns_what_was_there(aws):
@@ -226,9 +233,10 @@ def test_revoke_deletes_one_row(aws):
     assert list(aws.table.items) == [("f", "_welcomed")]
 
 
+@pytest.mark.parametrize("error", [aws_error("InternalServerError"), ReadTimeoutError(endpoint_url="x")])
 @pytest.mark.parametrize("op, args", [c for c in CHANGES if c[0] in ("remove", "grant", "revoke")])
-def test_a_failed_read_of_the_old_grants_does_not_block_the_change(aws, op, args):
-    aws.table.failing_reads = 1
+def test_a_failed_read_of_the_old_grants_does_not_block_the_change(aws, op, args, error):
+    aws.table.read_errors = [error]
     before = dict(aws.table.items)
     assert call(op, **args)["before"] is None
     assert aws.table.items != before
@@ -238,3 +246,10 @@ def test_logs_who_did_it_without_the_token(aws, capsys):
     call("approve", sub="p")
     line = capsys.readouterr().out
     assert json.loads(line) == {"event": "access-admin", "by": "us-east-1_pool|o", "op": "approve", "sub": "p"}
+
+
+def test_logs_a_refused_call_without_the_token(aws, capsys):
+    aws.permissions.answer = "DENY"
+    call("approve", sub="p")
+    line = capsys.readouterr().out
+    assert json.loads(line) == {"event": "access-admin", "op": "approve", "sub": "p", "refused": "not allowed"}

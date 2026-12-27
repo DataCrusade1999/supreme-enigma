@@ -54,8 +54,8 @@ describe("DynamoDB grant store", () => {
     expect(ddb.commandCalls(QueryCommand)[0].args[0].input.ConsistentRead).toBe(true);
   });
 
-  it("never lists the welcome marker", async () => {
-    ddb.on(QueryCommand).resolves({ Items: [grant, { sub: "u1", action: "_welcomed", at: 5 }] });
+  it("never lists the welcome marker or an unknown key", async () => {
+    ddb.on(QueryCommand).resolves({ Items: [grant, { sub: "u1", action: "_welcomed", at: 5 }, { sub: "u1", action: "x", used: 1 }] });
     expect((await getGrantStore(env).list("u1")).map((g) => g.action)).toEqual(["newsdesk:ask"]);
   });
 

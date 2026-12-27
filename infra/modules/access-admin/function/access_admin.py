@@ -13,7 +13,7 @@ import time
 
 import boto3
 from boto3.dynamodb.conditions import Key
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 POOL = os.environ["USER_POOL_ID"]
 STORE = os.environ["POLICY_STORE_ID"]
@@ -48,7 +48,9 @@ def authorize(token):
         )
     except ClientError as err:
         # A token that is malformed, expired, or from another pool or client.
+        # Logged, because a broken request to Verified Permissions gets the same answer.
         if err.response["Error"]["Code"] == "ValidationException":
+            print(f"token not accepted: {err}")
             raise Refused("not allowed", 403) from err
         raise
     if out["decision"] != "ALLOW":
@@ -104,7 +106,7 @@ def rows_or_none(sub):
     the change."""
     try:
         return rows(sub)
-    except ClientError as err:
+    except (BotoCoreError, ClientError) as err:
         print(f"reading grants failed: {err}")
         return None
 
@@ -139,11 +141,14 @@ def dismiss(sub):
 def remove(sub):
     user = require(sub, "member")
     before = grants_in(rows_or_none(sub))
-    cognito.admin_remove_user_from_group(UserPoolId=POOL, Username=user["username"], GroupName="friends")
-    # Revokes their refresh tokens: access ends when the current ID token expires.
-    cognito.admin_user_global_sign_out(UserPoolId=POOL, Username=user["username"])
+    # The grants go first. If a later step fails the person is still a member, so Remove
+    # can be tried again, and no grant is left to come back if they are approved later.
     for row in rows(sub):
         table.delete_item(Key={"sub": sub, "action": row["action"]})
+    # Before leaving the group, so that this one can be retried too. It revokes their
+    # refresh tokens: access ends when the current ID token expires.
+    cognito.admin_user_global_sign_out(UserPoolId=POOL, Username=user["username"])
+    cognito.admin_remove_user_from_group(UserPoolId=POOL, Username=user["username"], GroupName="friends")
     return {"user": user, "before": before}
 
 
@@ -186,11 +191,13 @@ OPERATIONS = {
 
 
 def handler(event, _context):
+    op, args = event["op"], event.get("input", {})
+    entry = {"event": "access-admin", "op": op, "sub": args.get("sub")}
     try:
-        caller = authorize(event["token"])
-        op, args = event["op"], event.get("input", {})
+        entry["by"] = authorize(event["token"])
         result = OPERATIONS[op](**args)
-        print(json.dumps({"event": "access-admin", "by": caller, "op": op, "sub": args.get("sub")}))
+        print(json.dumps(entry))
         return result
     except Refused as err:
+        print(json.dumps({**entry, "refused": str(err)}))
         return {"error": str(err), "status": err.status}

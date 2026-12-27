@@ -1,7 +1,7 @@
 import { ConditionalCheckFailedException, DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { awsCredentials } from "../aws";
-import type { GrantKey } from "../route-gate";
+import { GRANTS, type GrantKey } from "../route-gate";
 
 export { isLive, isUnexpired } from "./grant-status";
 
@@ -25,14 +25,9 @@ export interface GrantStore {
   /** Takes one use of a metered grant the caller has just read and found unexpired.
    * False when there is none left or the row is gone; throws for any other failure. */
   consume(grant: Grant): Promise<boolean>;
-  /** Grants only; never the welcome marker. */
+  /** Grants only: never the welcome marker or a row with an unknown key. */
   list(sub: string): Promise<Grant[]>;
 }
-
-// A row in the grants table that records the user was sent the welcome email
-// (infra/modules/access-admin). It has the same key shape as a grant and is never
-// listed as one.
-const WELCOMED = "_welcomed";
 
 let doc: DynamoDBDocumentClient | null = null;
 
@@ -78,7 +73,7 @@ function dynamoStore(table: string): GrantStore {
           ConsistentRead: true,
         }),
       );
-      return ((out.Items as Grant[] | undefined) ?? []).filter((g) => (g.action as string) !== WELCOMED);
+      return ((out.Items as Grant[] | undefined) ?? []).filter((g) => g.action in GRANTS);
     },
   };
 }
