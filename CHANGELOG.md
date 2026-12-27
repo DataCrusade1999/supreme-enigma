@@ -12,6 +12,9 @@ git tags / GitHub Releases cut automatically by the `release` job in
 - A bare Strapi project in `cms/`, the start of the CMS, and a workflow that builds its
   image once on `dev`, scans, runs and signs it, and promotes the same image to `stage`
   and `main`. No server runs it yet (#798).
+- What the CMS needs in each AWS account: an identity for its server, a private picture
+  bucket behind CloudFront's free plan, a 30-day limit on database backups, and an email
+  before a certificate expires (#803).
 
 ## [1.22.0] - 2026-12-25
 

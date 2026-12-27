@@ -98,7 +98,7 @@ These would make it a failure even if it works:
   - Ingress 443 from the VPN VM's private address, for admin traffic from WireGuard clients (below).
   - Egress to the internet (GHCR, AWS, Let's Encrypt). No egress to the VPN subnet; return traffic is allowed because security lists are stateful.
 - **Terraform**: a new stack, `infra/cms/`, with state in the prod account's state bucket, as `infra/vpn/` does; applied locally until the Oracle stacks move to CI (Constraints). It needs the VCN's ID and the Bastion's address from `infra/vpn/`; it reads them by name through OCI data sources or, once #668 lands, through published parameters, not through the VPN stack's state file.
-- **AWS identifiers on the VM**: each instance needs its account's trust anchor, profile and role ARNs before it can call AWS at all, and the dev and stage ARNs live in other accounts' state. `infra/cms/` takes all nine ARNs as non-secret input variables, copied from the account stacks' outputs, and passes them to the VM in its first-boot data. It reads no other stack's state.
+- **AWS identifiers on the VM**: each instance needs its account's trust anchor, profile and role ARNs before it can call AWS at all, and the dev and stage ARNs live in other accounts' state. `infra/cms/` takes all nine ARNs as non-secret input variables, copied from the `/bgm-looper/account/cms_*_arn` parameters each account stack publishes, and passes them to the VM in its first-boot data. It reads no other stack's state.
 
 ### Admin access over WireGuard
 
@@ -137,7 +137,7 @@ Caddy gets certificates from Let's Encrypt with the TLS-ALPN-01 challenge on 443
 
 ### Media
 
-- A new bucket per account (`cms-media-<env>-<account>` or similar), with all public access blocked, versioning on, served through a CloudFront distribution with origin access control. The instance's role writes; only CloudFront reads.
+- A new bucket per account (`bgm-looper-cms-media[-<env>]-<account>`), with all public access blocked, versioning on, served through a CloudFront distribution with origin access control. The instance's role writes; only CloudFront reads.
 - Each distribution is on CloudFront's Free flat-rate plan: $0 a month, no overage charges, and a credit for 5 GB of S3 Standard storage. An account can hold three such plans. The plan needs a WAF web ACL, which bills about a cent an hour until the plan attaches to it, and again if the plan is cancelled and the ACL is left behind.
 - An `aws-org` policy, `deny-paid-cloudfront-plans`, stops any member account from approving a paid plan or changing a plan (live since 2026-12-27).
 - S3 has no size limit of its own, so a lifecycle rule deletes old versions of media files and keeps the bucket far below 5 GB.

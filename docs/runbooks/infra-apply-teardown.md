@@ -316,6 +316,11 @@ aws s3 rm s3://portfolio-data-stage-792682047320 --recursive \
   --profile personal-stage --region us-east-1
 ```
 
+Each account also has a picture bucket for the CMS, `bgm-looper-cms-media-*`
+(#803). It keeps old versions, so `aws s3 rm` alone leaves it non-empty: use
+**Empty** in the S3 console, which deletes every version. Save the pictures
+first; production's are not copied anywhere else.
+
 Dev's and stage's buckets also hold their own `resume/current.*`, published
 from those previews; back them up the same way if they matter.
 

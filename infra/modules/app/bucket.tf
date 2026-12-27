@@ -60,6 +60,14 @@ resource "aws_s3_bucket_lifecycle_configuration" "data" {
     expiration { days = 365 }
   }
 
+  # The CMS database's nightly backups (#803). Only main's CMS is backed up.
+  rule {
+    id     = "expire-cms-backups"
+    status = "Enabled"
+    filter { prefix = "cms-backups/" }
+    expiration { days = 30 }
+  }
+
   # There is deliberately NO catch-all rule for keys outside these prefixes,
   # even though the blanket rule this replaced would have expired them. A
   # `filter {}` expiration rule does not yield to the prefix rules — per AWS's
