@@ -93,7 +93,7 @@ export function render(name, { images, remove, unplaced }, deleted) {
   ];
 }
 
-export async function run({ name, keep, inUse, remove, owner, token, now = Date.now(), fetch = globalThis.fetch }) {
+export async function run({ name, keep, inUse, remove, owner, token, now = Date.now(), fetch = globalThis.fetch, log = console.log }) {
   const call = async (url, options = {}) => {
     const res = await fetch(url, options);
     if (!res.ok) throw new Error(`${options.method ?? "GET"} ${url}: ${res.status} ${(await res.text()).slice(0, 300)}`);
@@ -124,7 +124,15 @@ export async function run({ name, keep, inUse, remove, owner, token, now = Date.
   );
 
   const selection = select({ versions, manifests, inUse, keep, now });
-  if (remove) for (const v of selection.remove) await call(`${api}/${v.id}`, { method: "DELETE", headers });
+  // One at a time and logged, so a run that fails halfway shows what is gone. An image that
+  // a branch goes back to in these seconds can go too: that branch's run then fails, and
+  // rerunning dev's builds it again.
+  if (remove) {
+    for (const v of selection.remove) {
+      await call(`${api}/${v.id}`, { method: "DELETE", headers });
+      log(`Deleted ${v.digest} ${v.tags.join(" ")}`.trimEnd());
+    }
+  }
   return selection;
 }
 
