@@ -7,6 +7,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+## [1.24.0] - 2026-12-27
+
 ### Added
 
 - A monthly workflow that deletes the images in GHCR that are neither among the newest
