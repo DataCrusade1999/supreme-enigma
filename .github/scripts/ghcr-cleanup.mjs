@@ -134,7 +134,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [name, keep, ...inUse] = remove ? args.slice(1) : args;
   try {
     const selection = await run({ name, keep: Number(keep), inUse, remove, owner: process.env.GITHUB_REPOSITORY_OWNER, token: process.env.GITHUB_TOKEN });
-    emit(render(name, selection, remove));
+    const summary = emit(render(name, selection, remove));
+    // In the log too, since a run's summary can only be read on its page.
+    if (process.env.GITHUB_STEP_SUMMARY) console.log(summary);
   } catch (error) {
     console.log(`::error::${name}: ${error.message}`);
     process.exitCode = 1;
