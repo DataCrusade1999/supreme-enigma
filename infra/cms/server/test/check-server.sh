@@ -27,6 +27,14 @@ no() { # <what> <command>...
   if "$@" >/dev/null 2>&1; then echo "FAIL  $what"; failed=1; else echo "ok    $what"; fi
 }
 section() { echo "--- $* (${SECONDS}s)"; }
+finish() {
+  section end
+  if [ "$failed" -ne 0 ]; then
+    sudo journalctl --no-pager _UID=2001 + _UID=2003 | grep -vE 'http: (GET|POST|HEAD)|Reloading|autostart' | tail -200
+    tail -20 /var/tmp/fake-aws.log
+  fi
+  exit "$failed"
+}
 
 as() { # <instance> <command>...
   local user=cms-$1; shift
@@ -85,6 +93,10 @@ settings dev 13371 dev dev | sudo tee /etc/cms/cms-dev.env >/dev/null
 settings stage 13372 stage stage | sudo tee /etc/cms/cms-stage.env >/dev/null
 { settings prod 13373 main "stage main"; echo BACKUP_BUCKET=data-prod; } | sudo tee /etc/cms/cms-prod.env >/dev/null
 
+# The runner gives every user its own XDG_CONFIG_HOME, /home/runner/.config, where another
+# user's systemd finds nothing. Oracle Linux sets none.
+sudo sed -i '/^XDG_/d' /etc/environment
+
 section "setup"
 src=$(mktemp -d)
 cp -r "$here/../." "$src/" && cp "$repo/infra/vpn/agent/requirements.txt" "$src/"
@@ -120,7 +132,8 @@ yes "the real cosign accepts the real image from dev" cosign verify "${from%:*}@
 for i in dev stage prod; do as $i systemctl --user stop cms-credentials.timer cms-update.timer cms-backup.timer 2>/dev/null; done
 sudo tee /usr/local/bin/aws_signing_helper >/dev/null <<'S'
 #!/usr/bin/env bash
-instance=${*##*arn:role/}
+all="$*"
+instance=${all##*arn:role/}
 jq -n --arg i "${instance%% *}" --arg until "$(date -u -d '+1 hour' +%FT%TZ)" \
   '{Version: 1, AccessKeyId: "AKIAEXAMPLE", SecretAccessKey: "example", SessionToken: $i, Expiration: $until}'
 S
@@ -151,6 +164,8 @@ check "the container has the credentials, not the key" credentials.json "$(as de
 check "it listens on this machine only" 127.0.0.1:13371 "$(ss -Hltn 'sport = :13371' | awk '{print $4}')"
 check "its secrets are its user's only" "600 cms-dev" "$(sudo stat -c '%a %U' /run/cms/cms-dev/env)"
 check "without tokens, Caddy gets empty files" "0 0" "$(sudo stat -c %s /run/cms-tokens/dev/site /run/cms-tokens/dev/draft | xargs)"
+# Nothing after this means anything if the two don't run.
+[ "$failed" -eq 0 ] || finish
 
 https=(-H 'X-Forwarded-Proto: https')
 declare -A port=([dev]=13371 [prod]=13373) admin password=([dev]="Aa1$(openssl rand -hex 12)" [prod]="Aa1$(openssl rand -hex 12)")
@@ -289,9 +304,4 @@ for i in dev prod; do
 done
 check "no secret is in the log" 0 $leaked
 
-section end
-if [ "$failed" -ne 0 ]; then
-  sudo journalctl --no-pager -n 400 _UID=2001 + _UID=2003 | grep -vE 'http: (GET|POST|HEAD)' | tail -150
-  tail -20 /var/tmp/fake-aws.log
-fi
-exit "$failed"
+finish
