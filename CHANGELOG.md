@@ -11,6 +11,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 - Mail services now report which mail sent as ashutosh-pandey.com passes and fails DMARC,
   to an address of its own (#826).
+- The CMS image keeps pictures in S3 and links them through CloudFront. It reads its AWS
+  credentials from a file that the server will replace while it runs (#829).
 
 ### Fixed
 
