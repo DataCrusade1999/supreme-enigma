@@ -72,10 +72,10 @@ Qualifiers that make the sequence actually safe:
 
 ## Dependabot PRs
 
-**Land open Dependabot PRs as one batch, not one at a time.** The goal is the fewest reruns and conflicts to wait for. Each merge into `dev` is a push run that is never cancelled, and each merge that touches a shared lock file (`web/package-lock.json`, `lambda/requirements.txt`, `infra/**/.terraform.lock.hcl`) makes the remaining Dependabot PRs conflict. Dependabot then rebases every one of them, and each rebase is a full PR run. `groups:` in `.github/dependabot.yml` keeps this to about one PR per ecosystem (Terraform and pip open one per directory), but majors are ungrouped and PRs still pile up between merges. Whenever more than one is open:
+**Land open Dependabot PRs as one batch, not one at a time.** The goal is the fewest reruns and conflicts to wait for. Each merge into `dev` is a push run that is never cancelled, and each merge that touches a shared lock file (`web/package-lock.json`, `cms/package-lock.json`, `lambda/requirements.txt`, `infra/**/.terraform.lock.hcl`) makes the remaining Dependabot PRs conflict. Dependabot then rebases every one of them, and each rebase is a full PR run. `groups:` in `.github/dependabot.yml` keeps this to about one PR per ecosystem (Terraform and pip open one per directory), but majors are ungrouped and PRs still pile up between merges. Whenever more than one is open:
 
 1. **Do not `@dependabot rebase` stale PRs to re-check them.** Every rebase is a full run. Their old results only need to be good enough to pick what goes in the batch; the batch PR's own run is the real gate.
-2. **File one issue and cut one `chore/` branch from `dev`.** `git merge` each `origin/dependabot/...` branch into it. On a lock-file conflict, take either side and regenerate: `npm install --package-lock-only` in `web/`. For a Terraform lock, take each provider's block from its own branch rather than running `terraform init -upgrade`, which only hashes the current platform. Then check that `npm install --package-lock-only` leaves the lock unchanged.
+2. **File one issue and cut one `chore/` branch from `dev`.** `git merge` each `origin/dependabot/...` branch into it. On a lock-file conflict, take either side and regenerate: `npm install --package-lock-only` in `web/` or `cms/`. For a Terraform lock, take each provider's block from its own branch rather than running `terraform init -upgrade`, which only hashes the current platform. Then check that `npm install --package-lock-only` leaves the lock unchanged.
 3. **Let the PR run the tests, not this machine** (#733). Push the branch and read the PR's checks; to see results before there is a PR, use `checks.yml` (root `CLAUDE.md`, Commands). The batch PR is opened by the owner, so its `Terraform` run plans `prod/account`, `dev/account`, `dev/app` and `prod/app` (that workflow skips Dependabot's own PRs, which get no secrets or OIDC token); `stage/*` gets its first plan on the promotion PR. Two stacks CI doesn't plan: for `infra/bootstrap`, run `terraform init -backend=false && terraform validate` there; for `infra/vpn`, either plan it locally as step 1 of the main merge sequence says, or keep its lock file out of the batch.
 4. **Open the PR and put the versions that actually merged in its body.** Rebased Dependabot branches often resolve newer versions than their titles say — #311's titles said aws 6.66.0 and vercel 5.16.0, and the locks held 6.67.0 and 5.18.0.
 5. **Close every original Dependabot PR before merging the batch**, with "Superseded by #N". Closing starts no run. Merging first moves `dev`, every original conflicts, and Dependabot rebases them all — the run cascade this section exists to avoid. Dependabot will not re-offer those exact versions, which does not matter since the batch installs them; `gh pr reopen` works if the batch is abandoned.
@@ -83,7 +83,11 @@ Qualifiers that make the sequence actually safe:
 
 **Any edit to `.github/dependabot.yml`, a comment included, makes Dependabot run every update when it reaches `dev`.** On 2026-12-25 that opened 12 PRs at once (#754). Save such edits for a day when a batch is wanted anyway.
 
-A single open Dependabot PR needs none of this: merge it through the normal steps.
+**Dependabot's branches get no Vercel preview** (`web/vercel.json`, #797): a preview runs with a role that can manage dev's and stage's users, before anyone has reviewed the new code. The batch branch does get one, so read the batch's version list before pushing it. New versions wait 7 days (`cooldown`); security updates don't. `npm install --package-lock-only` doesn't know about that wait, so it can bring in newer indirect packages.
+
+**A `@strapi/*` PR has a few checks of its own:** `.claude/rules/cms.md`, "At each Strapi update".
+
+A single open Dependabot PR needs none of the batch steps: merge it through the normal steps.
 
 Dependabot security updates are on (#367), so a fixable advisory opens its own ungrouped PR outside the monthly schedule. Merge it through the normal steps rather than holding it for the next batch.
 

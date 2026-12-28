@@ -17,6 +17,12 @@ git tags / GitHub Releases cut automatically by the `release` job in
   stage. CI tries it on a real machine; there is no server yet (#829).
 - The CMS image keeps pictures in S3 and links them through CloudFront. It reads its AWS
   credentials from a file that the server will replace while it runs (#829).
+- Dependabot now updates the CMS too, once a month, with Strapi's own packages in one PR (#801).
+
+### Security
+
+- Dependabot waits 7 days before it offers a new version, and Vercel no longer builds its
+  branches, so a hacked release is less likely to run in a preview (#797).
 
 ### Fixed
 
