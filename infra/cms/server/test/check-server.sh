@@ -49,6 +49,8 @@ parameter() { # <instance> <name> <value>: an empty value takes it out
   local file=$fake/parameters/$1.json
   jq --arg n "$2" --arg v "$3" 'if $v == "" then del(.[$n]) else .[$n] = $v end' "$file" >"$file.new" && mv "$file.new" "$file"
 }
+# Reads to the end: with pipefail, a grep that stops at the first match counts as a failure.
+logged() { sudo journalctl --no-pager | grep -F -- "$1" >/dev/null; }
 backups() { find "$fake/s3/data-prod/cms-backups" -type f 2>/dev/null | wc -l; }
 
 section "a registry, AWS and the images"
@@ -205,7 +207,7 @@ parameter dev /cms/server/APP_KEYS ''
 parameter dev /cms/SITE_TOKEN "${token[dev]}"
 as dev timeout 15 systemctl --user restart cms.service; check "without a secret it doesn't start" "" "$(running dev)"
 check "and Caddy keeps no token" 0 "$(sudo stat -c %s /run/cms-tokens/dev/site)"
-yes "the log says which" sudo grep -q "/cms/server/APP_KEYS is not in Parameter Store" <(sudo journalctl _UID=2001 --no-pager)
+yes "the log says which" logged "/cms/server/APP_KEYS is not in Parameter Store"
 parameter dev /cms/server/APP_KEYS "$key"
 ready dev; check "it starts by itself once the secret is back" "$image@$v1" "$(running dev)"
 
@@ -302,7 +304,7 @@ section "accounts"
 check "each instance used only its own buckets" "" "$(awk '$1 != "None" { split($3, p, "/"); if (p[1] !~ "-" $1 "$") print }' "$fake/requests" | sort -u)"
 leaked=0
 for i in dev prod; do
-  while read -r secret; do sudo journalctl --no-pager | grep -qF -- "$secret" && leaked=1; done < <(jq -r '.[]' "$fake/parameters/$i.json")
+  while read -r secret; do logged "$secret" && leaked=1; done < <(jq -r '.[]' "$fake/parameters/$i.json")
 done
 check "no secret is in the log" 0 $leaked
 

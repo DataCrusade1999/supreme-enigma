@@ -25,10 +25,12 @@ for name in APP_KEYS API_TOKEN_SALT ADMIN_JWT_SECRET ENCRYPTION_KEY; do
   [[ $secret != *$'\n'* ]] || die "/cms/server/$name has more than one line"
   printf '%s=%s\n' "$name" "$secret" >>"$env.new"
 done
+# XDG_CONFIG_HOME: Strapi's commands want to make a folder there, and home is read-only.
 cat >>"$env.new" <<ENV
 MEDIA_BUCKET=$MEDIA_BUCKET
 MEDIA_URL=$MEDIA_URL
 AWS_CREDENTIALS_JSON=/run/aws/credentials.json
+XDG_CONFIG_HOME=/tmp
 ENV
 if [ -n "${AWS_ENDPOINT_URL_S3:-}" ]; then echo "AWS_ENDPOINT_URL_S3=$AWS_ENDPOINT_URL_S3" >>"$env.new"; fi
 mv "$env.new" "$env"
