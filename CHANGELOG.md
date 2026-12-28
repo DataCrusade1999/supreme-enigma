@@ -12,6 +12,11 @@ git tags / GitHub Releases cut automatically by the `release` job in
 - Mail services now report which mail sent as ashutosh-pandey.com passes and fails DMARC,
   to an address of its own (#826).
 
+### Fixed
+
+- A slow Ubuntu mirror no longer makes the Python tests time out and hold up a release: CI
+  downloads fewer packages for `ffmpeg` and switches to another mirror after 90 seconds (#823).
+
 ## [1.24.0] - 2026-12-27
 
 ### Added
