@@ -155,14 +155,18 @@ unit dev update
 check "without a certificate nothing starts" "" "$(running dev)"
 for i in dev prod; do as $i touch "/home/cms-$i/aws/cert.pem"; done
 v1=$(digest v1)
+point main broken
 unit dev update & a=$!
 unit prod update & b=$!
 wait $a; check "dev starts" 0 $?
-wait $b; check "prod starts" 0 $?
+wait $b; check "a first image that is broken fails" 1 $?
+yes "and leaves half a database" as prod test -e /home/cms-prod/data/cms.db
+point main v1
+unit prod update; check "the next image starts all the same" 0 $?
 check "dev runs the image by digest" "$image@$v1" "$(running dev)"
 check "prod runs the image by digest" "$image@$v1" "$(running prod)"
 check "dev's signature for dev, stage's and main's for prod, by digest" "dev main stage" "$(signed_by "$v1" | xargs -n1 | sort | xargs)"
-check "nothing else was asked of cosign" 3 "$(wc -l </var/tmp/cosign/log)"
+check "nothing else was asked of cosign, but for the broken one" 5 "$(wc -l </var/tmp/cosign/log)"
 check "its files can't be changed, and it has no privileges" "true []" "$(as dev podman inspect cms --format '{{.HostConfig.ReadonlyRootfs}} {{.EffectiveCaps}}')"
 check "the container has the credentials, not the key" credentials.json "$(as dev podman exec cms ls /run/aws)"
 check "it listens on this machine only" 127.0.0.1:13371 "$(ss -Hltn 'sport = :13371' | awk '{print $4}')"
@@ -189,7 +193,16 @@ for i in dev prod; do
   admin[$i]=$(sign_in $i)
   token[$i]=$(call $i /admin/api-tokens --json '{"name":"site","description":"","type":"read-only","lifespan":null}' | jq -r .data.accessKey)
 done
-base64 -d >/var/tmp/dot.png <<<iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==
+# 64 by 64 pixels of noise. Strapi's export crashes when all pictures together are under
+# 1 KB: it counts their sizes, which are in KB, as bytes, and has no unit for less than one.
+python3 - /var/tmp/dot.png <<'PY'
+import os, struct, sys, zlib
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+rows = b"".join(b"\0" + os.urandom(64 * 3) for _ in range(64))
+open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 64, 64, 8, 2, 0, 0, 0))
+                              + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+PY
 picture=$(call prod /upload -F 'files=@/var/tmp/dot.png;type=image/png' | jq -r '.[0].url')
 check "a picture goes to prod's bucket" "http://media-prod.fake-aws:9000" "${picture%/*}"
 note=$(call prod /content-manager/collection-types/api::note.note --json "{\"title\":\"first\",\"text\":\"see $picture\"}" | jq -r .data.documentId)
@@ -214,6 +227,11 @@ ready dev; check "it starts by itself once the secret is back" "$image@$v1" "$(r
 section "updates"
 before=$(as prod podman inspect cms --format '{{.State.StartedAt}}')
 unit prod update; check "with nothing new, prod isn't touched" "$before" "$(as prod podman inspect cms --format '{{.State.StartedAt}}')"
+sudo sed -i 's/^ContainerName=cms$/&\nLabel=changed=yes/' /opt/cms/instance/cms.container
+unit prod update; check "a change to cms.container reaches a running instance" yes "$(as prod podman inspect cms --format '{{.Config.Labels.changed}}')"
+ready prod
+before=$(as prod podman inspect cms --format '{{.State.StartedAt}}')
+unit prod update; check "once" "$before" "$(as prod podman inspect cms --format '{{.State.StartedAt}}')"
 point main v2; v2=$(digest v2)
 echo main >/var/tmp/cosign/refuses
 no "an image without main's signature is refused" unit prod update
@@ -241,10 +259,15 @@ unit prod update & a=$!
 for _ in $(seq 60); do [ "$(running prod)" = "$image@$broken" ] && break; sleep 0.5; done
 check "an update that is killed halfway" "$image@$broken" "$(running prod)"
 as prod systemctl --user kill --signal=KILL cms-update.service; wait $a
+no "a restore waits until that is settled" as prod /opt/cms/instance/cms-restore.sh
 no "is judged by the next run" unit prod update
 check "which goes back too" "$image@$v2 first,first" "$(running prod) $(sql prod 'SELECT title FROM notes')"
 ready prod
+as prod podman pull --quiet "$image@$v1" >/dev/null
+as prod sh -c 'mkdir "$HOME/state/pending" && echo "$1" >"$HOME/state/pending/to" && echo "$2" >"$HOME/state/pending/from"' _ "$v1" "$v2"
+unit prod update; check "one that is killed before the new image is in place gets it" "$image@$v1 $v1" "$(running prod) $(as prod cat /home/cms-prod/state/current)"
 point main v2
+unit prod update; check "and then the next one" "$image@$v2" "$(running prod)"
 
 section "backup and restore"
 as prod python3 -c 'import sqlite3, time
@@ -260,7 +283,10 @@ call prod "/content-manager/collection-types/api::note.note/$note" -X DELETE >/d
 check "a note that is deleted" 404 "$(api prod "${token[prod]}" "/api/notes/$note")"
 as prod /opt/cms/instance/cms-restore.sh; check "restoring works" 0 $?
 check "brings the note back" 200 "$(api prod "${token[prod]}" "/api/notes/$note")"
-yes "keeps the database it replaced" as prod test -s /home/cms-prod/state/replaced.db
+yes "keeps the database it replaced" as prod test -s /home/cms-prod/state/replaced/cms.db
+as prod systemctl --user stop cms.service
+as prod sh -c 'rm -f "$HOME"/data/cms.db-*; head -c 100000 /dev/urandom >"$HOME/data/cms.db"'
+as prod /opt/cms/instance/cms-restore.sh; check "restoring works when the database is damaged" "0 200" "$? $(api prod "${token[prod]}" "/api/notes/$note")"
 admin[prod]=$(sign_in prod)
 yes "and the owner can still sign in" test -n "${admin[prod]}"
 echo damaged >"$fake/s3/data-prod/cms-backups/9999-damaged.db.gz"
@@ -293,6 +319,13 @@ no "an import that fails halfway" copy dev
 rm "$fake/deny"
 ready dev; check "leaves dev's content" "$rows 200" "$(sql dev 'SELECT count(*) FROM notes') $(api dev "${token[dev]}" "/api/notes/$note")"
 yes "and another copy repairs it" copy dev
+copy dev & a=$!
+for _ in $(seq 300); do as dev podman container exists cms-import && break; sleep 0.2; done
+yes "a copy that is cut off while it imports" as dev podman container exists cms-import
+sudo pkill -HUP -u cms-dev -f 'bash /opt/cms/instance/cms-import.sh'
+wait $a
+ready dev; check "puts dev's content back too" "$rows 200" "$(sql dev 'SELECT count(*) FROM notes') $(api dev "${token[dev]}" "/api/notes/$note")"
+no "and leaves nothing running" as dev podman container exists cms-import
 
 point dev schema
 yes "dev moves to other content types" unit dev update
