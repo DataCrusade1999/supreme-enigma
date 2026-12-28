@@ -83,6 +83,10 @@ updates:
         versions: [">=7"]
       - dependency-name: typescript
         versions: [">=6"]
+      # Strapi 5.68 is made and tested with 12.11.1. 13 also has no install script, so
+      # `npm ci` tries to compile it, and the image has no compiler (#835).
+      - dependency-name: better-sqlite3
+        versions: [">=13"]
       # The image runs Node 24.
       - dependency-name: "@types/node"
         versions: [">=25"]
