@@ -252,6 +252,8 @@ check "after one backup" $((had + 1)) "$(backups)"
 check "and the note is there" 200 "$(api prod "${token[prod]}" "/api/notes/$note")"
 
 point main broken; broken=$(digest broken)
+unit prod update; check "an image that was refused stays refused" "0 $image@$v2" "$? $(running prod)"
+as prod rm /home/cms-prod/state/refused
 no "a broken image fails the update" unit prod update
 check "prod is back on the image before" "$image@$v2" "$(running prod)"
 check "with the database before" "first,first" "$(sql prod 'SELECT title FROM notes')"
@@ -263,7 +265,7 @@ unit prod update & a=$!
 for _ in $(seq 60); do [ "$(running prod)" = "$image@$broken" ] && break; sleep 0.5; done
 check "an update that is killed halfway" "$image@$broken" "$(running prod)"
 as prod systemctl --user kill --signal=KILL cms-update.service; wait $a
-no "a restore waits until that is settled" as prod /opt/cms/instance/cms-restore.sh
+check "a restore waits until that is settled" "cms-prod: an update is unfinished: try again in 5 minutes" "$(as prod /opt/cms/instance/cms-restore.sh 2>&1)"
 no "is judged by the next run" unit prod update
 check "which goes back too" "$image@$v2 first,first" "$(running prod) $(sql prod 'SELECT title FROM notes')"
 ready prod

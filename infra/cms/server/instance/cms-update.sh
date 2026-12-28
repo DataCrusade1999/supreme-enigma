@@ -15,8 +15,9 @@ identity=https://github.com/DataCrusade1999/supreme-enigma/.github/workflows/cms
 container=$HOME/.config/containers/systemd/cms.container
 current=$(cat "$state/current" 2>/dev/null || true)
 
+unit_for() { sed -e "s|@IMAGE@|$IMAGE@$1|" -e "s|@PORT@|$PORT|" "$here/cms.container"; } # <digest>
 use_image() { # <digest>
-  sed -e "s|@IMAGE@|$IMAGE@$1|" -e "s|@PORT@|$PORT|" "$here/cms.container" >"$container.new"
+  unit_for "$1" >"$container.new"
   mv "$container.new" "$container"
   systemctl --user daemon-reload
 }
@@ -51,9 +52,19 @@ finish() {
 }
 
 if [ -d "$state/pending" ]; then
-  systemctl --user is-active --quiet cms.service || start || true
+  # That run may have died before the new image was in place, or while going back.
+  use_image "$(<"$state/pending/to")"
+  restart || true
   finish
   exit 0
+fi
+
+# setup.sh has brought another cms.container.
+if [ -n "$current" ] && ! unit_for "$current" | cmp -s - "$container"; then
+  use_image "$current"
+  restart || true
+  healthy || die "it doesn't get healthy with the new cms.container"
+  say "runs with the new cms.container"
 fi
 
 digest=$(skopeo inspect --no-tags --format '{{.Digest}}' "docker://$IMAGE:$BRANCH")

@@ -28,6 +28,12 @@ lock() {
   flock -w "$1" 9 || return 1
 }
 
+# Refuses while an image is on trial: if it fails, the database from before the trial comes
+# back, and would replace whatever was done meanwhile.
+settled() {
+  [ ! -d "$state/pending" ] || die "an update is unfinished: try again in 5 minutes"
+}
+
 healthy() {
   local end=$((SECONDS + ${HEALTH_SECONDS:-120}))
   until [ "$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://127.0.0.1:$PORT/_health")" = 204 ]; do
@@ -37,6 +43,7 @@ healthy() {
 }
 
 start() { systemctl --user start cms.service; }
+restart() { systemctl --user restart cms.service; }
 stop() { systemctl --user stop cms.service; }
 
 # Puts a database in place of the instance's own, which must be stopped.

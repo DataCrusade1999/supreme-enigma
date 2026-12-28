@@ -19,7 +19,9 @@ cd /
 as() { # <instance> <script> [arguments]
   local user=cms-$1 script=/opt/cms/instance/$2
   shift 2
-  runuser -u "$user" -- env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="/home/$user" "$script" "$@"
+  # Not runuser: it stays in between, and two seconds after a signal it kills the script,
+  # which may be putting the database back.
+  setpriv --reuid "$user" --regid "$user" --init-groups env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="/home/$user" "$script" "$@"
 }
 # shellcheck source=/dev/null
 prod_media_url=$(. /etc/cms/cms-prod.env && echo "${MEDIA_URL:?}")
