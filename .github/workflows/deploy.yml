@@ -698,7 +698,7 @@ jobs:
             -t "$IMAGE:unsigned-$KEY" lambda
           # A push to GHCR once stopped halfway and never ended (#848). It takes
           # seconds, and a second one skips the layers that are already there.
-          timeout 180 docker push "$IMAGE:unsigned-$KEY" || timeout 180 docker push "$IMAGE:unsigned-$KEY"
+          timeout -k 10 180 docker push "$IMAGE:unsigned-$KEY" || timeout -k 10 180 docker push "$IMAGE:unsigned-$KEY"
           # The push made the package if there was none, so "denied" is now a fault.
           stop_if_built "manifest unknown"
           REF=$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:unsigned-$KEY")
@@ -843,7 +843,11 @@ jobs:
     # runner or checkout failure would cut a release. Testing
     # `== 'true'` alone would be fail-CLOSED but would also kill the
     # workflow_dispatch escape hatch. Branching on the event does both.
-    if: always() && github.ref == 'refs/heads/main' && needs.test.result == 'success' && needs.deploy.result != 'failure' && needs.deploy.result != 'cancelled' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.releasable == 'true'))
+    #
+    # `!cancelled()`, not `always()`: a run cancelled before `deploy` starts leaves
+    # it skipped, which would pass here for a Lambda that was never deployed.
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && needs.test.result == 'success' && needs.deploy.result != 'failure' && needs.deploy.result != 'cancelled' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.releasable == 'true'))
     permissions:
       contents: write
       pull-requests: write
