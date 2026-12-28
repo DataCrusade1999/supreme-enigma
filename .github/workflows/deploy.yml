@@ -198,8 +198,22 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Azure's Ubuntu mirror, which the runner tries first, is sometimes so slow that
+      # this step used up the whole job (#823). After 90 seconds instead of the usual
+      # 15, take the rest from Ubuntu's own mirror; apt keeps what it has downloaded.
+      # The install runs outside the time limit, which would leave it half done.
       - name: Install ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: |
+          fetch() {
+            sudo timeout "$1" sh -c 'apt-get update &&
+              apt-get install -y --no-install-recommends --download-only ffmpeg'
+          }
+          if ! fetch 90; then
+            echo "::warning::The Azure mirror failed or is slow; using archive.ubuntu.com"
+            sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
+            fetch 180
+          fi
+          sudo apt-get install -y --no-install-recommends ffmpeg
 
       - name: Install Lambda test dependencies
         working-directory: lambda

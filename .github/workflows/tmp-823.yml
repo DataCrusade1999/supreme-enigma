@@ -2,26 +2,26 @@ name: tmp 823
 on:
   push:
     branches: [chore/ffmpeg-install-823]
-permissions: {}
+permissions:
+  contents: read
 jobs:
   probe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        kbps: [1000, 3000]
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
-          cat /etc/apt/apt-mirrors.txt; cat /etc/apt/sources.list.d/*.sources | head -20; ls /etc/apt/apt.conf.d; cat /etc/apt/apt.conf.d/*etries* || true
-          which ffmpeg || echo "no ffmpeg"
-          time sudo apt-get update -qq
-          echo "== with recommends"; apt-get install -s ffmpeg | grep -c ^Inst; sudo apt-get install --print-uris -y ffmpeg | grep -E 'Need|disk'
-          echo "== without"; apt-get install -s --no-install-recommends ffmpeg | grep -c ^Inst; sudo apt-get install --print-uris -y --no-install-recommends ffmpeg | grep -E 'Need|disk'
-          sudo apt-get install --print-uris -y --no-install-recommends ffmpeg | grep "^'" | awk '{print $3,$2}' | sort -rn | head -8
-      - name: slow mirror, killed, then another mirror
-        run: |
-          echo "== throttled to 1 MB/s, killed after 10s"
-          sudo timeout 10 apt-get install -y --no-install-recommends --download-only -o Acquire::http::Dl-Limit=1000 ffmpeg | tail -5 || true
-          sudo ls -la /var/cache/apt/archives/partial; ls /var/cache/apt/archives/*.deb | wc -l
-          sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt; cat /etc/apt/apt-mirrors.txt
-          echo "== second try"
-          time sudo apt-get install -y --no-install-recommends --download-only ffmpeg | grep -E 'Get:|Need|Fetched' | (head -4; echo ...; tail -3)
-          time sudo apt-get install -y --no-install-recommends ffmpeg | tail -2
-          ffmpeg -version | head -1
+          echo 'Acquire::http::Dl-Limit "${{ matrix.kbps }}";' | sudo tee /etc/apt/apt.conf.d/zzz-slow
+          python3 - <<'P'
+          import yaml
+          steps = yaml.safe_load(open(".github/workflows/deploy.yml"))["jobs"]["python"]["steps"]
+          run = next(s["run"] for s in steps if s.get("name") == "Install ffmpeg")
+          assert "fetch 90" in run
+          open("step.sh", "w").write(run.replace("fetch 90", "fetch 10"))
+          P
+      - run: time bash -e step.sh
+      - run: ffmpeg -version | head -1
