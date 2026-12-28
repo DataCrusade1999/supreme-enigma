@@ -290,18 +290,23 @@ describe("AccessAdmin", () => {
     fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "unauthorized" }) });
     render(<AccessAdmin />);
     await screen.findByRole("alert");
-    fireEvent(document, new Event("visibilitychange"));
-    expect(await screen.findByText("pending@example.com")).toBeInTheDocument();
+    // React adds the listener in an effect that can run just after the alert shows (#845).
+    await waitFor(() => {
+      fireEvent(document, new Event("visibilitychange"));
+      expect(screen.getByText("pending@example.com")).toBeInTheDocument();
+    });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
     fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "unauthorized" }) });
     await userEvent.click(screen.getByRole("button", { name: "Dismiss pending@example.com" }));
     await screen.findByRole("alert");
-    fireEvent(document, new Event("visibilitychange"));
-    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    await waitFor(() => {
+      fireEvent(document, new Event("visibilitychange"));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
 
     const loads = () => fetchMock.mock.calls.filter(([u]) => u === "/api/access/users").length;
-    // React drops the listener in an effect that can run just after the alert goes (#715).
+    // It drops the listener in an effect too, which can run just after the alert goes (#715).
     await waitFor(() => {
       const before = loads();
       fireEvent(document, new Event("visibilitychange"));

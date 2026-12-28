@@ -19,7 +19,7 @@ export default defineApp({
     }
     // Every picture's address is stored with this in front, so a bare domain would break them.
     if (!/^https?:\/\//.test(process.env.MEDIA_URL!)) {
-      throw new Error('Not starting: MEDIA_URL has no https://');
+      throw new Error('Not starting: MEDIA_URL has no http:// or https://');
     }
   },
 });

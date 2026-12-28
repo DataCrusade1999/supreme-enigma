@@ -15,7 +15,7 @@ The epic is #671; the design is `docs/superpowers/specs/2026-12-16-strapi-cms-de
   - Drop each of `cms/package.json`'s `overrides` that Strapi's own versions have caught up with. Dependabot doesn't touch them.
   - See whether Strapi accepts a fixed `react-router`; if so, remove its entry from `.trivyignore`.
   - See which `better-sqlite3` Strapi uses (`npm pack create-strapi-app@<version>`, the version is in `dist`). Dependabot ignores 13 until Strapi moves to it.
-  - Check the dismissed alerts on `cms/package-lock.json` again: `react-router`, `zod` 3 and `koa` 2.
+  - Check the dismissed alerts on `cms/package-lock.json` again: `react-router`, `zod` 3 and `koa` 2. The same list is in `cms/osv-scanner.toml`, for Scorecard; take out what is fixed.
   - Never rely on `router.use()` for a check in our own code: `@koa/router` 12 can skip it (GHSA-cqcx-fqf2-6364).
 - **Test it in Actions, not here:** `gh workflow run cms-server.yml --ref <branch>`, which also runs on a PR. `check-rules.sh` runs the real Caddy; `check-units.sh` asks Oracle Linux 9's podman and systemd; `check-server.sh` sets up a whole server on the runner, with the `dev` image, and stand-ins only for AWS and the signatures. They are called `check-*` because `shell-tests.yml` runs every `test-*.sh`, on a runner that hasn't what they need.
 - **First boot carries these files**, in 32,000 bytes that they share with the rest of cloud-init. `test-size.sh` fails at 24,000.

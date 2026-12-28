@@ -233,7 +233,7 @@ npm run test:e2e                   # browser and accessibility tests
 
 <br>
 
-Needs Python 3.12 or newer, and ffmpeg on the `PATH`. On Windows, use
+Needs Python 3.12 or newer; ffmpeg comes with the packages. On Windows, use
 `.venv/Scripts/python` in place of `.venv/bin/python`.
 
 ```bash

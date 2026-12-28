@@ -44,7 +44,7 @@ stopped() { # <what> <case>
   check "$1" stopped "$result"
 }
 for missing in "${settings[@]}"; do stopped "without $missing it stops" "$missing"; done
-stopped "with a MEDIA_URL that has no https:// it stops" address
+stopped "with a MEDIA_URL that has no http:// or https:// it stops" address
 
 # What the server's signing helper writes. These expire within five minutes, which is when
 # the AWS SDK asks for new ones, so it reads the file again for every upload.

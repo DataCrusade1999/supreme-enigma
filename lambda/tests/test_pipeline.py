@@ -1,6 +1,7 @@
 import json
 import os
 import numpy as np
+import pytest
 import soundfile as sf
 from looper.pipeline import PEAK_COUNT, process
 
@@ -32,6 +33,34 @@ def test_process_produces_shorter_looped_wav(tmp_path):
     assert out_info.channels == in_info.channels
     assert out_info.frames < in_info.frames
     assert out_info.frames > 0
+
+
+# Every extension in AUDIO_EXTENSIONS (web/lib/aws.ts): the output is written in the
+# upload's format, so ffmpeg needs an encoder for each. soundfile reads it back, as it
+# would if the result were uploaded again (#851).
+@pytest.mark.parametrize(
+    ("ext", "container"),
+    [
+        ("aif", "AIFF"),
+        ("aiff", "AIFF"),
+        ("flac", "FLAC"),
+        ("mp3", "MP3"),
+        ("oga", "OGG"),
+        ("ogg", "OGG"),
+        ("opus", "OGG"),
+        ("wav", "WAV"),
+    ],
+)
+def test_process_writes_every_accepted_format(tmp_path, ext, container):
+    input_path = str(tmp_path / "input.wav")
+    output_path = str(tmp_path / f"output.{ext}")
+    _write_fixture(input_path)
+
+    result = process(input_path, output_path)
+
+    info = sf.info(output_path)
+    assert info.format == container
+    assert info.duration == pytest.approx(result["duration_sec"], abs=0.1)
 
 
 def _write_noise_fixture(path: str, sr: int = 22050, duration: float = 0.6):
