@@ -1,6 +1,9 @@
 import json
 import os
+import subprocess
+import imageio_ffmpeg
 import numpy as np
+import pytest
 import soundfile as sf
 from looper.pipeline import PEAK_COUNT, process
 
@@ -32,6 +35,36 @@ def test_process_produces_shorter_looped_wav(tmp_path):
     assert out_info.channels == in_info.channels
     assert out_info.frames < in_info.frames
     assert out_info.frames > 0
+
+
+# Every extension in AUDIO_EXTENSIONS (web/lib/aws.ts): the output is written in the
+# upload's format, so ffmpeg needs an encoder for each. ffmpeg also reads the result
+# back, because libsndfile can't open the FLAC in Ogg that it writes for .oga.
+@pytest.mark.parametrize(
+    ("ext", "magic"),
+    [
+        ("aif", b"FORM"),
+        ("aiff", b"FORM"),
+        ("flac", b"fLaC"),
+        ("mp3", b"ID3"),
+        ("oga", b"OggS"),
+        ("ogg", b"OggS"),
+        ("opus", b"OggS"),
+        ("wav", b"RIFF"),
+    ],
+)
+def test_process_writes_every_accepted_format(tmp_path, ext, magic):
+    input_path = str(tmp_path / "input.wav")
+    output_path = tmp_path / f"output.{ext}"
+    decoded_path = str(tmp_path / "decoded.wav")
+    _write_fixture(input_path)
+
+    result = process(input_path, str(output_path))
+
+    assert output_path.read_bytes().startswith(magic)
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    subprocess.run([ffmpeg, "-xerror", "-i", str(output_path), decoded_path], check=True, capture_output=True)
+    assert sf.info(decoded_path).duration == pytest.approx(result["duration_sec"], abs=0.1)
 
 
 def _write_noise_fixture(path: str, sr: int = 22050, duration: float = 0.6):

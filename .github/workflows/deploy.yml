@@ -190,31 +190,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Linux only on purpose: the tests need apt ffmpeg and the Lambda ships
-      # as a Linux container, so another OS would test a platform it never
-      # runs on.
+      # Linux only on purpose: the Lambda ships as a Linux container, so another
+      # OS would test a platform, and an ffmpeg, that it never runs on.
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-
-      # Azure's Ubuntu mirror, which the runner tries first, is sometimes so slow that
-      # this step used up the whole job (#823). After 90 seconds instead of the usual
-      # 15, take the rest from Ubuntu's own mirror; apt keeps what it has downloaded.
-      # The install runs outside the time limit, which would leave it half done.
-      - name: Install ffmpeg
-        run: |
-          fetch() {
-            sudo timeout "$1" sh -c 'apt-get update &&
-              apt-get install -y --no-install-recommends --download-only ffmpeg'
-          }
-          if ! fetch 90; then
-            echo "::warning::The Azure mirror failed or is slow; using archive.ubuntu.com"
-            # A runner image without this file still gets the second try (#830).
-            sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt || true
-            fetch 180
-          fi
-          sudo apt-get install -y --no-install-recommends ffmpeg
 
       - name: Install Lambda test dependencies
         working-directory: lambda
@@ -617,6 +598,9 @@ jobs:
   deploy:
     needs: [test, changes]
     runs-on: ubuntu-24.04
+    # Normally 2 to 3 minutes. A job that runs out of time counts as cancelled,
+    # which `release` refuses as it does a failure.
+    timeout-minutes: 20
     # One deploy at a time per branch: two would build one key twice, or let the
     # older image finish last. `queue: max` because the default cancels a waiting
     # job when another arrives, and the cancelled one can be the newer.
@@ -644,7 +628,9 @@ jobs:
     # configure-aws-credentials, and the `case` below has no default arm, so
     # its outputs would be empty even if it got that far. Skipping is the
     # honest result; a red deploy on a branch that can never deploy is noise.
-    if: always() && contains(fromJSON('["main", "dev", "stage"]'), github.ref_name) && needs.test.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.lambda == 'true'))
+    # `!cancelled()`, not `always()`, which made the job ignore a cancel (#848).
+    if: >-
+      !cancelled() && contains(fromJSON('["main", "dev", "stage"]'), github.ref_name) && needs.test.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.lambda == 'true'))
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -710,7 +696,9 @@ jobs:
             --label "build-key=$KEY" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             -t "$IMAGE:unsigned-$KEY" lambda
-          docker push "$IMAGE:unsigned-$KEY"
+          # A push to GHCR once stopped halfway and never ended (#848). It takes
+          # seconds, and a second one skips the layers that are already there.
+          timeout -k 10 180 docker push "$IMAGE:unsigned-$KEY" || timeout -k 10 180 docker push "$IMAGE:unsigned-$KEY"
           # The push made the package if there was none, so "denied" is now a fault.
           stop_if_built "manifest unknown"
           REF=$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:unsigned-$KEY")
@@ -855,7 +843,11 @@ jobs:
     # runner or checkout failure would cut a release. Testing
     # `== 'true'` alone would be fail-CLOSED but would also kill the
     # workflow_dispatch escape hatch. Branching on the event does both.
-    if: always() && github.ref == 'refs/heads/main' && needs.test.result == 'success' && needs.deploy.result != 'failure' && needs.deploy.result != 'cancelled' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.releasable == 'true'))
+    #
+    # `!cancelled()`, not `always()`: a run cancelled before `deploy` starts leaves
+    # it skipped, which would pass here for a Lambda that was never deployed.
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && needs.test.result == 'success' && needs.deploy.result != 'failure' && needs.deploy.result != 'cancelled' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.releasable == 'true'))
     permissions:
       contents: write
       pull-requests: write

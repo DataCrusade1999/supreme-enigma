@@ -2,6 +2,7 @@ import os
 import subprocess
 import tempfile
 
+import imageio_ffmpeg
 import numpy as np
 import soundfile as sf
 
@@ -63,7 +64,7 @@ def process(input_path: str, output_path: str, target_lufs: float = -14.0) -> di
     os.close(tmp_fd)
     try:
         sf.write(tmp_wav, y, sr, subtype="PCM_16")
-        subprocess.run(["ffmpeg", "-y", "-i", tmp_wav, output_path], check=True, capture_output=True)
+        subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-i", tmp_wav, output_path], check=True, capture_output=True)
     finally:
         os.remove(tmp_wav)
 
