@@ -7,6 +7,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+## [1.25.0] - 2026-12-28
+
 ### Added
 
 - Mail services now report which mail sent as ashutosh-pandey.com passes and fails DMARC,
