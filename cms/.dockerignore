@@ -9,6 +9,7 @@ build
 public/uploads/*
 !public/uploads/.gitkeep
 Dockerfile
+osv-scanner.toml
 .dockerignore
 .gitignore
 scripts

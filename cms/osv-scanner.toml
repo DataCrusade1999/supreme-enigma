@@ -1,0 +1,33 @@
+# Vulnerabilities in package-lock.json that are accepted, for OpenSSF Scorecard (#847).
+# Scorecard doesn't read Dependabot's dismissals, so both have to be kept the same.
+# Check each one again at every Strapi update (.claude/rules/cms.md).
+
+# react-router
+[[IgnoredVulns]]
+id = "GHSA-337j-9hxr-rhxg"
+reason = "Fixed only in react-router 7, which Strapi 5 doesn't accept. It runs only in the admin panel, in the owner's own browser, over the VPN, and cms/Dockerfile leaves it out of the image."
+
+# react-router
+[[IgnoredVulns]]
+id = "GHSA-wrjc-x8rr-h8h6"
+reason = "Fixed only in react-router 7, which Strapi 5 doesn't accept. It runs only in the admin panel, in the owner's own browser, over the VPN, and cms/Dockerfile leaves it out of the image."
+
+# react-router
+[[IgnoredVulns]]
+id = "GHSA-7m2v-44vx-v55w"
+reason = "Fixed only in react-router 7, which Strapi 5 doesn't accept. It runs only in the admin panel, in the owner's own browser, over the VPN, and cms/Dockerfile leaves it out of the image."
+
+# react-router
+[[IgnoredVulns]]
+id = "GHSA-x8j4-g9rr-8j87"
+reason = "Fixed only in react-router 7, which Strapi 5 doesn't accept. It runs only in the admin panel, in the owner's own browser, over the VPN, and cms/Dockerfile leaves it out of the image."
+
+# zod 3
+[[IgnoredVulns]]
+id = "GHSA-mrhx-c7xc-m3w5"
+reason = "The zod 3 copies under koa-body and koa-session check only those packages' own options, not request data. koa-session 7 uses functions that zod 4 removed."
+
+# koa 2
+[[IgnoredVulns]]
+id = "GHSA-hmmp-q352-cg4j"
+reason = "Low severity. Strapi 5 pins koa 2.16.4, and only koa 3 has a fix."
