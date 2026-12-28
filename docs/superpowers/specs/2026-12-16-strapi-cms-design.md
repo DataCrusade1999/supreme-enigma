@@ -117,7 +117,7 @@ Caddy gets certificates from Let's Encrypt with the TLS-ALPN-01 challenge on 443
 - One Linux user, one rootless podman container (a systemd quadlet), one data directory and one set of secrets per instance. SELinux gives each container its own MCS label, and each data directory is mounted with a private relabel (`:Z`).
 - The image is Debian-based (glibc) Node, not Alpine, so `better-sqlite3`'s prebuilt binaries work (call).
 - Caddy also guards the public API (call): `GET /api/*` is passed to Strapi only with that instance's exact API or draft token in the `Authorization` header; anything else is rejected at Caddy, before Strapi does any work. `/api/version` is the one exception. Stock Caddy can do this, so no custom build is needed. There is no rate limit: a flood can still load the shared VM, which slows editing but not the sites, since they serve from cache.
-  - Caddy has no AWS access. Each instance's start script, running as that instance's user with its own role, reads its tokens from its own Parameter Store and writes them to a Caddy snippet readable only by Caddy, then reloads Caddy. Until a snippet exists (before the tokens are created, or after a failed read), Caddy rejects every API request for that host: it fails closed. Rotating a token is a parameter update plus an instance restart.
+  - Caddy has no AWS access. Each instance's start script, running as that instance's user with its own role, reads its tokens from its own Parameter Store and writes them to two plain files, which only it and Caddy can read. Caddy reads them on every request, so nothing is reloaded. They are not Caddy configuration, because then a compromised dev instance could write rules for production's address. While a file is missing or holds anything but a token (before the tokens are created, or after a failed read), Caddy rejects every API request for that host: it fails closed. Rotating a token is a parameter update plus an instance restart.
   - Strapi lets any token with read access ask for drafts (`status=draft`), so the separate draft token is a boundary only because Caddy enforces it: with the site token, a request may carry no `status` or `status=published` and nothing else; any other `status` value needs the draft token.
 - systemd CPU and memory limits per instance, with prod given the larger share. Caddy runs once, in front of all three.
 - SQLite per instance, on the boot volume.
@@ -152,10 +152,10 @@ Caddy gets certificates from Let's Encrypt with the TLS-ALPN-01 challenge on 443
 ### Copying prod content to dev and stage
 
 - Runs on the VM, started by the owner through `scripts/ops.sh` over the Bastion. GitHub does not start it, because no GitHub role can reach two accounts.
-- Uses `strapi export` from prod and `strapi import` into the target, so prod's admin users and API tokens are never copied. It copies content and files only, never the `config` stage, so prod's project settings stay in prod. Import wipes the target and needs identical schemas: when dev is ahead of prod, the copy fails and waits until the schemas match.
+- Uses `strapi export` from prod and `strapi import` into the target, so prod's admin users and API tokens are never copied. It copies content and files only, never the `config` stage, so prod's project settings stay in prod. Import wipes the target and needs identical schemas: when dev is ahead of prod, the copy refuses until the schemas match. The script compares them itself, because an unattended `strapi import --force` drops what doesn't fit without a word.
 - Each instance's webhook is not left to the database: at start, the instance makes sure exactly one webhook exists, pointing at its own environment's site with its own secret from Parameter Store. A copy therefore can't leave one environment calling another's site.
-- After a copy, the target must still have its own admin user and API tokens. If import turns out to remove them, the copy recreates them and updates the target's Parameter Store values and Vercel variables as part of the same run.
-- Media is copied into the target's own bucket using each instance's own role, and media URLs are rewritten to the target's CloudFront domain, so a dev page never loads prod's media. Import deletes remote files whose records it removes, which is safe only because each environment has its own bucket.
+- After a copy, the target still has its own admin user and API tokens: Strapi's import leaves every `admin::` record alone when it is given `content` and `files` only (checked in 5.68.0).
+- The export carries the pictures, which it reads through prod's CloudFront, and the import puts them in the target's own bucket with the target's own role and address. Prod's address inside text is replaced by the copy script, so a dev page never loads prod's media. Import deletes remote files whose records it removes, which is safe only because each environment has its own bucket.
 
 ### Build and deploy
 
@@ -307,9 +307,9 @@ Made while writing; the owner can override any of them:
 
 - Strapi and Node versions, and the Strapi plugins and providers' exact configuration.
 - The Caddyfile, the quadlets, the timer scripts and the resource limits' values.
-- Whether podman's own signature policy can match a GitHub workflow identity; if it can, it may replace the cosign binary.
-- Whether `strapi export` carries S3-stored files; if not, the copy moves them bucket to bucket.
-- Whether `strapi import` keeps the target's admin users and API tokens (the copy section says what to do if it doesn't).
+- ~~Whether podman's own signature policy can match a GitHub workflow identity.~~ It can't: it matches an email address only (#829). cosign stays.
+- ~~Whether `strapi export` carries S3-stored files.~~ It does (#829).
+- ~~Whether `strapi import` keeps the target's admin users and API tokens.~~ It does (#829).
 - Bucket names, and parameter names below `/cms/`.
 - Next.js caching and draft-mode APIs for the version in use.
 - The exact shape of Roles Anywhere's expiry notifications and the EventBridge rule that forwards them.
