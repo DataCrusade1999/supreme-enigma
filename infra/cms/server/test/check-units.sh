@@ -30,6 +30,9 @@ for expected in "bgm-looper-cms@$digest" '--publish 127.0.0.1:13371:1337' '--rea
 done
 
 id caddy >/dev/null 2>&1 || useradd --system caddy
+# It wants a place for user units to run, which a container without a session hasn't.
+XDG_RUNTIME_DIR=$(mktemp -d)
+export XDG_RUNTIME_DIR
 systemd-analyze verify --user --man=no /tmp/cms.service "$here"/instance/units/*
 systemd-analyze verify --man=no "$here/caddy/caddy.service"
 echo "podman and systemd accept every unit"

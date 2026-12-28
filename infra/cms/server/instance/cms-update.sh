@@ -5,6 +5,7 @@
 #   current   the digest that runs
 #   refused   the last digest that didn't work; not tried again until the tag moves
 #   pending/  exists while a new image is on trial: `to`, `from` and the database before it
+# shellcheck source=infra/cms/server/instance/cms-lib.sh
 . "$(dirname "$0")/cms-lib.sh"
 
 lock 0 || { say "another operation is running"; exit 0; }

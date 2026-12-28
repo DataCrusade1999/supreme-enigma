@@ -2,6 +2,7 @@
 # Signs in to this instance's AWS account with its certificate and leaves the credentials
 # where Strapi and cms-tool.py read them. They last an hour; a timer runs this every 30
 # minutes, and cms-start.sh before each start.
+# shellcheck source=infra/cms/server/instance/cms-lib.sh
 . "$(dirname "$0")/cms-lib.sh"
 
 umask 077

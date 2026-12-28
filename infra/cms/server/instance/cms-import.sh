@@ -6,6 +6,7 @@
 # If anything fails, the database from before is put back. Pictures that the import had
 # already deleted are not, but the bucket keeps old versions and another copy brings new ones.
 # Usage: cms-import.sh <the other instance's MEDIA_URL>
+# shellcheck source=infra/cms/server/instance/cms-lib.sh
 . "$(dirname "$0")/cms-lib.sh"
 
 old=${1:?usage: cms-import.sh <MEDIA_URL>}

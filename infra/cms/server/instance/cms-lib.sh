@@ -12,7 +12,6 @@ set +a
 : "${INSTANCE:?}" "${PORT:?}"
 
 run=${CMS_RUN:-/run/cms}/$user
-tokens=${CMS_TOKENS:-/run/cms-tokens}/$INSTANCE
 db=$HOME/data/cms.db
 state=$HOME/state
 export AWS_CREDENTIALS_FILE=$run/aws/credentials.json

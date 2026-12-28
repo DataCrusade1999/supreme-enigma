@@ -9,6 +9,7 @@ Usage: fake-aws.py <dir> <port>
 """
 
 import json
+import os
 import pathlib
 import sys
 import threading
@@ -16,8 +17,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 from xml.sax.saxutils import escape
 
-root = pathlib.Path(sys.argv[1])
+root = os.path.realpath(sys.argv[1])
 write = threading.Lock()
+
+
+def inside(*parts):
+    path = os.path.normpath(os.path.join(root, *parts))
+    if not path.startswith(root + os.sep):
+        raise ValueError(f"{path} is not in {root}")
+    return pathlib.Path(path)
 
 
 def unchunk(body):
@@ -54,7 +62,7 @@ class Handler(BaseHTTPRequestHandler):
         asked = json.loads(self.body())
         instance = self.headers["X-Amz-Security-Token"]
         assert self.headers["X-Amz-Target"] == "AmazonSSM.GetParametersByPath" and asked["WithDecryption"]
-        held = json.loads((root / "parameters" / f"{instance}.json").read_text())
+        held = json.loads(inside("parameters", f"{instance}.json").read_text())
         found = [{"Name": n, "Value": v} for n, v in sorted(held.items()) if n.startswith(asked["Path"] + "/")]
         # Two on a page, so that a reader that stops after the first page is noticed.
         at = int(asked.get("NextToken") or 0)
@@ -72,14 +80,14 @@ class Handler(BaseHTTPRequestHandler):
             path = f"{host.split('.')[0]}/{path}"
         bucket, _, key = path.partition("/")
         instance = self.headers.get("X-Amz-Security-Token")
-        with write, open(root / "requests", "a") as log:
+        with write, open(inside("requests"), "a") as log:
             log.write(f"{instance} {self.command} {bucket}/{key}\n")
-        denied = (root / "deny").read_text().splitlines() if (root / "deny").exists() else []
+        denied = inside("deny").read_text().splitlines() if inside("deny").exists() else []
         # Visitors (no token) read pictures, as they do through CloudFront.
         visitor = instance is None and self.command in ("GET", "HEAD") and bucket.startswith("media-")
         if f"{self.command} {bucket}" in denied or not (visitor or bucket.endswith(f"-{instance}")):
             return self.error(403, "AccessDenied")
-        file = root / "s3" / bucket / key
+        file = inside("s3", bucket, key)
         if self.command == "PUT":
             if key.startswith("cms-backups/") and self.headers.get("If-None-Match") != "*":
                 return self.error(403, "AccessDenied")
@@ -93,7 +101,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(204)
         if not key:
             prefix = parse_qs(url.query).get("prefix", [""])[0]
-            keys = sorted(str(f.relative_to(root / "s3" / bucket)) for f in (root / "s3" / bucket).rglob("*") if f.is_file())
+            keys = sorted(f.relative_to(file).as_posix() for f in file.rglob("*") if f.is_file())
             items = "".join(f"<Contents><Key>{escape(k)}</Key></Contents>" for k in keys if k.startswith(prefix))
             return self.reply(200, f"<ListBucketResult><IsTruncated>false</IsTruncated>{items}</ListBucketResult>".encode())
         if not file.is_file():

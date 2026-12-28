@@ -2,8 +2,10 @@
 # Runs before Strapi starts: reads this instance's parameters, and gives Strapi its secrets
 # and Caddy the two API tokens. Until the tokens are written, and whenever they can't be
 # read, their files are empty and Caddy refuses the API.
+# shellcheck source=infra/cms/server/instance/cms-lib.sh
 . "$(dirname "$0")/cms-lib.sh"
 
+tokens=${CMS_TOKENS:-/run/cms-tokens}/$INSTANCE
 put_token() { # <file> <value>: the directory's group is Caddy's
   (umask 027 && printf '%s' "$2" >"$tokens/.$1" && mv "$tokens/.$1" "$tokens/$1")
 }

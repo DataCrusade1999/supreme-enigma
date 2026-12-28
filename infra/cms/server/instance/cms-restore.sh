@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Puts the newest backup in place of this instance's database. The database it replaces
 # stays in ~/state/replaced.db until the next restore.
+# shellcheck source=infra/cms/server/instance/cms-lib.sh
 . "$(dirname "$0")/cms-lib.sh"
 
 [ -n "${BACKUP_BUCKET:-}" ] || die "only production is backed up"
