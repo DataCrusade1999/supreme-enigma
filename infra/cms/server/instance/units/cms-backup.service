@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up Strapi's database
+ConditionPathExists=%h/aws/cert.pem
+
+[Service]
+Type=oneshot
+ExecStart=/opt/cms/instance/cms-backup.sh
+TimeoutStartSec=30min

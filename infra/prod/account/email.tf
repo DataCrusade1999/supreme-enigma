@@ -32,13 +32,15 @@ resource "vercel_dns_record" "ses_dkim" {
 # fails both aligned SPF and aligned DKIM (#590; it went to spam before, #508).
 # No sp=, so it covers dev. and stage. too. Both senders pass: Zoho on SPF and DKIM
 # selector zoho, SES on DKIM and SPF for mail. (checked 2026-11-13, #403).
-# No rua= address, which would publish the owner's email in DNS.
+# rua= is where receivers send their daily reports of what passed and failed (#826).
+# dmarc-reports@ is a Zoho alias, because this record is public and must not name the
+# owner's mailbox.
 resource "vercel_dns_record" "dmarc" {
   team_id = local.vercel_team_id
   domain  = vercel_project_domain.custom.domain
   name    = "_dmarc"
   type    = "TXT"
-  value   = "v=DMARC1; p=reject;"
+  value   = "v=DMARC1; p=reject; rua=mailto:dmarc-reports@${vercel_project_domain.custom.domain}"
   ttl     = 1800
 }
 

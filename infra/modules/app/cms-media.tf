@@ -129,8 +129,9 @@ data "aws_cloudfront_cache_policy" "optimized" {
   name = "Managed-CachingOptimized"
 }
 
+# Strapi's picture editor and video previews load files with CORS, so they need its header.
 data "aws_cloudfront_response_headers_policy" "security" {
-  name = "Managed-SecurityHeadersPolicy"
+  name = "Managed-CORS-and-SecurityHeadersPolicy"
 }
 
 resource "aws_cloudfront_distribution" "cms_media" {

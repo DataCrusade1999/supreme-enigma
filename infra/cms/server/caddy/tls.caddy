@@ -1,0 +1,8 @@
+# On its own so that the test can use a certificate of its own and keep every other rule.
+(cms_tls) {
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+}

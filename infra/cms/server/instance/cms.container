@@ -1,0 +1,32 @@
+# One Strapi instance, as a rootless container. cms-update.sh fills in @IMAGE@ (always a
+# digest whose signatures it has checked) and @PORT@, and installs this for its user.
+[Unit]
+Description=Strapi
+# Keeps trying: Parameter Store or the network may be away for a while after a reboot.
+StartLimitIntervalSec=0
+
+[Container]
+ContainerName=cms
+Image=@IMAGE@
+# Nothing but cms-update.sh may download an image.
+Pull=never
+PublishPort=127.0.0.1:@PORT@:1337
+EnvironmentFile=/run/cms/%u/env
+Volume=%h/data:/data:Z
+# Only the credentials. The key they were made with stays outside.
+Volume=/run/cms/%u/aws:/run/aws:ro,z
+ReadOnly=true
+ReadOnlyTmpfs=true
+DropCapability=all
+NoNewPrivileges=true
+# Files the container writes belong to the instance's user outside.
+UserNS=keep-id:uid=1000,gid=1000
+
+[Service]
+ExecStartPre=/opt/cms/instance/cms-start.sh
+Restart=always
+RestartSec=20
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target

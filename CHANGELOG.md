@@ -9,6 +9,30 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ### Added
 
+- Mail services now report which mail sent as ashutosh-pandey.com passes and fails DMARC,
+  to an address of its own (#826).
+- Everything the CMS server will run: Caddy's rules, a rootless container for each of dev,
+  stage and production, updates that check the image's signatures and go back when a new
+  image fails, nightly backups, a restore, and a copy of production's content to dev or
+  stage. CI tries it on a real machine; there is no server yet (#829).
+- The CMS image keeps pictures in S3 and links them through CloudFront. It reads its AWS
+  credentials from a file that the server will replace while it runs (#829).
+- Dependabot now updates the CMS too, once a month, with Strapi's own packages in one PR (#801).
+
+### Security
+
+- Dependabot waits 7 days before it offers a new version, and Vercel no longer builds its
+  branches, so a hacked release is less likely to run in a preview (#797).
+
+### Fixed
+
+- A slow Ubuntu mirror no longer makes the Python tests time out and hold up a release: CI
+  downloads fewer packages for `ffmpeg` and switches to another mirror after 90 seconds (#823).
+
+## [1.24.0] - 2026-12-27
+
+### Added
+
 - A monthly workflow that deletes the images in GHCR that are neither among the newest
   10 nor in use, with their signatures (#802).
 
