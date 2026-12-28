@@ -1,0 +1,8 @@
+[Unit]
+Description=Move Strapi to its branch's image
+ConditionPathExists=%h/aws/cert.pem
+
+[Service]
+Type=oneshot
+ExecStart=/opt/cms/instance/cms-update.sh
+TimeoutStartSec=30min

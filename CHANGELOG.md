@@ -11,6 +11,10 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 - Mail services now report which mail sent as ashutosh-pandey.com passes and fails DMARC,
   to an address of its own (#826).
+- Everything the CMS server will run: Caddy's rules, a rootless container for each of dev,
+  stage and production, updates that check the image's signatures and go back when a new
+  image fails, nightly backups, a restore, and a copy of production's content to dev or
+  stage. CI tries it on a real machine; there is no server yet (#829).
 - The CMS image keeps pictures in S3 and links them through CloudFront. It reads its AWS
   credentials from a file that the server will replace while it runs (#829).
 

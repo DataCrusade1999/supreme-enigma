@@ -1,0 +1,27 @@
+# The only thing on the CMS server that the internet reaches. Tested by check-rules.sh.
+{
+	# Anyone with a login on this server could change the rules through it.
+	admin off
+	# Port 80 stays closed: no redirects here, and no HTTP challenge in tls.caddy.
+	auto_https disable_redirects
+	servers {
+		# HTTP/3 needs UDP, which the firewall doesn't let in.
+		protocols h1 h2
+		strict_sni_host on
+	}
+}
+
+import tls.caddy
+import site.caddy
+
+cms.dev.ashutosh-pandey.com {
+	import cms 13371 {file./run/cms-tokens/dev/site} {file./run/cms-tokens/dev/draft}
+}
+
+cms.stage.ashutosh-pandey.com {
+	import cms 13372 {file./run/cms-tokens/stage/site} {file./run/cms-tokens/stage/draft}
+}
+
+cms.ashutosh-pandey.com {
+	import cms 13373 {file./run/cms-tokens/prod/site} {file./run/cms-tokens/prod/draft}
+}
