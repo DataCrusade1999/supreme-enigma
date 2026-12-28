@@ -1,0 +1,55 @@
+# What one instance answers. Arguments: its port, its site token, its draft token.
+#
+# The tokens are files that Caddy reads on every request, so a new token needs no reload
+# and an instance can't write rules. A missing file reads as an empty string, so a request's
+# token must also look like one of Strapi's. The comparison is `vars`, not `header`, which
+# would take a "*" in the file for a wildcard.
+(cms) {
+	import cms_tls
+
+	route {
+		@api path /api/*
+		handle @api {
+			route {
+				@not_get not method GET
+				respond @not_get 405
+
+				# Says which image is running, and nothing else. Open, for the deploy check.
+				@version path /api/version
+				handle @version {
+					rewrite * /api/version?
+					reverse_proxy 127.0.0.1:{args[0]}
+				}
+
+				@draft {
+					vars {header.Authorization} "Bearer {args[2]}"
+					header_regexp Authorization "^Bearer [0-9a-f]{256}$"
+				}
+				reverse_proxy @draft 127.0.0.1:{args[0]}
+
+				# Strapi gives drafts to any token that asks. So with the site's token, no
+				# parameter's name may contain "status", or a letter or digit written as %XX
+				# to hide it, except in exactly "status=published".
+				@site {
+					vars {header.Authorization} "Bearer {args[1]}"
+					header_regexp Authorization "^Bearer [0-9a-f]{256}$"
+				}
+				handle @site {
+					@published expression `{query}.split("&").all(p, p == "status=published" || !p.split("=")[0].matches("(?i)status|%(3[0-9]|4[1-9a-f]|5[0-9a]|6[1-9a-f]|7[0-9a])"))`
+					handle @published {
+						reverse_proxy 127.0.0.1:{args[0]}
+					}
+					respond 403
+				}
+
+				respond 401
+			}
+		}
+
+		# The admin panel and everything else, only over the VPN. This is the connection's
+		# own address: no header can change it.
+		@vpn remote_ip {$VPN_PRIVATE_IP}
+		reverse_proxy @vpn 127.0.0.1:{args[0]}
+		respond 404
+	}
+}

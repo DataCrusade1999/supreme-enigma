@@ -1,0 +1,59 @@
+name: CMS server
+
+# What the CMS server will run (infra/cms/server, #829), tried out before there is one. No
+# secrets: AWS and the image signatures are stand-ins, everything else is real.
+#   gh workflow run cms-server.yml --ref <branch>
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - "infra/cms/server/**"
+      - "infra/vpn/agent/requirements.txt" # the server's Python packages too
+      - ".github/workflows/cms-server.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    name: Caddy's rules
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash infra/cms/server/install-tools.sh "$RUNNER_TEMP" caddy
+      - run: bash infra/cms/server/caddy/check-rules.sh "$RUNNER_TEMP/caddy"
+
+  units:
+    name: Oracle Linux and the AWS tool
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash infra/cms/server/test/check-units.sh
+      - name: Test the AWS and database tool
+        if: "!cancelled()"
+        run: |
+          python3.12 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes -r infra/vpn/agent/requirements.txt
+          "$RUNNER_TEMP/venv/bin/python" -m unittest infra/cms/server/test/test_cms_tool.py
+
+  server:
+    name: A whole server
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The image that dev runs, not one from this branch.
+      - run: bash infra/cms/server/test/check-server.sh ghcr.io/datacrusade1999/bgm-looper-cms:dev
