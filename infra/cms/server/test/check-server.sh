@@ -139,12 +139,14 @@ jq -n --arg i "${instance%% *}" --arg until "$(date -u -d '+1 hour' +%FT%TZ)" \
 S
 sudo tee /usr/local/bin/cosign >/dev/null <<'S'
 #!/usr/bin/env bash
-echo "$*" >>/var/tmp/cosign.log
-! grep -qF -- "$(sed 's/.*refs.heads.\([a-z]*\) .*/\1/' <<<"$*")" /var/tmp/cosign-refuses
+echo "$*" >>/var/tmp/cosign/log || exit 1
+! grep -qF -- "$(sed 's/.*refs.heads.\([a-z]*\) .*/\1/' <<<"$*")" /var/tmp/cosign/refuses
 S
-: >/var/tmp/cosign.log; : >/var/tmp/cosign-refuses
-chmod 666 /var/tmp/cosign.log
-signed_by() { sed -nE "s|^verify $image@$1 --certificate-identity https://github.com/DataCrusade1999/supreme-enigma/.github/workflows/cms.yml@refs/heads/([a-z]+) --certificate-oidc-issuer https://token.actions.githubusercontent.com\$|\1|p" /var/tmp/cosign.log | xargs; }
+# A folder of its own: in /var/tmp itself Linux lets nobody write to another user's file.
+mkdir -m 0777 /var/tmp/cosign
+: >/var/tmp/cosign/log; : >/var/tmp/cosign/refuses
+chmod 666 /var/tmp/cosign/log
+signed_by() { sed -nE "s|^verify $image@$1 --certificate-identity https://github.com/DataCrusade1999/supreme-enigma/.github/workflows/cms.yml@refs/heads/([a-z]+) --certificate-oidc-issuer https://token.actions.githubusercontent.com\$|\1|p" /var/tmp/cosign/log | xargs; }
 
 section "first start"
 unit dev update
@@ -158,7 +160,7 @@ wait $b; check "prod starts" 0 $?
 check "dev runs the image by digest" "$image@$v1" "$(running dev)"
 check "prod runs the image by digest" "$image@$v1" "$(running prod)"
 check "dev's signature for dev, stage's and main's for prod, by digest" "dev main stage" "$(signed_by "$v1" | xargs -n1 | sort | xargs)"
-check "nothing else was asked of cosign" 3 "$(wc -l </var/tmp/cosign.log)"
+check "nothing else was asked of cosign" 3 "$(wc -l </var/tmp/cosign/log)"
 check "its files can't be changed, and it has no privileges" "true []" "$(as dev podman inspect cms --format '{{.HostConfig.ReadonlyRootfs}} {{.EffectiveCaps}}')"
 check "the container has the credentials, not the key" credentials.json "$(as dev podman exec cms ls /run/aws)"
 check "it listens on this machine only" 127.0.0.1:13371 "$(ss -Hltn 'sport = :13371' | awk '{print $4}')"
@@ -211,11 +213,11 @@ section "updates"
 before=$(as prod podman inspect cms --format '{{.State.StartedAt}}')
 unit prod update; check "with nothing new, prod isn't touched" "$before" "$(as prod podman inspect cms --format '{{.State.StartedAt}}')"
 point main v2; v2=$(digest v2)
-echo main >/var/tmp/cosign-refuses
+echo main >/var/tmp/cosign/refuses
 no "an image without main's signature is refused" unit prod update
-echo stage >/var/tmp/cosign-refuses
+echo stage >/var/tmp/cosign/refuses
 no "an image without stage's signature is refused" unit prod update
-: >/var/tmp/cosign-refuses
+: >/var/tmp/cosign/refuses
 echo "PUT data-prod" >"$fake/deny"
 no "without a backup there is no update" unit prod update
 rm "$fake/deny"
@@ -229,8 +231,8 @@ point main broken; broken=$(digest broken)
 no "a broken image fails the update" unit prod update
 check "prod is back on the image before" "$image@$v2" "$(running prod)"
 check "with the database before" "first,first|0" "$(sql prod 'SELECT title FROM notes')|$(sql prod "SELECT count(*) FROM sqlite_master WHERE name = 'left_by_broken'")"
-asked=$(wc -l </var/tmp/cosign.log)
-unit prod update; check "the broken one isn't tried again" "0 $asked" "$? $(wc -l </var/tmp/cosign.log)"
+asked=$(wc -l </var/tmp/cosign/log)
+unit prod update; check "the broken one isn't tried again" "0 $asked" "$? $(wc -l </var/tmp/cosign/log)"
 
 as prod rm /home/cms-prod/state/refused
 unit prod update & a=$!
