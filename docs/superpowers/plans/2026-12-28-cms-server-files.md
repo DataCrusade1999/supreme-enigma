@@ -47,16 +47,16 @@ One change from the spec: **a token is a plain file that Caddy reads on each req
 
 ### Task 1: Pictures in S3 (the first PR)
 
-**Files:** modify `cms/package.json`, `cms/package-lock.json`, `cms/config/{plugins,middlewares,server}.ts`, `cms/src/index.ts`, `cms/scripts/smoke.sh`, `CHANGELOG.md`; create `cms/config/aws-credentials.ts`, `cms/scripts/fake-s3.mjs`
+**Files:** modify `cms/package.json`, `cms/package-lock.json`, `cms/config/{plugins,middlewares,server}.ts`, `cms/src/index.ts`, `cms/scripts/smoke.sh`, `CHANGELOG.md`; create `cms/src/aws-credentials.ts`, `cms/scripts/fake-s3.mjs`
 
 **Interfaces:**
 - Produces: an image that also needs `MEDIA_BUCKET` and `MEDIA_URL` (`https://<distribution>.cloudfront.net`), and reads AWS credentials from the file `AWS_CREDENTIALS_JSON` names. The file has the `credential_process` format: `{"Version":1,"AccessKeyId","SecretAccessKey","SessionToken","Expiration"}`.
-- `fake-s3.mjs <port>`: accepts `PUT` and `DELETE`, serves back with `GET`, and lists what it got at `GET /_requests` as `[{method, path, token, acl}]`.
+- `fake-s3.mjs <port>`: accepts `PUT` and `DELETE`, serves back with `GET`, and lists what it got at `GET /_requests` as `[{method, bucket, path, token, acl}]`.
 
 - [ ] In `smoke.sh`, add the failing checks: without `MEDIA_BUCKET` or `MEDIA_URL` the container stops; a signed-in upload puts a `PUT` in the fake S3 with the session token from the file and no ACL; the answer's `url` starts with `MEDIA_URL`; after the credentials file is replaced by one with another token and the first has expired, the next upload carries the new one; sign-in with `X-Forwarded-Proto: https` sets a `Secure` cookie; `/admin`'s `Content-Security-Policy` allows pictures from `MEDIA_URL`.
 - [ ] Add `@strapi/provider-upload-aws-s3` 5.68.0. The lockfile is made in GitHub Actions, as stage 1's was.
 - [ ] `plugins.ts`: provider `aws-s3`, `baseUrl` from `MEDIA_URL`, region `us-east-1`, `params: { Bucket, ACL: undefined }` (the provider sends `public-read` if the key is absent, and the bucket refuses ACLs), `credentials` from `aws-credentials.ts`: a function that reads the file and returns the keys with `expiration` as a `Date`, so the SDK calls it again before they expire.
-- [ ] `server.ts`: `proxy: { koa: true }`. `middlewares.ts`: `MEDIA_URL` in `img-src` and `media-src`. `src/index.ts`: the two variables join the required list.
+- [ ] `server.ts`: `proxy: { koa: true }`. `middlewares.ts`: `MEDIA_URL` in `img-src` and `media-src`. `src/index.ts`: the three variables join the required list, and `MEDIA_URL` has to start with `https://`.
 - [ ] Expected: `CMS image / Build` is green. `/code-review` at medium effort. Merge into `dev`, and check the `dev` tag moves to the new image.
 
 ### Task 2: Caddy's rules (second PR from here on)

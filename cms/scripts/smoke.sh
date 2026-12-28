@@ -26,18 +26,25 @@ status() { curl -s -o /dev/null -w '%{http_code}' -m 10 "$@" || true; }
 trap 'docker rm -f "$name" "$name-s3" >/dev/null 2>&1 || true; docker network rm "$name" >/dev/null 2>&1 || true; rm -rf "$logs" "$aws"' EXIT
 
 # One container per missing setting, all at once: each has to stop by itself.
+all=()
+for s in "${settings[@]}"; do all+=(-e "$s"); done
 declare -A pids
+timeout 90 docker run --rm "${all[@]}" -e MEDIA_URL=pictures.example.com "$image" >"$logs/address" 2>&1 &
+pids[address]=$!
 for missing in "${settings[@]}"; do
   args=()
   for s in "${settings[@]}"; do [ "$s" = "$missing" ] || args+=(-e "$s"); done
   timeout 90 docker run --rm "${args[@]}" "$image" >"$logs/$missing" 2>&1 &
   pids[$missing]=$!
 done
-for missing in "${settings[@]}"; do
-  code=0; wait "${pids[$missing]}" || code=$?
-  if [ "$code" -ne 0 ] && [ "$code" -ne 124 ]; then result=stopped; else result="exit $code"; tail -20 "$logs/$missing"; fi
-  check "without $missing it stops" stopped "$result"
-done
+stopped() { # <what> <case>
+  local code=0 result=stopped
+  wait "${pids[$2]}" || code=$?
+  if [ "$code" -eq 0 ] || [ "$code" -eq 124 ]; then result="exit $code"; tail -20 "$logs/$2"; fi
+  check "$1" stopped "$result"
+}
+for missing in "${settings[@]}"; do stopped "without $missing it stops" "$missing"; done
+stopped "with a MEDIA_URL that has no https:// it stops" address
 
 # What the server's signing helper writes. These expire within five minutes, which is when
 # the AWS SDK asks for new ones, so it reads the file again for every upload.
@@ -83,7 +90,10 @@ login=$(curl -s -m 10 -D "$logs/login" "${https[@]}" --json "{\"email\":\"owner@
 token=$(jq -r '.data.token // .data.accessToken // empty' <<<"$login" || true)
 check "the owner can sign in" yes "$([ -n "$token" ] && echo yes || echo no)"
 check "the sign-in cookie is only for HTTPS" yes "$(grep -i '^set-cookie:' "$logs/login" | grep -qi '; *secure' && echo yes || echo no)"
-check "the admin panel may show the pictures" yes "$(curl -s -m 10 -o /dev/null -D - "$base/admin" | grep -i '^content-security-policy:' | grep -q "img-src[^;]* $MEDIA_URL" && echo yes || echo no)"
+policy=$(curl -s -m 10 -o /dev/null -D - "$base/admin" | grep -i '^content-security-policy:' || true)
+for from in "$MEDIA_URL" https://market-assets.strapi.io; do
+  check "the admin panel may show pictures from $from" yes "$(grep -q "img-src[^;]* $from" <<<"$policy" && echo yes || echo no)"
+done
 
 base64 -d >"$logs/dot.png" <<<iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==
 upload() { curl -s -m 30 "${https[@]}" -H "Authorization: Bearer $token" -F "files=@$logs/dot.png;type=image/png" "$base/upload" | jq -r '.[0].url' || true; }
