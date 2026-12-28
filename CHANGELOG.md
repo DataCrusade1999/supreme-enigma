@@ -7,6 +7,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+## [1.25.1] - 2026-12-28
+
 ### Changed
 
 - BGM Looper's ffmpeg is now version 9, from a package pinned by its hash, instead of a
