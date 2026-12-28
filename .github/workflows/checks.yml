@@ -84,7 +84,8 @@ jobs:
             case "$f" in -*) echo "::error::$f is an option, not a file"; exit 1 ;; esac
           done
           [ "$VITEST" != all ] || files=()
-          npx vitest run "${files[@]}"
+          # vitest.config.ts lets an empty run pass, which would hide a mistyped name.
+          npx vitest run --passWithNoTests=false "${files[@]}"
 
   playwright:
     name: Playwright
