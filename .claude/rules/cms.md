@@ -11,6 +11,11 @@ The epic is #671; the design is `docs/superpowers/specs/2026-12-16-strapi-cms-de
 
 - **The image won't start without all of** `APP_KEYS`, `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `ENCRYPTION_KEY`, `MEDIA_BUCKET`, `MEDIA_URL` and `AWS_CREDENTIALS_JSON`. The last is a file in the `credential_process` format, which `cms/src/aws-credentials.ts` reads again whenever the credentials are about to expire. It isn't in `cms/config/`, because Strapi loads everything there as configuration.
 - **`infra/cms/server/` is what the server runs** (#829). There is no server before stage 4. `setup.sh` installs it, at first boot and after any change, and never touches a key, a database or state. A changed `cms.container` reaches the instances within five minutes, through `cms-update.sh`.
+- **At each Strapi update** (a monthly Dependabot PR, `@strapi/*` together; #801), on that PR's branch:
+  - Drop each of `cms/package.json`'s `overrides` that Strapi's own versions have caught up with. Dependabot doesn't touch them.
+  - See whether Strapi accepts a fixed `react-router`; if so, remove its entry from `.trivyignore`.
+  - Check the dismissed alerts on `cms/package-lock.json` again: `react-router`, `zod` 3 and `koa` 2.
+  - Never rely on `router.use()` for a check in our own code: `@koa/router` 12 can skip it (GHSA-cqcx-fqf2-6364).
 - **Test it in Actions, not here:** `gh workflow run cms-server.yml --ref <branch>`, which also runs on a PR. `check-rules.sh` runs the real Caddy; `check-units.sh` asks Oracle Linux 9's podman and systemd; `check-server.sh` sets up a whole server on the runner, with the `dev` image, and stand-ins only for AWS and the signatures. They are called `check-*` because `shell-tests.yml` runs every `test-*.sh`, on a runner that hasn't what they need.
 - **First boot carries these files**, in 32,000 bytes that they share with the rest of cloud-init. `test-size.sh` fails at 24,000.
 - **Caddy is the security boundary for drafts.** Strapi gives drafts to any token that asks, so `site.caddy` refuses any way of writing `status` but `status=published` with the site's token. A new way to ask Strapi for a draft has to be refused there too, with a line in `check-rules.sh`.
