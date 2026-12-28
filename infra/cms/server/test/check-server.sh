@@ -312,7 +312,7 @@ copy dev; check "it works" 0 $?
 check "dev has the note" "$rows" "$(sql dev 'SELECT count(*) FROM notes')"
 check "with dev's address in its text" "see http://media-dev.fake-aws:9000/${picture##*/}" "$(sql dev 'SELECT text FROM notes LIMIT 1')"
 check "prod's address is nowhere in dev" 0 "$(as dev grep -c media-prod /home/cms-dev/data/cms.db)"
-yes "dev's bucket has the picture" cmp /var/tmp/dot.png "$fake/s3/media-dev/${picture##*/}"
+yes "dev's bucket has the picture" cmp "$fake/s3/media-prod/${picture##*/}" "$fake/s3/media-dev/${picture##*/}"
 check "dev's token works" 200 "$(api dev "${token[dev]}" "/api/notes/$note")"
 check "prod's token doesn't" 401 "$(api dev "${token[prod]}" "/api/notes/$note")"
 yes "dev's owner can sign in" test -n "$(sign_in dev)"
@@ -325,12 +325,13 @@ no "an import that fails halfway" copy dev
 rm "$fake/deny"
 ready dev; check "leaves dev's content" "$rows 200" "$(sql dev 'SELECT count(*) FROM notes') $(api dev "${token[dev]}" "/api/notes/$note")"
 yes "and another copy repairs it" copy dev
+as dev python3 -c 'import sqlite3; db = sqlite3.connect("/home/cms-dev/data/cms.db", timeout=30); db.execute("UPDATE notes SET title = ?", ["of dev"]); db.commit()'
 copy dev & a=$!
-for _ in $(seq 300); do as dev podman container exists cms-import && break; sleep 0.2; done
-yes "a copy that is cut off while it imports" as dev podman container exists cms-import
+for _ in $(seq 300); do [ "$(sql dev 'SELECT title FROM notes' 2>/dev/null)" = "of dev,of dev" ] || break; sleep 0.2; done
+check "a copy that is cut off when dev's content is gone" 0 "$(sql dev "SELECT count(*) FROM notes WHERE title = 'of dev'")"
 sudo pkill -HUP -u cms-dev -f 'bash /opt/cms/instance/cms-import.sh'
 wait $a
-ready dev; check "puts dev's content back too" "$rows 200" "$(sql dev 'SELECT count(*) FROM notes') $(api dev "${token[dev]}" "/api/notes/$note")"
+ready dev; check "puts it back" "of dev,of dev 200" "$(sql dev 'SELECT title FROM notes') $(api dev "${token[dev]}" "/api/notes/$note")"
 no "and leaves nothing running" as dev podman container exists cms-import
 
 point dev schema
