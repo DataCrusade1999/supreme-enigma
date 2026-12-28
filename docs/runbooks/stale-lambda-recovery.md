@@ -4,8 +4,7 @@
 
 The DSP pipeline is suspected to be running an older image than the branch's
 code. The usual trigger: a `deploy` job failed (this has happened for real,
-from a transient `johnvansickle.com` network timeout during the ffmpeg
-download), nobody reran it, and later pushes that do not touch `lambda/`
+from a bad download and from a push to GHCR that hung), nobody reran it, and later pushes that do not touch `lambda/`
 legitimately skip `deploy` — so the function stays on the last image that
 deployed, indefinitely and silently.
 
