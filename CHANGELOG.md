@@ -16,6 +16,7 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 - A Lambda deploy whose push to GitHub's registry hangs now tries again after 3 minutes, and
   a deploy can be cancelled (#848).
+- A looped `.oga` file can be looped again: it now comes back as Vorbis, as `.ogg` does (#851).
 
 ## [1.25.0] - 2026-12-28
 
