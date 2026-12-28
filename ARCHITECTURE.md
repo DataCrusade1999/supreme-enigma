@@ -62,7 +62,7 @@ trust or resource policy between them:
 | Vercel deploy | `ashutosh-pandey.com` | `dev.ashutosh-pandey.com` | `stage.ashutosh-pandey.com` |
 
 Each Lambda: container image (`librosa`, `numpy`, `soundfile`,
-`pyloudnorm`, static `ffmpeg`), 2048MB, 120s timeout (#567). Each S3 bucket: public
+`pyloudnorm`, `ffmpeg` from `imageio-ffmpeg`), 2048MB, 120s timeout (#567). Each S3 bucket: public
 access blocked, CORS (PUT/GET, that environment's own origins), 1-day object
 lifecycle on uploads and outputs. Each bucket also holds that environment's
 own resume.
