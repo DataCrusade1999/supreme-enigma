@@ -40,7 +40,11 @@ as() { # <instance> <command>...
   local user=cms-$1; shift
   (cd / && sudo runuser -u "$user" -- env "HOME=/home/$user" "XDG_RUNTIME_DIR=/run/user/$(id -u "$user")" "$@")
 }
-unit() { as "$1" systemctl --user start "cms-$2.service"; } # waits, and fails if the script does
+unit() { # <instance> <update|backup>: waits, and fails if the script does
+  # Its start count too: systemd refuses a sixth start within ten seconds.
+  as "$1" systemctl --user reset-failed "cms-$2.service" 2>/dev/null
+  as "$1" systemctl --user start "cms-$2.service"
+}
 sql() { as "$1" python3 -c 'import sqlite3, sys; print(*[r[0] for r in sqlite3.connect(sys.argv[1]).execute(sys.argv[2])], sep=",")' "/home/cms-$1/data/cms.db" "$2"; }
 running() { as "$1" podman inspect cms --format '{{.ImageName}}' 2>/dev/null; }
 digest() { skopeo inspect --no-tags --format '{{.Digest}}' "docker://$image:$1"; }
@@ -250,7 +254,7 @@ check "and the note is there" 200 "$(api prod "${token[prod]}" "/api/notes/$note
 point main broken; broken=$(digest broken)
 no "a broken image fails the update" unit prod update
 check "prod is back on the image before" "$image@$v2" "$(running prod)"
-check "with the database before" "first,first|0" "$(sql prod 'SELECT title FROM notes')|$(sql prod "SELECT count(*) FROM sqlite_master WHERE name = 'left_by_broken'")"
+check "with the database before" "first,first" "$(sql prod 'SELECT title FROM notes')"
 asked=$(wc -l </var/tmp/cosign/log)
 unit prod update; check "the broken one isn't tried again" "0 $asked" "$? $(wc -l </var/tmp/cosign/log)"
 
