@@ -17,5 +17,9 @@ export default defineApp({
     if (missing.length > 0) {
       throw new Error(`Not starting without ${missing.join(', ')}`);
     }
+    // Every picture's address is stored with this in front, so a bare domain would break them.
+    if (!/^https?:\/\//.test(process.env.MEDIA_URL!)) {
+      throw new Error('Not starting: MEDIA_URL has no https://');
+    }
   },
 });
