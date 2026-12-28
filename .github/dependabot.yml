@@ -16,11 +16,16 @@ version: 2
 # Monthly, not weekly: each grouped PR is a full CI run and one more PR to merge.
 # A fixable HIGH/CRITICAL CVE does not wait for the month: Trivy in the
 # test job fails CI on it, and Dependabot alerts are on.
+#
+# A new version waits 7 days (`cooldown`), because hacked releases are often found
+# within days (#797). It doesn't hold back security updates.
 updates:
   - package-ecosystem: npm
     directory: /web
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: chore
@@ -43,6 +48,64 @@ updates:
       - dependency-name: eslint
         versions: [">=10"]
 
+  # The CMS (#801). Strapi releases about weekly; monthly is enough, and its packages
+  # have to move together, majors included, so they have a group of their own. A PR's
+  # `CMS image` run builds the image, starts it and scans it. Dependabot leaves
+  # `overrides` in package.json alone: see .claude/rules/cms.md for what to do with them.
+  - package-ecosystem: npm
+    directory: /cms
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      strapi:
+        patterns: ["@strapi/*"]
+      npm:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # What Strapi 5 accepts: React 18, React Router 6 and TypeScript 5. Check these
+      # again at a Strapi major.
+      - dependency-name: react
+        versions: [">=19"]
+      - dependency-name: react-dom
+        versions: [">=19"]
+      - dependency-name: "@types/react"
+        versions: [">=19"]
+      - dependency-name: "@types/react-dom"
+        versions: [">=19"]
+      - dependency-name: react-router-dom
+        versions: [">=7"]
+      - dependency-name: typescript
+        versions: [">=6"]
+      # Strapi 5.68 is made and tested with 12.11.1. 13 also has no install script, so
+      # `npm ci` tries to compile it, and the image has no compiler (#835).
+      - dependency-name: better-sqlite3
+        versions: [">=13"]
+      # The image runs Node 24.
+      - dependency-name: "@types/node"
+        versions: [">=25"]
+
+  # The CMS's base image is pinned by digest; this keeps the digest current.
+  - package-ecosystem: docker
+    directory: /cms
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    ignore:
+      # A new Node major moves by hand, with `engines` and @types/node in cms/package.json.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+
   # requirements.txt and requirements-dev.txt are hash-locked pip-compile
   # output from the .in files (#551). Dependabot reruns pip-compile with the
   # Python version in each header, so keep that at 3.12.
@@ -50,6 +113,8 @@ updates:
     directory: /lambda
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: chore
@@ -63,6 +128,8 @@ updates:
     directory: /infra/vpn/agent
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: chore
@@ -77,6 +144,8 @@ updates:
     directory: /lambda
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: chore
       include: scope
@@ -94,6 +163,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: chore
       include: scope
@@ -123,6 +194,8 @@ updates:
       - /infra/vpn
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: chore
       include: scope
