@@ -210,7 +210,8 @@ jobs:
           }
           if ! fetch 90; then
             echo "::warning::The Azure mirror failed or is slow; using archive.ubuntu.com"
-            sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
+            # A runner image without this file still gets the second try (#830).
+            sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt || true
             fetch 180
           fi
           sudo apt-get install -y --no-install-recommends ffmpeg
