@@ -68,7 +68,8 @@ for branch in $SIGNERS; do
 done
 podman pull --quiet "$IMAGE@$digest" >/dev/null 9>&-
 
-if [ -n "${BACKUP_BUCKET:-}" ] && [ -e "$db" ]; then
+# Before the first image that works there is nothing to save.
+if [ -n "${BACKUP_BUCKET:-}" ] && [ -n "$current" ] && [ -e "$db" ]; then
   "$here/cms-credentials.sh"
   backup >/dev/null || die "no backup, so no update"
 fi
