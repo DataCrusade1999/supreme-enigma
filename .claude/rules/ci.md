@@ -16,6 +16,7 @@ The branch model, the CI-minutes rules and the merge rules live in the root `CLA
   - **Lambda takes a single image, not an index**, so the build turns attestations off.
   - The `cosign` version and checksum are pinned in `deploy.yml` by hand; Dependabot doesn't see them.
 - **The CMS image has its own workflow, `cms.yml` (#798)**, on the Lambda image's model: built once on `dev`, a build key (`cms-build-key.sh`: the `cms/` tree and `cms.yml`), the key's tag written last, a signature per branch passed. `release` never waits for it. What differs:
+  - **The last job waits for the server** (`cms-rollout.sh`, #873): each instance pulls its branch's image itself, so the run is green only when `/api/version` answers the run's build key, for up to 15 minutes. If a newer push already gave the branch another image, that push's run does the check.
   - **`cms.yml`'s name is part of the signing identity** that the promotion checks and the CMS servers will check. Renaming the file makes every signed image unusable.
   - **Packages' install scripts run only in `build`**, which has a read-only token. `publish` gets the finished image as an artifact and is the job that can write to GHCR and sign.
   - **`build` runs the image** (`cms/scripts/smoke.sh`) before anything is pushed: it must refuse to start without each of its secrets, report its build key at `/api/version`, refuse the API without a token, and be able to export content.

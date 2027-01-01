@@ -12,6 +12,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 - The CMS server: one Oracle Cloud machine with a Strapi for each of dev, stage and
   production, at `cms.dev.`, `cms.stage.` and `cms.ashutosh-pandey.com`. GitHub Actions
   creates it, `ops.sh cms` looks after it, and the site doesn't read from it yet (#873).
+- The `CMS image` workflow waits until the branch's server runs the new image, and fails if it
+  doesn't within 15 minutes (#873).
 
 ## [1.26.0] - 2027-01-01
 
