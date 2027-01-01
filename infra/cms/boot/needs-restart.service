@@ -1,0 +1,9 @@
+[Unit]
+Description=Reboot when updated packages need it
+
+[Service]
+Type=oneshot
+# needs-restarting -r exits 1 only when a reboot is needed; any other
+# non-zero exit is the tool failing, which must not restart the server.
+# $$ is systemd's escape for a literal $.
+ExecStart=/bin/sh -c 'needs-restarting -r; rc=$$?; if [ "$$rc" -eq 1 ]; then systemctl reboot; fi'

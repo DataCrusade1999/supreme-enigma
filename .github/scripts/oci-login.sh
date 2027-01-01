@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Signs a GitHub Actions job in to Oracle for infra/vpn (#673): swaps the job's GitHub
+# Signs a GitHub Actions job in to Oracle for infra/vpn and infra/cms (#673): swaps the job's GitHub
 # token, plus the sign-in app's client ID and secret, for a session of about an hour, and
-# writes it as the profile the stack uses on the owner's PC. Oracle picks the user from the
+# writes it as the profile the stacks use on the owner's PC. Oracle picks the user from the
 # token: looper-plan for pull requests and dev, looper-apply for the terraform-prod
 # environment, and a refusal for anything else (aws-org's oci-ci/main.tf).
 # tf-as.sh runs it under the stack's AWS role, which reads the values from Parameter Store.

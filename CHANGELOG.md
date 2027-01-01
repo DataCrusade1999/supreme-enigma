@@ -7,6 +7,14 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Added
+
+- The CMS server: one Oracle Cloud machine with a Strapi for each of dev, stage and
+  production, at `cms.dev.`, `cms.stage.` and `cms.ashutosh-pandey.com`. GitHub Actions
+  creates it, `ops.sh cms` looks after it, and the site doesn't read from it yet (#873).
+
+## [1.26.0] - 2027-01-01
+
 ### Changed
 
 - The VPN server's Terraform is planned on pull requests and applied from `main` by GitHub
