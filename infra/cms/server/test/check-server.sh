@@ -258,7 +258,12 @@ yes "with its database" as prod test -s /home/cms-prod/state/previous/cms.db
 point main broken; broken=$(digest broken)
 unit prod update; check "an image that was refused stays refused" "0 $image@$v2" "$? $(running prod)"
 as prod rm /home/cms-prod/state/refused
+echo "PUT data-prod" >"$fake/deny"
+no "without a backup there is no update here either" unit prod update
+rm "$fake/deny"
+check "and the last known good image is still there" "$(both "$v1" "$v2")" "$(images prod)"
 no "a broken image fails the update" unit prod update
+yes "the last known good image's database outlives that" as prod test -s /home/cms-prod/state/previous/cms.db
 check "prod is back on the image before" "$image@$v2" "$(running prod)"
 check "and the broken one is deleted" "$v2" "$(images prod)"
 check "with the database before" "first,first" "$(sql prod 'SELECT title FROM notes')"
