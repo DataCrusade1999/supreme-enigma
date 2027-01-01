@@ -176,3 +176,15 @@ run "no_vpn_address" {
 
   expect_failures = [oci_core_instance.cms]
 }
+
+# Without an instance to ask for, Oracle lists every network card, this server's too.
+run "no_vpn_server" {
+  command = plan
+
+  override_data {
+    target = data.oci_core_instances.vpn
+    values = { instances = [{ id = "ocid1.instance.oc1.us-sanjose-1.old", state = "TERMINATED" }] }
+  }
+
+  expect_failures = [data.oci_core_vnic_attachments.vpn]
+}
