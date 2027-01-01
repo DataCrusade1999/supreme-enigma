@@ -76,6 +76,16 @@ run_ops cms sign dev
 [ "$rc" = 2 ] || fail "cms sign exits 2 without a terminal (got $rc)"
 grep -q "terminal" <<<"$err" || fail "cms sign says it needs a terminal (got: $err)"
 
+for args in "token bogus site" "token dev bogus"; do
+  # shellcheck disable=SC2086 # separate words
+  run_ops --no-input cms $args
+  [ "$rc" = 2 ] || fail "cms $args exits 2 (got $rc)"
+  grep -q "cms token takes" <<<"$err" || fail "cms $args says what it takes (got: $err)"
+done
+run_ops cms token dev site
+[ "$rc" = 2 ] || fail "cms token exits 2 without a terminal (got $rc)"
+grep -q "terminal" <<<"$err" || fail "cms token says it needs a terminal (got: $err)"
+
 # prepare_ssh: the VPN server directly or through the Bastion, the CMS server only through it.
 sshfn="$(sed -n '/^prepare_ssh()/,/^}/p' "$script")"
 ssh_settings() { # ssh_settings OPEN [HOST]
@@ -153,9 +163,47 @@ grep -q "PRIVATE KEY" "$work"/dev.cert "$work"/stage.cert "$work/runs" && fail "
 # Root must not open a file in an instance's home: a link there could lead anywhere.
 grep "/home/" "$work/runs" | grep -v "sudo runuser -u cms-" && fail "cms sign opens an instance's files as root"
 
+# cms_token with stand-ins for AWS and the server: the token reaches the right account and
+# is neither shown, nor an argument, nor left behind.
+tokenfn="$(sed -n '/^cms_token()/,/^)/p' "$script")"
+good="$(printf '0123456789abcdef%.0s' $(seq 16))"
+store() { # store TEXT INSTANCE KIND [fail-aws|fail-run]
+  rm -f "$work/aws" "$work/stored" "$work/runs"
+  # shellcheck disable=SC2034 # for the function eval brings in below
+  TMPDIR=$work/tmp mode=${4:-}
+  export TMPDIR
+  ok() { echo "OK $*"; }
+  die() { echo "die $*"; exit "$1"; }
+  native_path() { native "$1"; }
+  awsx() {
+    echo "$*" >>"$work/aws"
+    local a
+    for a in "$@"; do case "$a" in file://*) cat "${a#file://}" >"$work/stored" ;; esac; done
+    [ "$mode" != fail-aws ]
+  }
+  cms_run() { echo "$1" >>"$work/runs"; [ "$mode" != fail-run ]; }
+  eval "$tokenfn"
+  cms_token "$2" "$3" <<<"$1" 2>&1
+}
+for bad in "" "${good%?}" "${good}0" "${good%?}g" "${good^^}"; do
+  if said="$(store "$bad" dev site)"; then fail "cms token takes '$bad'"; fi
+  [ ! -e "$work/aws" ] && [ ! -e "$work/runs" ] || fail "cms token goes on with '$bad'"
+done
+said="$(store "$good "$'\r' stage draft)" || fail "cms token fails (got: $said)"
+[ "$(jq -r '.Name, .Type, .Overwrite, .Value' <"$work/stored" | tr -d '\r' | xargs)" = "/cms/DRAFT_TOKEN SecureString true $good" ] || fail "cms token stores the token, trimmed"
+grep -q "^stage rw ssm put-parameter " "$work/aws" || fail "cms token uses the instance's own account ($(cat "$work/aws"))"
+grep -q "cms-stage .*/opt/cms/instance/cms-restart.sh" "$work/runs" || fail "cms token restarts the instance"
+grep -q "$good" <<<"$said" && fail "cms token shows the token"
+grep -q "$good" "$work/aws" "$work/runs" && fail "cms token puts the token in a command"
+if said="$(store "$good" prod site fail-aws)"; then fail "cms token reports success when AWS refuses"; fi
+[ ! -e "$work/runs" ] || fail "cms token restarts although nothing was stored"
+if said="$(store "$good" prod site fail-run)"; then fail "cms token reports success without a restart"; fi
+grep -q "is stored.*cms-restart.sh" <<<"$said" || fail "cms token says how to finish (got: $said)"
+[ -z "$(ls -A "$work/tmp")" ] || fail "cms token leaves files behind"
+
 help="$(bash "$script" help 2>&1)"
 for w in "pihole status" "pihole off" "pihole on" "pihole install" "dns status" "dns rotate" "dns install" \
-  "cms ssh" "cms status" "cms sign" "cms install"; do
+  "cms ssh" "cms status" "cms sign" "cms install" "cms token"; do
   grep -q "$w" <<<"$help" || fail "help mentions '$w'"
 done
 

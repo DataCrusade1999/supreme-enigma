@@ -218,7 +218,17 @@ check "prod has a note" 200 "$(api prod "${token[prod]}" "/api/notes/$note")"
 section "tokens and secrets"
 parameter prod /cms/SITE_TOKEN "${token[prod]}"
 parameter prod /cms/DRAFT_TOKEN 'not*a*token'
-as prod systemctl --user restart cms.service; ready prod
+as prod bash -c 'exec 9>~/state/lock; flock 9; sleep 20' & sleep 1
+before=$(as prod podman inspect cms --format '{{.Id}}')
+no "a restart for a new token waits for a copy or an update, and gives up" as prod env LOCK_SECONDS=2 /opt/cms/instance/cms-restart.sh
+check "so Strapi kept running" "$before" "$(as prod podman inspect cms --format '{{.Id}}')"
+wait $!
+as prod mkdir /home/cms-prod/state/pending
+no "nor does it restart an image on trial" as prod /opt/cms/instance/cms-restart.sh
+as prod rmdir /home/cms-prod/state/pending
+yes "then it restarts" as prod /opt/cms/instance/cms-restart.sh
+# What `sudo runuser` gives on Oracle Linux, as the runbook's commands use it.
+yes "a command by hand finds the programs in /usr/local/bin" as prod env PATH=/sbin:/bin:/usr/sbin:/usr/bin /opt/cms/instance/cms-credentials.sh
 check "the token reaches Caddy" "${token[prod]}" "$(sudo runuser -u caddy -- cat /run/cms-tokens/prod/site)"
 check "one that is no token doesn't" "" "$(sudo runuser -u caddy -- cat /run/cms-tokens/prod/draft)"
 key=$(jq -r '."/cms/server/APP_KEYS"' "$fake/parameters/dev.json")

@@ -31,6 +31,45 @@ bash .github/scripts/cms-build-key.sh origin/dev
 
 `/admin` answers 404 and `/api/…` without a token 401 from the internet. Both are right.
 
+## The admin panels
+
+Connect to the VPN and open `/admin` on an instance's address. Each has its own account, with
+its password in the password manager.
+
+**Write content in production.** It is copied from there to dev and stage
+([below](#copy-productions-content)), never back, and only production is backed up.
+
+A 404 on the VPN means the device got the public address. `nslookup cms.ashutosh-pandey.com`
+has to say `10.0.1.10`. If it doesn't:
+
+- Pi-hole is off: `scripts/ops.sh pihole status`, then `pihole on`.
+- The old answer is still cached, for up to 5 minutes after connecting: `ipconfig /flushdns`.
+- The browser asks another DNS service: turn its "secure DNS" off.
+
+If `nslookup` is right and the page doesn't load, the device may send only some addresses
+through the VPN: a split tunnel needs `10.0.1.10/32` in the VPN dashboard's list.
+`scripts/ops.sh health --deep` checks the firewall rule on the VPN server.
+
+A forgotten password, as the instance's user on the server (`cms ssh`); it asks for both:
+
+```bash
+cd / && sudo -u cms-prod XDG_RUNTIME_DIR=/run/user/2003 podman exec -it cms node_modules/.bin/strapi admin:reset-user-password
+```
+
+## API tokens
+
+The site reads each instance with two tokens, `site` for what is published and `draft` for
+drafts too. Caddy refuses every other request, also while a token is missing. To make or
+replace one: in the instance's panel, Settings → API Tokens → Create new API Token, name
+`site` or `draft`, duration Unlimited, type Read-only. Copy it, then in a terminal of your own:
+
+```bash
+scripts/ops.sh cms token dev site      # dev, stage or prod; site or draft
+```
+
+It stores the token in that account's Parameter Store (`/cms/SITE_TOKEN`, `/cms/DRAFT_TOKEN`)
+and restarts the instance, which gives it to Caddy. Then delete the old token in the panel.
+
 ## First certificates, and the yearly renewal
 
 Each instance signs in to its own AWS account with a certificate from the offline CA,
@@ -58,6 +97,29 @@ First boot is the only time the server reads `infra/cms/boot/` and Terraform's s
   answers 404 over the VPN.
 - **The Bastion got another address**: nothing to do here. The next `Terraform` run of the
   `cms` stack changes the firewall rule that names it.
+
+## Restore production's backup
+
+Production's database is saved every night and before every update. This puts the newest backup
+in place, with the accounts and tokens it had then. To lose nothing since, save first:
+
+```bash
+scripts/ops.sh cms ssh
+cd / && sudo runuser -u cms-prod -- /opt/cms/instance/cms-backup.sh     # only if it is worth keeping
+cd / && sudo runuser -u cms-prod -- /opt/cms/instance/cms-restore.sh
+```
+
+The database it replaces stays in `state/replaced/` in the instance's home until the next restore.
+
+## Copy production's content
+
+```bash
+scripts/ops.sh cms ssh -- sudo /opt/cms/cms-copy.sh dev      # or stage
+```
+
+**Everything written on dev or stage is replaced**, pictures included. Its accounts and tokens
+stay. It refuses when the content types differ, and fails if all of production's pictures
+together are under 1 KB (`strapi export` crashes).
 
 ## An instance doesn't start
 

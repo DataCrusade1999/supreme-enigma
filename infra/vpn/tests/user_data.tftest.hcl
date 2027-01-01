@@ -12,7 +12,7 @@ mock_provider "oci" {
 
 mock_provider "vercel" {}
 
-# Same length as the real values, because user_data is within 200 bytes of the limit.
+# As long as the real values, so the size below is the real one.
 mock_provider "aws" {
   override_data {
     target = data.aws_ssm_parameter.account["vpn_profile_arn"]
@@ -40,5 +40,10 @@ run "user_data_fits" {
   assert {
     condition     = strcontains(local.user_data, "trust-anchor/00000000-0000-0000-0000-000000000000") && strcontains(local.user_data, "profile/00000000-0000-0000-0000-000000000000") && strcontains(local.user_data, "000000000000:role/bgm-looper-vpn-agent")
     error_message = "the mocked ARNs did not reach user_data"
+  }
+
+  assert {
+    condition     = length(oci_core_instance.vpn.metadata["user_data"]) < 24000
+    error_message = "user_data is ${length(oci_core_instance.vpn.metadata["user_data"])} of Oracle's 32,000 bytes"
   }
 }

@@ -16,6 +16,9 @@ data="$root/var/lib/pihole"
 pw="$root/root/pihole-admin-password"
 
 interim="$root/etc/unbound/conf.d/vpn-interim.conf"
+# VPN devices reach the CMS server's admin panel, and nothing else in the network: cloud-init
+# rejects 10.0.0.0/16 in this policy, and only a negative priority comes before that.
+accept_cms='rule priority="-1" family="ipv4" destination address="10.0.1.10/32" port port="443" protocol="tcp" accept'
 accept_dns='rule family="ipv4" source address="10.66.66.0/24" service name="dns" accept'
 
 degraded() {
@@ -80,6 +83,9 @@ for svc in dns http; do
     firewall-cmd --permanent --zone=wg --add-rich-rule="$rule" >/dev/null || degraded "firewalld rule add failed"
   fi
 done
+if ! firewall-cmd --permanent --policy=wg-out --query-rich-rule="$accept_cms" >/dev/null 2>&1; then
+  firewall-cmd --permanent --policy=wg-out --add-rich-rule="$accept_cms" >/dev/null || degraded "firewalld rule add failed"
+fi
 if ! firewall-cmd --reload >/dev/null; then
   systemctl restart dns-fallback.service || true
   degraded "firewalld reload failed"

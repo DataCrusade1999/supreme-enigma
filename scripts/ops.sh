@@ -94,6 +94,9 @@ CMS server (Oracle Cloud, always through the Bastion)
   cms status              Caddy, the three instances, certificates, ports, SELinux
   cms sign [INSTANCE...]  Sign and install the certificates of dev, stage or prod (default
                           all three) and start them; asks for the CA key
+  cms token INSTANCE site|draft
+                          Store an API token made in that instance's admin panel, and
+                          restart it; asks for the token
   cms install             Copy infra/cms/server/ to the server and run its setup
 
 SES sandbox test recipients (AWS dev and stage accounts only)
@@ -545,6 +548,9 @@ rr=$(sudo firewall-cmd --policy=wg-out --list-rich-rules 2>/dev/null)
 for c in 169.254.0.0/16 10.0.0.0/16; do
   if printf '%s\n' "$rr" | grep -F "$c" | grep -q reject; then say OK "wg-out rejects $c"; else say FAIL "wg-out has no reject rule for $c"; fi
 done
+if printf '%s\n' "$rr" | grep -F 10.0.1.10/32 | grep -q accept; then say OK "VPN devices reach the CMS server on 443"; else say FAIL "wg-out has no rule for the CMS server (ops.sh pihole install)"; fi
+a=$(dig +short +time=2 +tries=1 @10.66.66.1 cms.ashutosh-pandey.com 2>/dev/null)
+if [ "$a" = 10.0.1.10 ]; then say OK "VPN devices get the CMS server's private address"; else say WARN "cms.ashutosh-pandey.com is '$a' on the VPN, so the admin panel answers 404 there (is Pi-hole off?)"; fi
 n=$(sudo ausearch -m avc -ts boot 2>/dev/null | grep -c '^type=AVC' || true)
 if [ "${n:-0}" = 0 ]; then say OK "no SELinux denials since boot"; else say WARN "$n SELinux denials since boot (sudo ausearch -m avc -ts boot)"; fi
 c=/var/lib/vpn-agent/cert.pem
@@ -826,6 +832,28 @@ cms_sign() ( # cms_sign INSTANCE...
   done
 )
 
+# The token goes to AWS in a file, because a command's arguments are visible to other programs.
+cms_token() ( # cms_token INSTANCE site|draft
+  d=$(mktemp -d) || exit 1
+  trap 'stty echo 2>/dev/null || true; rm -rf "$d"' EXIT
+  umask 077
+  name=/cms/${2^^}_TOKEN
+  echo "Paste the '$2' token of $1's admin panel, then press Enter (nothing is shown):"
+  stty -echo 2>/dev/null || true
+  IFS= read -r token || true
+  stty echo 2>/dev/null || true
+  token=${token//[[:space:]]/}
+  # Not a {256}: Git Bash's regular expressions count to 255.
+  [ "${#token}" = 256 ] && [ -z "${token//[0123456789abcdef]/}" ] || die 1 "that is no Strapi API token (256 characters, 0-9 and a-f). Nothing was stored"
+  printf '{"Name":"%s","Type":"SecureString","Overwrite":true,"Value":"%s"}' "$name" "$token" >"$d/parameter.json"
+  awsx "$1" rw ssm put-parameter --cli-input-json "file://$(native_path "$d/parameter.json")" >/dev/null ||
+    die 1 "AWS did not store $name"
+  restart="cd / && sudo runuser -u cms-$1 -- /opt/cms/instance/cms-restart.sh"
+  cms_run "$restart" </dev/null ||
+    die 1 "$name is stored, but cms-$1 did not restart, so it isn't in use yet. In 'ops.sh cms ssh': $restart"
+  ok "$1 has its '$2' token"
+)
+
 # The server's files again, for a change after first boot. /etc/cms, which has the
 # settings, comes from first boot only (docs/runbooks/cms.md).
 cms_install() {
@@ -851,7 +879,17 @@ cmd_cms() {
       cms_connect
       cms_sign "$@"
       ;;
-    *) die 2 "cms takes ssh, status, sign or install" ;;
+    token)
+      case "${1:-}/${2:-}" in
+        dev/site | dev/draft | stage/site | stage/draft | prod/site | prod/draft) ;;
+        *) die 2 "cms token takes dev, stage or prod, then site or draft" ;;
+      esac
+      [ "$INTERACTIVE" = 1 ] || die 2 "cms token asks for the token, so it needs a terminal"
+      need_aws "$1" rw
+      cms_connect
+      cms_token "$1" "$2"
+      ;;
+    *) die 2 "cms takes ssh, status, sign, token or install" ;;
   esac
 }
 
@@ -1073,6 +1111,7 @@ ${A}╰────────────────────────�
    ${A}22${N}  SSH into the server
    ${A}23${N}  Sign the three certificates
    ${A}24${N}  Install the server's files ${D}(copy and run setup)${N}
+   ${A}25${N}  Store an API token
 
    ${A} q${N}  Quit
 
@@ -1110,6 +1149,11 @@ EOF
       22) run cmd_cms ssh ;;
       23) run cmd_cms sign ;;
       24) run cmd_cms install ;;
+      25)
+        read -r -p "  Instance ${D}[dev/stage/prod]${N}: " a
+        read -r -p "  Token ${D}[site/draft]${N}: " b
+        run cmd_cms token "$a" "$b"
+        ;;
       q | Q | "") return 0 ;;
       *) echo "unknown choice: $c" ;;
     esac
