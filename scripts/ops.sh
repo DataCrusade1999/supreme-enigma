@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Owner operations: reach the Oracle VPN VM, check its health, and manage the
+# Owner operations: reach the Oracle VPN and CMS VMs, check their health, and manage the
 # SES sandbox test recipients in the AWS dev and stage accounts.
 #
 # Run with no arguments on a terminal for a menu. `ops.sh help` lists the
 # commands. Without a terminal (or with --no-input) it never prompts: missing
 # input exits 2, and changes that need confirming need --yes.
 #
-# Background: docs/runbooks/vpn.md and docs/runbooks/nonprod-email-testing.md.
+# Background: docs/runbooks/vpn.md, cms.md and nonprod-email-testing.md.
 set -euo pipefail
 
 # From PowerShell, `bash` is WSL's, which sees none of the Windows CLIs.
@@ -22,6 +22,7 @@ OCI_PROFILE="${OCI_PROFILE:-personal-oci}"
 OCI_REGION="us-sanjose-1"
 SSH_KEY="${VPN_SSH_KEY:-$HOME/.ssh/oci_vpn}"
 VPN_TUNNEL_IP="10.66.66.1"
+CMS_IP="10.0.1.10" # fixed in infra/cms/instance.tf
 VPN_TABLE="bgm-looper-vpn"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/looper-ops"
 OUTPUTS_CACHE="$CACHE_DIR/vpn-outputs.json"
@@ -87,6 +88,13 @@ VPN VM (Oracle Cloud)
   dns status              Private DNS (DNS over TLS on 853): hostname, certificate and checks
   dns rotate              Make a new secret hostname; the old one stops working (confirms first)
   dns install             Copy infra/vpn/dns/ to the VM and run its setup
+
+CMS server (Oracle Cloud, always through the Bastion)
+  cms ssh [-- CMD...]     SSH to the server
+  cms status              Caddy, the three instances, certificates, ports, SELinux
+  cms sign [INSTANCE...]  Sign and install the certificates of dev, stage or prod (default
+                          all three) and start them; asks for the CA key
+  cms install             Copy infra/cms/server/ to the server and run its setup
 
 SES sandbox test recipients (AWS dev and stage accounts only)
   ses add EMAIL           Verify EMAIL (sends a link; re-sends if one ops.sh added is unverified)
@@ -226,12 +234,12 @@ tcp_open() { # tcp_open HOST PORT, 3 s limit
 
 # Reuse an ACTIVE port-forwarding session to the VM made with this key and
 # with more than 15 minutes left; otherwise create one (valid 3 hours).
-bastion_session() {
+bastion_session() { # bastion_session [IP], by default the VPN VM's
   need_oci
   load_outputs || die 3 "cannot read the infra/vpn Terraform outputs"
   local bastion pub now id key
   bastion=$(out bastion_id)
-  VM_IP=$(out private_ip)
+  VM_IP=${1:-$(out private_ip)}
   ensure_allowlist "$bastion"
   pub=$(awk '{print $2}' "$SSH_KEY.pub")
   now=$(date +%s)
@@ -289,12 +297,14 @@ bastion_quiet() {
   if ssh -G -o WarnWeakCrypto=no localhost >/dev/null 2>&1; then printf '%s' '-o WarnWeakCrypto=no'; fi
 }
 
-# Writes an ssh config with one host, looper-vpn, for either route. The VM's
-# host key is stored under the alias looper-vpn whichever route is used, so
-# after a rebuild: ssh-keygen -R looper-vpn.
-prepare_ssh() {
+# Writes an ssh config with one host: looper-vpn, for either route, or looper-cms, which
+# only the Bastion reaches. The VM's host key is stored under that alias whichever route
+# is used, so after a rebuild: ssh-keygen -R looper-vpn (or looper-cms).
+prepare_ssh() { # prepare_ssh [looper-vpn|looper-cms]
+  local host=${1:-looper-vpn} ip=''
   [ -f "$SSH_KEY" ] && [ -f "$SSH_KEY.pub" ] || die 1 "SSH key $SSH_KEY(.pub) not found; set VPN_SSH_KEY"
   local route=$VIA
+  if [ "$host" = looper-cms ]; then route=bastion ip=$CMS_IP; fi
   case "$route" in
     auto) if tcp_open "$VPN_TUNNEL_IP" 22; then route=vpn; else route=bastion; fi ;;
     vpn | bastion) ;;
@@ -302,18 +312,18 @@ prepare_ssh() {
   esac
   mkdir -p "$CACHE_DIR"
   {
-    echo "Host looper-vpn"
+    echo "Host $host"
     echo "  User opc"
     echo "  IdentityFile \"$SSH_KEY\""
     echo "  IdentitiesOnly yes"
     echo "  ServerAliveInterval 30"
-    echo "  HostKeyAlias looper-vpn"
+    echo "  HostKeyAlias $host"
     echo "  StrictHostKeyChecking accept-new"
     if [ "$route" = vpn ]; then
       echo "  HostName $VPN_TUNNEL_IP"
       echo "  ConnectTimeout 5"
     else
-      bastion_session
+      bastion_session ${ip:+"$ip"}
       echo "  HostName $VM_IP"
       echo "  ConnectTimeout 20"
       echo "  ProxyCommand ssh -i \"$SSH_KEY\" $(bastion_quiet) -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -W %h:%p -p 22 $BASTION_SESSION@$BASTION_HOST"
@@ -703,6 +713,146 @@ cmd_health() {
   [ "$FAILS" -eq 0 ]
 }
 
+# ---------------------------------------------------------------- CMS server
+
+cms_connect() {
+  SSH_CFG="$CACHE_DIR/ssh_config_cms" # its own, so both servers can be used at once
+  prepare_ssh looper-cms
+}
+
+cms_run() { ssh -F "$SSH_CFG" -o BatchMode=yes looper-cms "$1"; }
+
+# Runs on the CMS server, like remote_checks. Never prints a token or a secret.
+cms_remote_checks() {
+  cat <<'REMOTE'
+set -u
+say() { printf '%s %s\n' "$1" "$2"; }
+as() { local u=$1; shift; (cd / && sudo runuser -u "$u" -- env "HOME=/home/$u" "XDG_RUNTIME_DIR=/run/user/$(id -u "$u")" "$@"); }
+{
+s=$(sudo cloud-init status 2>/dev/null | sed -n 's/^status: //p')
+if [ "$s" = done ]; then say OK "cloud-init: done"; else say FAIL "cloud-init: ${s:-unknown} (sudo less /var/log/cloud-init-output.log)"; fi
+for u in caddy firewalld dnf-automatic.timer needs-restart.timer; do
+  st=$(systemctl is-active "$u" 2>/dev/null)
+  if [ "$st" = active ]; then say OK "$u: active"; else say FAIL "$u: ${st:-unknown}"; fi
+done
+for i in dev stage prod; do
+  u=cms-$i
+  if ! id "$u" >/dev/null 2>&1; then say FAIL "$i: not set up"; continue; fi
+  timers="cms-credentials.timer cms-update.timer"
+  if [ "$i" = prod ]; then timers="$timers cms-backup.timer"; fi
+  for t in $timers; do
+    [ "$(as "$u" systemctl --user is-active "$t" 2>/dev/null)" = active ] || say FAIL "$i: $t is not active"
+  done
+  if ! as "$u" test -s "/home/$u/aws/cert.pem"; then say WARN "$i: waiting for its certificate (ops.sh cms sign $i)"; continue; fi
+  end=$(as "$u" openssl x509 -in "/home/$u/aws/cert.pem" -noout -enddate | cut -d= -f2)
+  if as "$u" openssl x509 -in "/home/$u/aws/cert.pem" -noout -checkend 2592000 >/dev/null; then say OK "$i: certificate valid until $end"; else say WARN "$i: certificate expires within 30 days: $end"; fi
+  port=$(sed -n 's/^PORT=//p' "/etc/cms/$u.env")
+  digest=$(as "$u" cat "/home/$u/state/current" 2>/dev/null)
+  refused=$(as "$u" cat "/home/$u/state/refused" 2>/dev/null)
+  if [ "$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://127.0.0.1:$port/_health")" = 204 ]; then
+    say OK "$i: healthy on ${digest:-an image still on trial}"
+  else
+    say FAIL "$i: not healthy (ops.sh cms ssh -- sudo journalctl _UID=$(id -u "$u") -n 50)"
+  fi
+  if [ -n "$refused" ]; then say WARN "$i: refused $refused, which did not get healthy"; fi
+done
+extra=$(sudo ss -Htuln 2>/dev/null | awk '{print $1 "/" $5}' | grep -vE '/(127\.[0-9.]+|\[::1\])(%[a-z0-9]+)?:' | grep -vE '^tcp/.*:(22|443)$' | sed -E 's#^(tcp|udp)/.*:([0-9]+)$#\2/\1#' | sort -u | paste -sd' ' -)
+if [ -z "$extra" ]; then say OK "listening on non-loopback addresses: only 22/tcp and 443/tcp"; else say WARN "unexpected listening ports: $extra"; fi
+svc=$(sudo firewall-cmd --zone=public --list-services 2>/dev/null)
+case " $svc " in
+  *" ssh "* | *" cockpit "*) say FAIL "public zone exposes: $svc" ;;
+  *) say OK "public zone services: ${svc:-none}" ;;
+esac
+if sudo sshd -T 2>/dev/null | grep -q '^kexalgorithms mlkem768x25519-sha256'; then say OK "sshd prefers post-quantum key exchange (ML-KEM)"; else say WARN "sshd does not prefer ML-KEM key exchange (40-pq-kex.conf missing?)"; fi
+if [ "$(getenforce)" = Enforcing ]; then say OK "SELinux is enforcing"; else say FAIL "SELinux: $(getenforce)"; fi
+n=$(sudo ausearch -m avc -ts boot 2>/dev/null | grep -c '^type=AVC' || true)
+if [ "${n:-0}" = 0 ]; then say OK "no SELinux denials since boot"; else say WARN "$n SELinux denials since boot (sudo ausearch -m avc -ts boot)"; fi
+d=$(df -P / | awk 'NR == 2 { sub("%", "", $5); print $5 }')
+if [ "$d" -lt 85 ]; then say OK "root disk ${d}% used"; else say WARN "root disk ${d}% used"; fi
+m=$(free -m | awk '/^Mem:/ { printf "%d", $7 * 100 / $2 }')
+if [ "$m" -ge 10 ]; then say OK "memory available: ${m}%"; else say WARN "memory available: ${m}%"; fi
+if sudo needs-restarting -r >/dev/null 2>&1; then say OK "no reboot pending"; else say WARN "a reboot is pending for installed updates"; fi
+say OK "$(uptime -p)"
+} </dev/null
+REMOTE
+}
+
+cms_status() {
+  local outp
+  cms_connect
+  if ! outp=$(cms_remote_checks | cms_run 'bash -s' 2>&1 | tr -d '\r'); then
+    bad "could not run the checks over SSH:"
+    printf '%s\n' "$outp" | sed 's/^/      /'
+    return 1
+  fi
+  FAILS=0 WARNS=0
+  render_checks <<<"$outp"
+  summary
+  [ "$FAILS" -eq 0 ]
+}
+
+# Signs each instance's certificate with the offline CA, whose key comes in on stdin and
+# exists only in a temporary directory while this runs. Everything in an instance's home is
+# done as its user: root would follow a link planted there. Each step checks its own
+# result, because set -e does nothing when the menu runs this.
+cms_sign() ( # cms_sign INSTANCE...
+  d=$(mktemp -d) || exit 1
+  trap 'stty echo 2>/dev/null || true; rm -rf "$d"' EXIT
+  umask 077
+  for i in "$@"; do
+    cms_run "sudo runuser -u cms-$i -- cat /home/cms-$i/aws/csr.pem" </dev/null >"$d/$i.csr" ||
+      die 1 "could not read cms-$i's certificate request"
+  done
+  echo "Paste the CA key from the password manager, then press Enter (nothing is shown):"
+  stty -echo 2>/dev/null || true
+  while IFS= read -r line; do
+    printf '%s\n' "$line"
+    case "$line" in -----END*"PRIVATE KEY-----"*) break ;; esac
+  done >"$d/ca.key"
+  stty echo 2>/dev/null || true
+  for i in "$@"; do
+    bash "$VPN_DIR/scripts/sign-vm-cert.sh" "$d/ca.key" "$REPO/infra/prod/account/vpn-ca.pem" "$d/$i.csr" "$d/$i.pem" "cms-$i" >/dev/null ||
+      die 1 "could not sign for cms-$i: is that the CA key? Nothing was installed"
+  done
+  rm -f "$d/ca.key"
+  for i in "$@"; do
+    cms_run "sudo runuser -u cms-$i -- bash -c 'cd /home/cms-$i/aws && cat >cert.pem.new && mv cert.pem.new cert.pem'" <"$d/$i.pem" ||
+      die 1 "could not install cms-$i's certificate"
+    cms_run "cd / && sudo runuser -u cms-$i -- env XDG_RUNTIME_DIR=/run/user/\$(id -u cms-$i) systemctl --user start --no-block cms-update.service" </dev/null ||
+      die 1 "cms-$i has its certificate, but did not start; its timer tries again within 5 minutes"
+    ok "cms-$i has its certificate (365 days) and is starting; see: ops.sh cms status"
+  done
+)
+
+# The server's files again, for a change after first boot. /etc/cms, which has the
+# settings, comes from first boot only (docs/runbooks/cms.md).
+cms_install() {
+  cms_connect
+  tar -C "$REPO/infra/cms/server" --exclude=./test --exclude='check-*' -cf - . -C "$VPN_DIR/agent" requirements.txt |
+    cms_run "sudo bash -euc 'umask 022; d=/opt/cms/setup; rm -rf \$d.new; mkdir \$d.new; tar -xf - -C \$d.new --no-same-owner; rm -rf \$d; mv \$d.new \$d; bash \$d/setup.sh \$d'" || die 1 "the setup failed"
+  ok "installed; changed containers restart within 5 minutes"
+}
+
+cmd_cms() {
+  local sub=${1:-} i
+  [ $# -eq 0 ] || shift
+  case "$sub" in
+    ssh) cms_connect; ssh -F "$SSH_CFG" looper-cms "$@" ;;
+    status) cms_status ;;
+    install) cms_install ;;
+    sign)
+      for i in "$@"; do
+        case "$i" in dev | stage | prod) ;; *) die 2 "cms sign takes dev, stage or prod, not $i" ;; esac
+      done
+      [ "$INTERACTIVE" = 1 ] || die 2 "cms sign asks for the CA key, so it needs a terminal"
+      [ $# -gt 0 ] || set -- dev stage prod
+      cms_connect
+      cms_sign "$@"
+      ;;
+    *) die 2 "cms takes ssh, status, sign or install" ;;
+  esac
+}
+
 # ---------------------------------------------------------------- SES
 
 ses_get() { awsx "$1" ro sesv2 get-email-identity --email-identity "$2" 2>/dev/null; }
@@ -887,7 +1037,7 @@ menu() {
     cat <<EOF
 
 ${A}╭──────────────────────────────────────────────╮${N}
-${A}│${N}  ${C_B}looper ops${N}  ${D}VPN VM · SES test emails${N}        ${A}│${N}
+${A}│${N}  ${C_B}looper ops${N}  ${D}VPN VM · CMS · SES test emails${N}  ${A}│${N}
 ${A}╰──────────────────────────────────────────────╯${N}
 
   ${C_B}VPN VM${N} ${D}(Oracle Cloud)${N}
@@ -915,6 +1065,13 @@ ${A}╰────────────────────────�
   ${C_B}Setup${N}
    ${A}19${N}  Doctor ${D}(tools, sessions, allowlist)${N}
    ${A}20${N}  Sign in ${D}(AWS + Oracle)${N}
+
+  ${C_B}CMS server${N} ${D}(Oracle Cloud)${N}
+   ${A}21${N}  Status
+   ${A}22${N}  SSH into the server
+   ${A}23${N}  Sign the three certificates
+   ${A}24${N}  Install the server's files ${D}(copy and run setup)${N}
+
    ${A} q${N}  Quit
 
 EOF
@@ -947,6 +1104,10 @@ EOF
       18) run cmd_ses unsuppress ;;
       19) run cmd_doctor ;;
       20) run cmd_login all ;;
+      21) run cmd_cms status ;;
+      22) run cmd_cms ssh ;;
+      23) run cmd_cms sign ;;
+      24) run cmd_cms install ;;
       q | Q | "") return 0 ;;
       *) echo "unknown choice: $c" ;;
     esac
@@ -998,6 +1159,9 @@ main() {
     deploy-agent) cmd_deploy_agent ;;
     pihole) cmd_pihole "${pos[1]:-}" ;;
     dns) cmd_dns "${pos[1]:-}" ;;
+    cms)
+      if [ "$have_rest" = 1 ]; then cmd_cms "${pos[1]:-}" "${rest[@]}"; else cmd_cms "${pos[@]:1}"; fi
+      ;;
     ses) cmd_ses "${pos[1]:-}" "${pos[2]:-}" ;;
     doctor) cmd_doctor ;;
     login) cmd_login "${pos[1]:-}" ;;
