@@ -185,9 +185,9 @@ After a rebuild the VM has a new host key; run
 ### When your public IP has changed
 
 Session creation, or the tunnel, fails when your IP is not on the allowlist.
-Sessions and tunnels already open keep working. Terraform sets the allowlist
-from `bastion_client_cidr` only when it creates the Bastion and ignores it
-after that (#637), so it is updated with the OCI CLI. `ops.sh ssh` and
+Sessions and tunnels already open keep working. Terraform creates the
+Bastion with a placeholder that lets nobody in and ignores the allowlist after
+that (#637, #673), so it is updated with the OCI CLI. `ops.sh ssh` and
 `ops.sh tunnel` do this themselves. By hand:
 
 ```bash

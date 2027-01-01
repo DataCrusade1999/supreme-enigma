@@ -60,8 +60,8 @@ case "${1:-}" in
         if grep -qE '^infra/(prod/app|modules/app)/' <<<"${CHANGED:-}"; then app=" prod/app"; fi
         # Oracle's stack, for its own files and the sign-in's (#673).
         vpn=""
-        if grep -qE '^(infra/vpn/|\.github/scripts/(oci-login|tf-redact)\.sh$)' <<<"${CHANGED:-}"; then vpn=" vpn"; fi
-        echo "prod/account dev/account dev/app$app$vpn"
+        if grep -qE '^(infra/vpn/|\.github/scripts/(oci-login|tf-redact|tf-as)\.sh$)' <<<"${CHANGED:-}"; then vpn=" vpn"; fi
+        echo "prod/account dev/account dev/app$vpn$app"
         ;;
       stage) echo "stage/account stage/app" ;;
       main)  echo "prod/account prod/app vpn" ;;

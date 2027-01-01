@@ -16,12 +16,17 @@ mkdir -p "$session"
 params=$(aws ssm get-parameters --with-decryption --output json --names \
   /bgm-looper/terraform/oci_client_id /bgm-looper/terraform/oci_client_secret \
   /bgm-looper/terraform/oci_domain_url /bgm-looper/terraform/oci_tenancy_id)
-param() { jq -re --arg n "$1" '.Parameters[] | select(.Name == "/bgm-looper/terraform/" + $n).Value' <<<"$params" | tr -d '\r'; }
+param() {
+  jq -re --arg n "$1" '.Parameters[] | select(.Name == "/bgm-looper/terraform/" + $n).Value' <<<"$params" | tr -d '\r' \
+    || { echo "::error::/bgm-looper/terraform/$1 is not in Parameter Store (docs/runbooks/vpn.md)" >&2; return 1; }
+}
 client_secret=$(param oci_client_secret)
 echo "::add-mask::$client_secret"
 client_id=$(param oci_client_id)
 domain=$(param oci_domain_url)
 tenancy=$(param oci_tenancy_id)
+echo "::add-mask::$domain"
+echo "::add-mask::$tenancy"
 
 # An audience of its own, so this token is no use at AWS.
 jwt=$(curl -sS --fail --max-time 30 --retry 3 -H @- "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=bgm-looper-oci" \
@@ -43,7 +48,7 @@ response=$(curl -sS --max-time 30 --retry 3 -K - \
 token=$(jq -r '.token // empty' <<<"$response" 2>/dev/null | tr -d '\r') || token=
 if [ -z "$token" ]; then
   reason=$(jq -r '[.error, .error_description] | map(select(.)) | join(": ")' <<<"$response" 2>/dev/null | tr -d '\r') || reason=
-  echo "::error::Oracle refused the sign-in: ${reason:-no reason given}"
+  echo "::error::Oracle refused the sign-in: ${reason:-no reason given}" | bash "$(dirname "$0")/tf-redact.sh"
   exit 1
 fi
 echo "::add-mask::$token"

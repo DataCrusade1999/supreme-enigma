@@ -69,11 +69,12 @@ test("plan: a PR into dev plans prod/app last, only when its files changed", () 
   assert.equal(run("plan", { BASE: "stage", CHANGED: "infra/prod/app/main.tf" }).out, "stage/account stage/app");
 });
 
-test("plan: a PR into dev plans vpn last, only when its files or its sign-in changed", () => {
+test("plan: a PR into dev plans vpn only when its files or its sign-in changed, before prod/app, whose early plan can fail", () => {
   const dev = (CHANGED) => run("plan", { BASE: "dev", CHANGED }).out;
   assert.equal(dev("infra/vpn/network.tf"), "prod/account dev/account dev/app vpn");
   assert.equal(dev("CHANGELOG.md\n.github/scripts/oci-login.sh"), "prod/account dev/account dev/app vpn");
-  assert.equal(dev("infra/vpn/network.tf\ninfra/prod/app/main.tf"), "prod/account dev/account dev/app prod/app vpn");
+  assert.equal(dev("infra/vpn/network.tf\ninfra/prod/app/main.tf"), "prod/account dev/account dev/app vpn prod/app");
+  assert.equal(dev(".github/scripts/tf-as.sh"), "prod/account dev/account dev/app vpn");
   assert.equal(dev("docs/infra/vpn/notes.md"), "prod/account dev/account dev/app");
   assert.equal(run("plan", { BASE: "stage", CHANGED: "infra/vpn/network.tf" }).out, "stage/account stage/app");
 });

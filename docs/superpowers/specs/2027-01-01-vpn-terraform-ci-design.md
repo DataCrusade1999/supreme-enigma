@@ -17,7 +17,8 @@ its own state key in `bgm-looper-tf-apply-prod`.
   before the first `vpn` command. That swaps the job's GitHub token for an Oracle session of
   about an hour. Oracle picks the user from the token: `looper-plan` for pull requests and
   `dev`, `looper-apply` for the `terraform-prod` environment, nobody for anything else.
-- **Routing.** `vpn` runs last everywhere, so an Oracle failure can't block AWS. A pull request
+- **Routing.** `vpn` is applied last, and the drift check goes on past a stack that fails, so an Oracle
+  failure can't block AWS. A pull request
   into `dev` plans it only when its files or its sign-in changed.
 - **Inputs.** All from production's Parameter Store. The stack reads them itself, except the Vercel token,
   which `tf-as.sh` passes in: Terraform can't mock the ephemeral read the other stacks use, and this
@@ -37,5 +38,6 @@ its own state key in `bgm-looper-tf-apply-prod`.
 
 - Code in a pull request can use `looper-plan`'s session and read the `vpn` compartment,
   including the VM's start-up data, which holds no secret. Fork pull requests get no token.
-- An Oracle outage fails the plan on pull requests into `main`, and the weekly drift check.
+- An Oracle outage fails the plan on pull requests into `main`, and turns the weekly drift check red,
+  though the AWS stacks are still checked.
 - The app's secret is shared with `aws-org`, so replacing it means updating both repos.

@@ -19,12 +19,12 @@ aws() {
     {"Name":"/bgm-looper/terraform/oci_client_id","Value":"the-id"},
     {"Name":"/bgm-looper/terraform/oci_client_secret","Value":"the-secret"},
     {"Name":"/bgm-looper/terraform/oci_domain_url","Value":"https://oracle.test"},
-    {"Name":"/bgm-looper/terraform/oci_tenancy_id","Value":"ocid1.tenancy.oc1..t"}]}'
+    {"Name":"/bgm-looper/terraform/oci_tenancy_id","Value":"ocid1.tenancy.oc1..t"}]}' | sed "s/$MISSING/other/"
 }
 export -f curl aws
 `;
 
-function login(oracle) {
+function login(oracle, missing = "none") {
   const home = mkdtempSync(join(tmpdir(), "oci-login-"));
   const r = spawnSync("bash", ["-c", `${STUBS} bash .github/scripts/oci-login.sh`], {
     encoding: "utf8",
@@ -35,6 +35,7 @@ function login(oracle) {
       ACTIONS_ID_TOKEN_REQUEST_TOKEN: "t",
       ACTIONS_ID_TOKEN_REQUEST_URL: "https://example.test/?a=b",
       ORACLE: oracle,
+      MISSING: missing,
     },
   });
   const read = (f) => (existsSync(join(home, f)) ? readFileSync(join(home, f), "utf8") : null);
@@ -78,9 +79,15 @@ test("refuses to run outside GitHub Actions, where it would replace the owner's 
   assert.match(r.stderr, /runs only in GitHub Actions/);
 });
 
+test("names a parameter that isn't stored", () => {
+  const r = login('{"token":"the-session"}', "oci_domain_url");
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /::error::\/bgm-looper\/terraform\/oci_domain_url is not in Parameter Store/);
+});
+
 test("a refusal fails with Oracle's reason and leaves no session", () => {
-  const r = login('{"error":"unauthorized_client","error_description":"no rule matched"}');
+  const r = login('{"error":"unauthorized_client","error_description":"no rule matched ocid1.user.oc1..u"}');
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /::error::Oracle refused the sign-in: unauthorized_client: no rule matched/);
+  assert.match(r.stderr, /::error::Oracle refused the sign-in: unauthorized_client: no rule matched <ocid>/);
   assert.equal(r.token, null);
 });
