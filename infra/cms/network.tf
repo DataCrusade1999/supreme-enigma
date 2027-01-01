@@ -33,6 +33,13 @@ data "oci_core_vnic_attachments" "vpn" {
   compartment_id = local.compartment_id
   # Oracle lists a deleted server for a while. A stopped one keeps its address.
   instance_id = one([for i in data.oci_core_instances.vpn.instances : i.id if !contains(["TERMINATING", "TERMINATED"], i.state)])
+
+  lifecycle {
+    precondition {
+      condition     = anytrue([for i in data.oci_core_instances.vpn.instances : !contains(["TERMINATING", "TERMINATED"], i.state)])
+      error_message = "There is no VPN server to take the address of"
+    }
+  }
 }
 
 data "oci_core_vnic" "vpn" {
