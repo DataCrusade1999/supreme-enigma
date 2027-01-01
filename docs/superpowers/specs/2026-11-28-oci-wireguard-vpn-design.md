@@ -26,7 +26,7 @@ The Oracle tenancy, the `vpn` compartment, the quota guard, the spend alert and 
 
 These would make it a failure even if it works:
 
-- Any Oracle credential in this repo, CI, Vercel, Terraform state outputs or the dashboard.
+- Any Oracle credential in this repo, Vercel, Terraform state outputs or the dashboard. CI holds no Oracle API key: only the sign-in app's client secret, useless without a matching GitHub token, and a session of about an hour per run (#673, 2027-01-01; this list first ruled out any Oracle credential in CI).
 - Any charge on either cloud, including a few cents of S3 requests.
 - Public SSH on the VM.
 - A private key, server or client, written anywhere other than the device it belongs to.
@@ -38,7 +38,7 @@ From #591, all hard:
 
 - Everything Oracle-side goes in compartment `vpn` and is created as `personal-oci`. That user can't create anything outside `vpn`.
 - The quota guard allows A1 up to 2 OCPUs / 12 GB, 200 GB of block storage including boot volumes, and nothing for backups, load balancers, Object Storage, Logging, Notifications, Vault or Functions. Don't design anything that depends on those.
-- Oracle sign-in is a browser session token (60 minutes, refreshable for 24 hours). CI has no Oracle credential, so the Oracle stack is planned and applied only locally.
+- Oracle sign-in is a browser session token (60 minutes, refreshable for 24 hours). The Oracle stack was planned and applied only locally until #673, which runs it in CI.
 - Each AWS account in this repo is separate, with no cross-account grant between them (#397).
 
 ## Approaches considered

@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 // Stands in for GitHub's token endpoint and AWS; the parameter holds $STORED.
 const STUBS = `
@@ -46,3 +49,36 @@ for (const [name, stored, secret] of [
     assert.doesNotMatch(r.stdout + r.stderr, /@example\.test/);
   });
 }
+
+// A home that already holds a session, so tf-as.sh skips the sign-in (oci-login.test.mjs covers it).
+function runVpn(command) {
+  const home = mkdtempSync(join(tmpdir(), "tf-as-"));
+  const session = join(home, ".oci/sessions/personal-oci");
+  mkdirSync(session, { recursive: true });
+  writeFileSync(join(session, "token"), "t");
+  const r = spawnSync("bash", ["-c", `${STUBS} bash .github/scripts/tf-as.sh vpn plan bash -c '${command}'`], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      HOME: home,
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "t",
+      ACTIONS_ID_TOKEN_REQUEST_URL: "https://example.test/?a=b",
+      GITHUB_RUN_ID: "1",
+      STORED: "owner@example.test",
+      TF_VAR_alert_email: "owner@example.test",
+    },
+  });
+  rmSync(home, { recursive: true });
+  return r;
+}
+
+test("vpn: hides Oracle IDs on both streams and keeps them apart", () => {
+  const r = runVpn("echo out ocid1.vcn.oc1..a; echo err ocid1.vcn.oc1..b >&2");
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), "out <ocid>");
+  assert.match(r.stderr, /^err <ocid>$/m);
+});
+
+test("vpn: keeps the command's exit code, which says whether a plan has changes", () => {
+  for (const code of [0, 1, 2]) assert.equal(runVpn(`exit ${code}`).status, code);
+});

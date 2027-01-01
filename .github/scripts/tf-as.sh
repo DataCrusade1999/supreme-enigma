@@ -6,6 +6,8 @@
 # commands go to stderr: stdout belongs to the wrapped command (`terraform show -json`).
 # It refuses to run when TF_VAR_alert_email, the copy of the owner's address that Actions
 # masks and the workflow redacts, is not the stored one: the public logs would show it (#726).
+# For vpn, the Oracle stack, it also signs in to Oracle, once per job because a session
+# outlives the job, and hides Oracle IDs and the owner's home IP in the output (#673).
 # Usage: tf-as.sh <stack> <plan|apply> <command...>
 set -euo pipefail
 stack=$1
@@ -35,4 +37,14 @@ if [ "$stored" != "${TF_VAR_alert_email:-}" ]; then
   echo "::error::The repository secret TF_VAR_ALERT_EMAIL is not the stored alert_email for $stack, so the public logs would show the address. Set both to the same value (docs/runbooks/infra-apply-teardown.md)." >&2
   exit 1
 fi
-exec "${@:3}"
+[ "$stack" = vpn ] || exec "${@:3}"
+
+[ -f "$HOME/.oci/sessions/personal-oci/token" ] || bash "$(dirname "$0")/oci-login.sh"
+redact="$(dirname "$0")/tf-redact.sh"
+exec 3> >(bash "$redact" >&2)
+redact_pid=$!
+rc=0
+"${@:3}" 2>&3 3>&- | bash "$redact" 3>&- || rc=$?
+exec 3>&-
+wait "$redact_pid"
+exit "$rc"

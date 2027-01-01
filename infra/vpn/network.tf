@@ -1,17 +1,17 @@
 resource "oci_core_vcn" "vpn" {
-  compartment_id = var.compartment_id
+  compartment_id = local.compartment_id
   display_name   = "vpn"
   cidr_blocks    = ["10.0.0.0/16"]
 }
 
 resource "oci_core_internet_gateway" "vpn" {
-  compartment_id = var.compartment_id
+  compartment_id = local.compartment_id
   vcn_id         = oci_core_vcn.vpn.id
   display_name   = "vpn"
 }
 
 resource "oci_core_route_table" "vpn" {
-  compartment_id = var.compartment_id
+  compartment_id = local.compartment_id
   vcn_id         = oci_core_vcn.vpn.id
   display_name   = "vpn"
 
@@ -23,7 +23,7 @@ resource "oci_core_route_table" "vpn" {
 }
 
 resource "oci_core_security_list" "vpn" {
-  compartment_id = var.compartment_id
+  compartment_id = local.compartment_id
   vcn_id         = oci_core_vcn.vpn.id
   display_name   = "vpn"
 
@@ -86,7 +86,7 @@ resource "oci_core_default_security_list" "vpn" {
 }
 
 resource "oci_core_subnet" "vpn" {
-  compartment_id    = var.compartment_id
+  compartment_id    = local.compartment_id
   vcn_id            = oci_core_vcn.vpn.id
   display_name      = "vpn"
   cidr_block        = "10.0.0.0/24"
