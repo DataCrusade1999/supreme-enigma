@@ -99,9 +99,13 @@ resource "aws_iam_role_policy_attachment" "tf_apply_prod_readonly" {
 
 data "aws_iam_policy_document" "tf_apply_prod" {
   statement {
-    sid       = "State"
-    actions   = ["s3:PutObject", "s3:DeleteObject"]
-    resources = ["${local.tf_state_bucket_arn}/shared/*", "${local.tf_state_bucket_arn}/envs/main/*"]
+    sid     = "State"
+    actions = ["s3:PutObject", "s3:DeleteObject"]
+    resources = [
+      "${local.tf_state_bucket_arn}/shared/*",
+      "${local.tf_state_bucket_arn}/envs/main/*",
+      "${local.tf_state_bucket_arn}/vpn/*", # infra/vpn, the Oracle stack (#673)
+    ]
   }
   # The services the stacks manage, each limited to this project's resources (#401):
   # by name where the stacks name them, and to this account where AWS picks the ID
