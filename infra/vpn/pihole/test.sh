@@ -15,6 +15,7 @@ RULE_UDP='rule family="ipv4" destination address="10.66.66.1" forward-port port=
 RULE_TCP='rule family="ipv4" destination address="10.66.66.1" forward-port port="53" protocol="tcp" to-port="5300"'
 ACCEPT_DNS='rule family="ipv4" source address="10.66.66.0/24" service name="dns" accept'
 ACCEPT_HTTP='rule family="ipv4" source address="10.66.66.0/24" service name="http" accept'
+ACCEPT_CMS='rule priority="-1" family="ipv4" destination address="10.0.1.10/32" port port="443" protocol="tcp" accept'
 
 bin="$dir/bin"
 mkdir -p "$bin"
@@ -92,7 +93,7 @@ esac
 EOF
 
 # firewall-cmd: runtime and permanent rule sets as files. --reload makes the
-# runtime set equal to the permanent one. Adding appends even a duplicate, so a
+# runtime set equal to the permanent one. The policy wg-out has its own two files. Adding appends even a duplicate, so a
 # missing "only if absent" check shows up as a second copy.
 cat >"$bin/firewall-cmd" <<'EOF'
 #!/usr/bin/env bash
@@ -101,6 +102,7 @@ zone=""; perm=0; action=""; rule=""
 for a in "$@"; do
   case "$a" in
     --zone=*) zone="${a#--zone=}" ;;
+    --policy=wg-out) zone=wg-out ;;
     --permanent) perm=1 ;;
     --reload) action=reload ;;
     --add-rich-rule=*) action=add; rule="${a#*=}" ;;
@@ -109,15 +111,15 @@ for a in "$@"; do
     *) echo "firewall-cmd stub: unexpected $a" >&2; exit 2 ;;
   esac
 done
-touch "$S/fw-runtime" "$S/fw-perm"
+touch "$S/fw-runtime" "$S/fw-perm" "$S/fw-runtime-wg-out" "$S/fw-perm-wg-out"
 if [ "$action" = reload ]; then
   # A failed reload is modelled at its worst: the runtime rules are gone.
-  if [ -e "$S/reload-fails" ]; then : >"$S/fw-runtime"; echo "reload failed" >&2; exit 1; fi
-  cp "$S/fw-perm" "$S/fw-runtime"; echo success; exit 0
+  if [ -e "$S/reload-fails" ]; then : >"$S/fw-runtime"; : >"$S/fw-runtime-wg-out"; echo "reload failed" >&2; exit 1; fi
+  cp "$S/fw-perm" "$S/fw-runtime"; cp "$S/fw-perm-wg-out" "$S/fw-runtime-wg-out"; echo success; exit 0
 fi
-[ "$zone" = wg ] || { echo "firewall-cmd stub: zone must be wg" >&2; exit 2; }
-f="$S/fw-runtime"
-if [ "$perm" = 1 ]; then f="$S/fw-perm"; fi
+case "$zone" in wg) suffix="" ;; wg-out) suffix=-wg-out ;; *) echo "firewall-cmd stub: wg or wg-out, not $zone" >&2; exit 2 ;; esac
+f="$S/fw-runtime$suffix"
+if [ "$perm" = 1 ]; then f="$S/fw-perm$suffix"; fi
 case "$action" in
   add) printf '%s\n' "$rule" >>"$f"; echo success ;;
   remove) grep -vFx -- "$rule" "$f" >"$f.tmp"; mv "$f.tmp" "$f"; echo success ;;
@@ -508,13 +510,32 @@ test_setup_idempotent() {
   mode_is pihole || fail "mode is pihole after setup"
 }
 
+# The CMS server's admin panel: one port of one address, ahead of the reject of 10.0.0.0/16.
+test_setup_opens_cms() {
+  new_state
+  ctl off >/dev/null || fail "off exits 0"
+  run_setup >/dev/null 2>&1 || fail "setup exits 0 when left off"
+  run_setup >/dev/null 2>&1 || fail "second setup exits 0"
+  for f in fw-perm-wg-out fw-runtime-wg-out; do
+    [ "$(cat "$STATE/$f" 2>/dev/null)" = "$ACCEPT_CMS" ] || fail "$f has the CMS rule once and nothing else ($(cat "$STATE/$f"))"
+  done
+  masked pihole || fail "Pi-hole is still off"
+}
+
+test_cms_names() {
+  local h
+  for h in cms cms.dev cms.stage; do
+    grep -Eq "^Environment=\"FTLCONF_dns_hosts=(.*;)?10\.0\.1\.10 $h\.ashutosh-pandey\.com(;.*)?\"$" "$here/pihole.container" || fail "Pi-hole answers $h with the private address"
+  done
+}
+
 for t in test_off_then_check test_reload_drops_rules test_on_failure_reverts \
   test_on_no_answer_reverts test_on_success test_fallback_dnsdist_silent test_neither_fails test_setup_pull_fails test_setup_keeps_off \
   test_setup_restores_rules_after_reload test_setup_reload_fails test_setup_password_has_no_newline \
   test_setup_strips_old_newline test_setup_no_password test_setup_needs_dnsdist test_setup_fresh_vm_interim_unbound \
   test_setup_no_interim_once_installed test_setup_removes_interim test_setup_interim_restart_fails \
   test_setup_interim_fails test_no_cloudflare_in_changed_files test_setup_idempotent \
-  test_setup_adds_hagezi test_setup_gravity_fails; do
+  test_setup_adds_hagezi test_setup_gravity_fails test_setup_opens_cms test_cms_names; do
   "$t"
   echo "ok $t"
 done
