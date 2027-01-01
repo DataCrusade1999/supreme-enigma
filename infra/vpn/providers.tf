@@ -11,5 +11,5 @@ provider "oci" {
 }
 
 provider "vercel" {
-  api_token = ephemeral.aws_ssm_parameter.vercel_api_token.value
+  api_token = one(ephemeral.aws_ssm_parameter.vercel_api_token[*].value)
 }

@@ -20,5 +20,7 @@ locals {
 
 # Ephemeral, so the token stays out of the state and the plan file: only the provider uses it.
 ephemeral "aws_ssm_parameter" "vercel_api_token" {
+  count = var.read_vercel_token ? 1 : 0
+
   arn = "arn:aws:ssm:us-east-1:223376380711:parameter/bgm-looper/terraform/vercel_api_token"
 }

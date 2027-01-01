@@ -28,6 +28,10 @@ mock_provider "aws" {
   }
 }
 
+variables {
+  read_vercel_token = false
+}
+
 run "user_data_fits" {
   command = plan
 
