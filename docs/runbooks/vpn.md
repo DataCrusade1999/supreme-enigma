@@ -258,6 +258,16 @@ on the VM while Pi-hole is off. The reload drops the forward rules, and every
 device loses DNS. `health --deep` reports the missing rules as `FAIL`;
 `pihole off` adds them again.
 
+**Never add a firewall rule with `--timeout` on the VM.** firewalld 1.3.4 blocks all traffic while it
+reloads, and crashes there if a timed rule exists, so the VM answers nobody, the Bastion included
+(2027-01-01, `dictionary changed size during iteration`). `ops.sh pihole install` reloads it. The way
+out is a restart from Oracle's side, which loads the saved rules; then run the install again:
+
+```bash
+oci compute instance action --instance-id <instance_id> --action SOFTRESET \
+  --profile personal-oci --auth security_token --region us-sanjose-1
+```
+
 If Pi-hole crashes and systemd gives up (3 starts in 600 seconds), the forward
 turns on by itself. `ops.sh pihole on` brings Pi-hole back.
 

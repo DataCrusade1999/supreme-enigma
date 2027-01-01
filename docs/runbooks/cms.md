@@ -43,12 +43,16 @@ A 404 on the VPN means the device got the public address. `nslookup cms.ashutosh
 has to say `10.0.1.10`. If it doesn't:
 
 - Pi-hole is off: `scripts/ops.sh pihole status`, then `pihole on`.
-- The old answer is still cached, for up to 5 minutes after connecting: `ipconfig /flushdns`.
+- The old answer is still cached, for up to 5 minutes after connecting: `ipconfig /flushdns` in an
+  administrator's terminal.
 - The browser asks another DNS service: turn its "secure DNS" off.
 
 If `nslookup` is right and the page doesn't load, the device may send only some addresses
 through the VPN: a split tunnel needs `10.0.1.10/32` in the VPN dashboard's list.
 `scripts/ops.sh health --deep` checks the firewall rule on the VPN server.
+
+After the first sign-up, Strapi's "Tell us a bit more about yourself" page stays where it is when
+`analytics.strapi.io` is blocked, by Pi-hole or an ad blocker. The account exists: open `/admin/`.
 
 A forgotten password, as the instance's user on the server (`cms ssh`); it asks for both:
 
@@ -110,6 +114,22 @@ cd / && sudo runuser -u cms-prod -- /opt/cms/instance/cms-restore.sh
 ```
 
 The database it replaces stays in `state/replaced/` in the instance's home until the next restore.
+
+**A backup has the list of pictures, not the picture files.** The bucket keeps a deleted file for
+30 days. After a restore that lists a deleted picture again, bring its files back with the end of
+its address (Strapi stores several sizes, `thumbnail_…` and so on, which this includes):
+
+```bash
+bucket=bgm-looper-cms-media-223376380711 picture=my_photo_5cb5af0875.jpg
+aws s3api list-object-versions --bucket "$bucket" --profile personal --region us-east-1 --output json |
+  jq -r --arg p "$picture" '.DeleteMarkers[]? | select(.IsLatest and (.Key | endswith($p))) | "\(.Key) \(.VersionId)"' | tr -d '\r' |
+  while read -r key version; do
+    aws s3api delete-object --bucket "$bucket" --key "$key" --version-id "$version" \
+      --profile personal --region us-east-1 >/dev/null </dev/null && echo "back: $key"
+  done
+```
+
+After 30 days the files are gone for good, so keep the originals of your pictures.
 
 ## Copy production's content
 
