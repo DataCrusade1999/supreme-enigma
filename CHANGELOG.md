@@ -7,6 +7,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+## [1.27.0] - 2027-01-01
+
 ### Added
 
 - The CMS server: one Oracle Cloud machine with a Strapi for each of dev, stage and
