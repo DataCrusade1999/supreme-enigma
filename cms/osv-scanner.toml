@@ -31,3 +31,43 @@ reason = "The zod 3 copies under koa-body and koa-session check only those packa
 [[IgnoredVulns]]
 id = "GHSA-hmmp-q352-cg4j"
 reason = "Low severity. Strapi 5 pins koa 2.16.4, and only koa 3 has a fix."
+
+# html-minifier-terser
+[[IgnoredVulns]]
+id = "GHSA-fqqw-8w82-9whr"
+reason = "No fixed version. Strapi loads it only when it builds the admin panel with webpack; cms/Dockerfile builds with Vite, and leaves it out of the image."
+
+# html-minifier-terser
+[[IgnoredVulns]]
+id = "GHSA-8qm5-hj8f-2jcg"
+reason = "No fixed version. Strapi loads it only when it builds the admin panel with webpack; cms/Dockerfile builds with Vite, and leaves it out of the image."
+
+# html-minifier-terser
+[[IgnoredVulns]]
+id = "GHSA-xj2w-hgmw-33h3"
+reason = "No fixed version. Strapi loads it only when it builds the admin panel with webpack; cms/Dockerfile builds with Vite, and leaves it out of the image."
+
+# html-minifier-terser
+[[IgnoredVulns]]
+id = "GHSA-8hjf-fpv2-qp3w"
+reason = "No fixed version. Strapi loads it only when it builds the admin panel with webpack; cms/Dockerfile builds with Vite, and leaves it out of the image."
+
+# html-minifier-terser
+[[IgnoredVulns]]
+id = "GHSA-64vc-xmc6-68xc"
+reason = "No fixed version. Strapi loads it only when it builds the admin panel with webpack; cms/Dockerfile builds with Vite, and leaves it out of the image."
+
+# html-minifier-terser
+[[IgnoredVulns]]
+id = "GHSA-w94h-pxwq-2r67"
+reason = "No fixed version. Strapi loads it only when it builds the admin panel with webpack; cms/Dockerfile builds with Vite, and leaves it out of the image."
+
+# html-minifier-terser
+[[IgnoredVulns]]
+id = "GHSA-xwg2-h89f-j6f4"
+reason = "No fixed version. Strapi loads it only when it builds the admin panel with webpack; cms/Dockerfile builds with Vite, and leaves it out of the image."
+
+# html-minifier-terser
+[[IgnoredVulns]]
+id = "GHSA-rhj3-8v7v-9x9v"
+reason = "No fixed version. Strapi loads it only when it builds the admin panel with webpack; cms/Dockerfile builds with Vite, and leaves it out of the image."
