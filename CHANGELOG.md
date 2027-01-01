@@ -7,6 +7,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+## [1.26.0] - 2027-01-01
+
 ### Changed
 
 - The VPN server's Terraform is planned on pull requests and applied from `main` by GitHub
