@@ -47,6 +47,8 @@ unit() { # <instance> <update|backup>: waits, and fails if the script does
 }
 sql() { as "$1" python3 -c 'import sqlite3, sys; print(*[r[0] for r in sqlite3.connect(sys.argv[1]).execute(sys.argv[2])], sep=",")' "/home/cms-$1/data/cms.db" "$2"; }
 running() { as "$1" podman inspect cms --format '{{.ImageName}}' 2>/dev/null; }
+images() { as "$1" podman images --format '{{.Digest}}' | sort -u | xargs; }
+both() { printf '%s\n' "$@" | sort | xargs; }
 digest() { skopeo inspect --no-tags --format '{{.Digest}}' "docker://$image:$1"; }
 point() { skopeo copy --quiet --preserve-digests "docker://$image:$2" "docker://$image:$1"; } # <branch> <image>
 parameter() { # <instance> <name> <value>: an empty value takes it out
@@ -250,12 +252,15 @@ had=$(backups)
 unit prod update; check "the update works" "0 $image@$v2" "$? $(running prod)"
 check "after one backup" $((had + 1)) "$(backups)"
 check "and the note is there" 200 "$(api prod "${token[prod]}" "/api/notes/$note")"
+check "the image before stays, as the last known good one" "$(both "$v1" "$v2") $v1" "$(images prod) $(as prod cat /home/cms-prod/state/previous/from)"
+yes "with its database" as prod test -s /home/cms-prod/state/previous/cms.db
 
 point main broken; broken=$(digest broken)
 unit prod update; check "an image that was refused stays refused" "0 $image@$v2" "$? $(running prod)"
 as prod rm /home/cms-prod/state/refused
 no "a broken image fails the update" unit prod update
 check "prod is back on the image before" "$image@$v2" "$(running prod)"
+check "and the broken one is deleted" "$v2" "$(images prod)"
 check "with the database before" "first,first" "$(sql prod 'SELECT title FROM notes')"
 asked=$(wc -l </var/tmp/cosign/log)
 unit prod update; check "the broken one isn't tried again" "0 $asked" "$? $(wc -l </var/tmp/cosign/log)"
@@ -274,6 +279,8 @@ as prod sh -c 'mkdir "$HOME/state/pending" && echo "$1" >"$HOME/state/pending/to
 unit prod update; check "one that is killed before the new image is in place gets it" "$image@$v1 $v1" "$(running prod) $(as prod cat /home/cms-prod/state/current)"
 point main v2
 unit prod update; check "and then the next one" "$image@$v2" "$(running prod)"
+check "never more than two images are left" "$(both "$v1" "$v2")" "$(images prod)"
+no "nor a container that only made the copy" as prod podman container exists cms-copy
 
 section "backup and restore"
 as prod python3 -c 'import sqlite3, time
