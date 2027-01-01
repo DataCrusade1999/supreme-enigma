@@ -1,0 +1,35 @@
+# Throwaway (#673): proves what Oracle refuses. Never merged.
+name: Oracle refusals
+on:
+  pull_request:
+  push:
+    branches: [test/673-oracle-refusals]
+permissions: {}
+jobs:
+  write-is-refused:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { id-token: write, contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 -m venv /tmp/v && /tmp/v/bin/pip -q install oci
+      - env:
+          TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
+        run: bash .github/scripts/tf-as.sh vpn plan /tmp/v/bin/python probe.py
+  other-branch-is-refused:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { id-token: write, contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: AWS refuses this branch
+        env:
+          TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
+        run: if bash .github/scripts/tf-as.sh vpn plan true; then echo "::error::AWS let it in"; exit 1; fi
+      # Encrypted to a key only the tester has, who then offers it to Oracle.
+      - name: This branch's token, encrypted
+        run: |
+          curl -sS --fail -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=bgm-looper-oci" \
+            | jq -rj .value | openssl cms -encrypt -binary -aes256 -outform PEM probe-cert.pem | sed 's/^/CMS|/'
