@@ -190,7 +190,7 @@ for bad in "" "${good%?}" "${good}0" "${good%?}g" "${good^^}"; do
   [ ! -e "$work/aws" ] && [ ! -e "$work/runs" ] || fail "cms token goes on with '$bad'"
 done
 said="$(store "$good "$'\r' stage draft)" || fail "cms token fails (got: $said)"
-[ "$(jq -r '.Name, .Type, .Overwrite, .Value' "$work/stored" | tr -d '\r' | xargs)" = "/cms/DRAFT_TOKEN SecureString true $good" ] || fail "cms token stores the token, trimmed"
+[ "$(jq -r '.Name, .Type, .Overwrite, .Value' <"$work/stored" | tr -d '\r' | xargs)" = "/cms/DRAFT_TOKEN SecureString true $good" ] || fail "cms token stores the token, trimmed"
 grep -q "^stage rw ssm put-parameter " "$work/aws" || fail "cms token uses the instance's own account ($(cat "$work/aws"))"
 grep -q "cms-stage .*restart cms.service" "$work/runs" || fail "cms token restarts the instance"
 grep -q "$good" <<<"$said" && fail "cms token shows the token"

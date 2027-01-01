@@ -31,7 +31,8 @@ resource "oci_core_instance" "vpn" {
 
   metadata = {
     ssh_authorized_keys = data.aws_ssm_parameter.terraform["vpn_ssh_public_key"].insecure_value
-    user_data           = base64encode(local.user_data)
+    # Compressed once as a whole: Oracle counts the base64. cloud-init unpacks it.
+    user_data = base64gzip(local.user_data)
   }
 
   lifecycle {
@@ -41,7 +42,7 @@ resource "oci_core_instance" "vpn" {
     ignore_changes = [metadata, source_details[0].source_id]
 
     precondition {
-      condition     = length(base64encode(local.user_data)) <= 32000
+      condition     = length(base64gzip(local.user_data)) <= 32000
       error_message = "user_data exceeds OCI's 32,000-byte metadata limit"
     }
   }

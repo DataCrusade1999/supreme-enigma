@@ -23,6 +23,9 @@ Environment=TZ=UTC
 Environment=FTLCONF_dns_upstreams=127.0.0.1#5300
 Environment=FTLCONF_dns_listeningMode=BIND
 Environment=FTLCONF_dns_interface=wg0
+# The CMS server's private address, where its admin panel is (infra/cms). Public DNS has its
+# public one, where only the API is. This setting replaces names added in the admin page.
+Environment="FTLCONF_dns_hosts=10.0.1.10 cms.ashutosh-pandey.com;10.0.1.10 cms.dev.ashutosh-pandey.com;10.0.1.10 cms.stage.ashutosh-pandey.com"
 Environment=FTLCONF_webserver_port=10.66.66.1:80,127.0.0.1:80
 Environment=FTLCONF_ntp_ipv4_active=false
 Environment=FTLCONF_ntp_ipv6_active=false

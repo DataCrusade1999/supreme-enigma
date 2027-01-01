@@ -13,6 +13,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
   doesn't within 15 minutes (#873).
 - Each CMS instance keeps at most two images, the running one and the last known good one with
   the database from before the update, and prepares a new image before it stops the old (#873).
+- The CMS's admin panels open over the VPN, and `ops.sh cms token` stores an instance's API
+  tokens (#880).
 
 ## [1.27.0] - 2027-01-01
 
