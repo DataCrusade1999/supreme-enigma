@@ -1,14 +1,15 @@
-name: VPN Terraform
+name: Oracle Terraform
 
-# Checks infra/vpn without credentials (#733), with a plan against mocked providers.
-# terraform.yml makes the real plan (#673), but not for Dependabot's pull requests.
+# Checks infra/vpn and infra/cms without credentials (#733), with a plan against mocked
+# providers. terraform.yml makes the real plan (#673), but not for Dependabot's pull requests.
 on:
   pull_request:
     branches: [dev]
     paths:
       - "infra/vpn/**"
+      - "infra/cms/**"
       - "infra/.tflint.hcl"
-      - ".github/workflows/vpn-terraform.yml"
+      - ".github/workflows/oracle-terraform.yml"
   workflow_dispatch:
 
 permissions:
@@ -20,12 +21,16 @@ concurrency:
 
 jobs:
   check:
-    name: VPN Terraform checks
+    name: ${{ matrix.stack }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [vpn, cms]
     defaults:
       run:
-        working-directory: infra/vpn
+        working-directory: infra/${{ matrix.stack }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

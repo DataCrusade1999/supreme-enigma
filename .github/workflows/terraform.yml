@@ -1,8 +1,8 @@
 # Terraform in CI (#339, docs/superpowers/specs/2026-10-02-terraform-ci-design.md).
 # PRs plan, pushes apply, a plan that deletes, replaces or forgets anything stops for a
 # manual `apply-destroys` run, and a weekly plan files drift as an issue. Each branch
-# applies its own stacks; main applies `prod/account`, `prod/app` (#524), then `vpn`, which
-# is on Oracle and signs in there without an API key (#673).
+# applies its own stacks; main applies `prod/account`, `prod/app` (#524), then `vpn` and
+# `cms`, which are on Oracle and sign in there without an API key (#673, #873).
 # One job per event, except a PR's `comment` job, which keeps the PR-write token away
 # from every step that runs the PR's code (#400).
 # The stacks read their secrets from Parameter Store (#666). TF_VAR_ALERT_EMAIL is no
@@ -26,7 +26,7 @@ on:
         description: "Stack to apply from this branch, or drift"
         required: true
         type: choice
-        options: [prod/app, prod/account, dev/account, dev/app, stage/account, stage/app, vpn, drift]
+        options: [prod/app, prod/account, dev/account, dev/app, stage/account, stage/app, vpn, cms, drift]
       confirm:
         description: "Type apply-destroys to apply a plan that deletes, replaces or forgets resources"
         required: false
@@ -181,7 +181,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Stacks run in the order tf-stacks.sh gives (on main, `prod/account`, `prod/app`, then `vpn`), each
+      # Stacks run in the order tf-stacks.sh gives (on main, `prod/account`, `prod/app`, `vpn`, then `cms`), each
       # under its own role via tf-as.sh. Routing and its tests: .github/scripts/tf-stacks.*
       - name: Resolve stacks
         id: stacks
