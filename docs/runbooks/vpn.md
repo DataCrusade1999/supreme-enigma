@@ -18,6 +18,46 @@ Anywhere profile accepts only the subject `CN=vpn-vm`.
 - The CA key from the password manager, written to a temporary file only while
   signing, then deleted.
 
+## Plan and apply
+
+Merging applies, as for the other stacks
+([infra-apply-teardown.md](infra-apply-teardown.md)): a PR that touches `infra/vpn/` gets a
+plan, and `main` applies the stack after `prod/account` and `prod/app`, once the owner
+approves the run. To apply it by itself: `gh workflow run terraform.yml --ref main -f stack=vpn`.
+
+GitHub signs in to Oracle without an API key. The job's GitHub token, with the sign-in
+app's client ID and secret, is swapped for a session of about an hour
+(`.github/scripts/oci-login.sh`). Pull requests and `dev` get `looper-plan`, which only
+reads; the `terraform-prod` environment gets `looper-apply`. The users, and the rules that
+pick one, are in `aws-org`'s `oci-ci/`.
+
+The stack's values are in production's Parameter Store, under `/bgm-looper/terraform/`:
+
+| Parameter | Type | What it is |
+|---|---|---|
+| `oci_client_id`, `oci_client_secret` | SecureString | The sign-in app. Replacing the secret means updating `aws-org`'s GitHub secrets too |
+| `oci_domain_url` | String | Where the token is swapped: `aws-org`'s `oci-ci` output `domain_url` |
+| `oci_tenancy_id` | String | The tenancy's OCID |
+| `oci_compartment_id` | String | The `vpn` compartment's OCID: `aws-org`'s `oci` output `vpn_compartment_id` |
+| `oci_availability_domain` | String | Where the VM runs. A different value would replace it |
+| `vpn_ssh_public_key` | String | The VM's SSH key, read only when it is created |
+| `vercel_api_token` | SecureString | Shared with production's other stacks |
+
+If Oracle refuses the sign-in, the job's error has Oracle's reason. A run from another
+branch is refused on purpose.
+
+A local apply still works and is the way back when CI can't run: sign in as below, then, in Git Bash:
+
+```bash
+export AWS_PROFILE=personal
+export TF_VAR_vercel_api_token=$(MSYS_NO_PATHCONV=1 aws ssm get-parameter --with-decryption \
+  --name /bgm-looper/terraform/vercel_api_token --query Parameter.Value --output text \
+  --profile personal --region us-east-1)
+terraform -chdir=infra/vpn apply
+```
+
+It is also what a [deliberate rebuild](#deliberate-rebuild) uses.
+
 ## Sign in
 
 ```bash
@@ -145,9 +185,9 @@ After a rebuild the VM has a new host key; run
 ### When your public IP has changed
 
 Session creation, or the tunnel, fails when your IP is not on the allowlist.
-Sessions and tunnels already open keep working. Terraform sets the allowlist
-from `bastion_client_cidr` only when it creates the Bastion and ignores it
-after that (#637), so it is updated with the OCI CLI. `ops.sh ssh` and
+Sessions and tunnels already open keep working. Terraform creates the
+Bastion with a placeholder that lets nobody in and ignores the allowlist after
+that (#637, #673), so it is updated with the OCI CLI. `ops.sh ssh` and
 `ops.sh tunnel` do this themselves. By hand:
 
 ```bash

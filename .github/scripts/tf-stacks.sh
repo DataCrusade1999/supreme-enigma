@@ -16,20 +16,22 @@ branch_stacks() {
   case "$1" in
     dev)   echo "dev/account dev/app" ;;
     stage) echo "stage/account stage/app" ;;
-    main)  echo "prod/account prod/app" ;;
+    # vpn is last, so an Oracle failure can't block AWS (#673).
+    main)  echo "prod/account prod/app vpn" ;;
     *) echo "::error::Terraform applies only from dev, stage or main" >&2; return 1 ;;
   esac
 }
 
 # The role for a stack: `dev/*` and `stage/*` live in their own accounts, `prod/*` in
 # the prod account (223376380711).
+# `vpn` is on Oracle, with its state and secrets in the prod account; oci-login.sh signs in there.
 role() {
   local stack=$1 mode=$2 prod=arn:aws:iam::223376380711:role/bgm-looper-tf
   case "$mode" in plan|apply) ;; *) echo "::error::mode must be plan or apply, got $mode" >&2; return 1 ;; esac
   case "$stack" in
     dev/account|dev/app)     echo "arn:aws:iam::624586968135:role/bgm-looper-tf-$mode" ;;
     stage/account|stage/app) echo "arn:aws:iam::792682047320:role/bgm-looper-tf-$mode" ;;
-    prod/account|prod/app)
+    prod/account|prod/app|vpn)
       if [ "$mode" = apply ]; then echo "$prod-apply-prod"; else echo "$prod-plan"; fi ;;
     *) echo "::error::no role for $stack" >&2; return 1 ;;
   esac
@@ -56,15 +58,18 @@ case "${1:-}" in
         # last: a failure there still leaves the other stacks planned.
         app=""
         if grep -qE '^infra/(prod/app|modules/app)/' <<<"${CHANGED:-}"; then app=" prod/app"; fi
-        echo "prod/account dev/account dev/app$app"
+        # Oracle's stack, for its own files and the sign-in's (#673).
+        vpn=""
+        if grep -qE '^(infra/vpn/|\.github/scripts/(oci-login|tf-redact|tf-as)\.sh$)' <<<"${CHANGED:-}"; then vpn=" vpn"; fi
+        echo "prod/account dev/account dev/app$vpn$app"
         ;;
       stage) echo "stage/account stage/app" ;;
-      main)  echo "prod/account prod/app" ;;
+      main)  echo "prod/account prod/app vpn" ;;
       *) echo "::error::no stacks for PRs into $BASE" >&2; exit 1 ;;
     esac
     ;;
   drift)
-    echo "main:prod/account main:prod/app dev:dev/account dev:dev/app stage:stage/account stage:stage/app"
+    echo "main:prod/account main:prod/app main:vpn dev:dev/account dev:dev/app stage:stage/account stage:stage/app"
     ;;
   role) role "${2:?stack}" "${3:?mode}" ;;
   *) echo "usage: tf-stacks.sh resolve|plan|drift|role" >&2; exit 2 ;;
