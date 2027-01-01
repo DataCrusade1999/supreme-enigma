@@ -5,3 +5,15 @@ data "aws_ssm_parameter" "account" {
 
   name = "/bgm-looper/account/${each.key}"
 }
+
+# Stored by hand (docs/runbooks/vpn.md), so CI and the owner's PC read the same values (#673).
+# None is a secret, but this repo is public. Read as insecure_value, as above.
+data "aws_ssm_parameter" "terraform" {
+  for_each = toset(["oci_compartment_id", "oci_availability_domain", "vpn_ssh_public_key"])
+
+  name = "/bgm-looper/terraform/${each.key}"
+}
+
+locals {
+  compartment_id = data.aws_ssm_parameter.terraform["oci_compartment_id"].insecure_value
+}

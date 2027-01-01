@@ -11,7 +11,8 @@ Per-resource detail and the reasoning behind each quirk is in
 ## Prerequisites
 
 - Shared prerequisites in [README.md](README.md#shared-prerequisites).
-- Six stacks in three accounts, each with its own state. The secrets come from
+- Six AWS stacks in three accounts, each with its own state (the Oracle stack is in
+  [vpn.md](vpn.md#plan-and-apply)). The secrets come from
   the account's Parameter Store ([Store the secrets](#store-the-secrets)); the
   `account` stacks take the rest from a gitignored `terraform.tfvars` (copy that
   directory's `terraform.tfvars.example`):
@@ -138,7 +139,7 @@ Two things `plan` will never tell you:
 
 Merging applies. A push to `dev` applies `dev/account`, then `dev/app`; a
 push to `stage` applies `stage/account` then `stage/app`; a push to `main`
-applies `prod/account` then `prod/app`. `prod/account` is applied from `main`
+applies `prod/account`, `prod/app`, then `vpn`. `prod/account` is applied from `main`
 only, so a `prod/account` change reaches production when it ships. A plan that
 deletes, replaces or forgets anything stops before applying, along with the
 stacks after it in that run; once you have read it, apply it from the branch
@@ -149,17 +150,18 @@ gh workflow run terraform.yml --ref dev -f stack=dev/app -f confirm=apply-destro
 ```
 
 When the `stage → main` PR's plan shows a `⚠ destroys or replaces` line on
-`prod/account`, the `main` push stops there and does not apply `prod/app`.
+`prod/account`, the `main` push stops there and does not apply `prod/app` or `vpn`.
 Right after the merge, run:
 
 ```bash
 gh workflow run terraform.yml --ref main -f stack=prod/account -f confirm=apply-destroys
 gh workflow run terraform.yml --ref main -f stack=prod/app
+gh workflow run terraform.yml --ref main -f stack=vpn   # after prod/app finishes
 ```
 
 A nonprod stack applies as its own account's `bgm-looper-tf-apply`
-(`AdministratorAccess`, scoped by the account boundary), `prod/account` and
-`prod/app` as `bgm-looper-tf-apply-prod`. Any fix to a broken role or
+(`AdministratorAccess`, scoped by the account boundary), `prod/account`,
+`prod/app` and `vpn` as `bgm-looper-tf-apply-prod`. Any fix to a broken role or
 workflow is a local apply.
 
 ### Local apply (break-glass)

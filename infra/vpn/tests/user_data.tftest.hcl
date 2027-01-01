@@ -29,11 +29,7 @@ mock_provider "aws" {
 }
 
 variables {
-  compartment_id      = "ocid1.compartment.oc1..test"
-  availability_domain = "test:US-SANJOSE-1-AD-1"
-  ssh_public_key      = "ssh-ed25519 test"
-  bastion_client_cidr = "203.0.113.1/32"
-  vercel_api_token    = "test"
+  vercel_api_token = "test"
 }
 
 run "user_data_fits" {
