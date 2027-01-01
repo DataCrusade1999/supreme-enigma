@@ -46,9 +46,17 @@ The stack's values are in production's Parameter Store, under `/bgm-looper/terra
 If Oracle refuses the sign-in, the job's error has Oracle's reason. A run from another
 branch is refused on purpose.
 
-A local apply still works and is the way back when CI can't run: sign in as below, then
-`AWS_PROFILE=personal terraform -chdir=infra/vpn apply`. It is also what a
-[deliberate rebuild](#deliberate-rebuild) uses.
+A local apply still works and is the way back when CI can't run: sign in as below, then, in Git Bash:
+
+```bash
+export AWS_PROFILE=personal
+export TF_VAR_vercel_api_token=$(MSYS_NO_PATHCONV=1 aws ssm get-parameter --with-decryption \
+  --name /bgm-looper/terraform/vercel_api_token --query Parameter.Value --output text \
+  --profile personal --region us-east-1)
+terraform -chdir=infra/vpn apply
+```
+
+It is also what a [deliberate rebuild](#deliberate-rebuild) uses.
 
 ## Sign in
 

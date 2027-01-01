@@ -29,7 +29,7 @@ mock_provider "aws" {
 }
 
 variables {
-  read_vercel_token = false
+  vercel_api_token = "test"
 }
 
 run "user_data_fits" {

@@ -19,7 +19,9 @@ its own state key in `bgm-looper-tf-apply-prod`.
   `dev`, `looper-apply` for the `terraform-prod` environment, nobody for anything else.
 - **Routing.** `vpn` runs last everywhere, so an Oracle failure can't block AWS. A pull request
   into `dev` plans it only when its files or its sign-in changed.
-- **Inputs.** All from production's Parameter Store; the stack has no variables to set.
+- **Inputs.** All from production's Parameter Store. The stack reads them itself, except the Vercel token,
+  which `tf-as.sh` passes in: Terraform can't mock the ephemeral read the other stacks use, and this
+  stack has a mocked test.
 - **Redaction.** Everything a `vpn` command prints goes through `tf-redact.sh`, which hides Oracle
   IDs and single addresses (`/32`).
 
