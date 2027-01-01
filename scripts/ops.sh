@@ -803,7 +803,7 @@ cms_sign() ( # cms_sign INSTANCE...
     cms_run "sudo runuser -u cms-$i -- cat /home/cms-$i/aws/csr.pem" </dev/null >"$d/$i.csr" ||
       die 1 "could not read cms-$i's certificate request"
   done
-  echo "Paste the CA key from the password manager (nothing is shown):"
+  echo "Paste the CA key from the password manager, then press Enter (nothing is shown):"
   stty -echo 2>/dev/null || true
   while IFS= read -r line; do
     printf '%s\n' "$line"

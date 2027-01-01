@@ -52,5 +52,11 @@ resource "oci_core_instance" "cms" {
       condition     = length(local.user_data) <= 32000
       error_message = "user_data exceeds OCI's 32,000-byte metadata limit"
     }
+
+    # First boot keeps it: an empty one would close the admin panel to everyone.
+    precondition {
+      condition     = can(cidrhost("${local.vpn_ip}/32", 0))
+      error_message = "Oracle gave no private address for the VPN server"
+    }
   }
 }

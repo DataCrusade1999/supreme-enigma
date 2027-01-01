@@ -146,6 +146,7 @@ for i in dev stage; do
   openssl verify -CAfile "$w/repo/infra/prod/account/vpn-ca.pem" "$w/$i.cert" >/dev/null 2>&1 || fail "cms-$i's certificate is from the CA (got: $signed)"
   openssl x509 -in "$w/$i.cert" -noout -subject | grep -q "cms-$i" || fail "cms-$i got another's certificate"
 done
+grep -q "press Enter" <<<"$signed" || fail "cms sign says to press Enter, which a key copied without its last line break needs"
 grep -q "PRIVATE KEY" <<<"$signed" && fail "cms sign shows the CA key"
 grep -q "PRIVATE KEY" "$work"/dev.cert "$work"/stage.cert "$work/runs" && fail "cms sign sends the CA key"
 [ -z "$(ls -A "$work/tmp")" ] || fail "cms sign leaves files behind"

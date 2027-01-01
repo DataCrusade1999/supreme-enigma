@@ -11,11 +11,24 @@ mock_provider "oci" {
   mock_data "oci_core_route_tables" {
     defaults = { route_tables = [{ id = "ocid1.routetable.oc1.us-sanjose-1.test" }] }
   }
+  # Oracle's lists leave the addresses empty; only the lookups of one thing have them.
   mock_data "oci_bastion_bastions" {
-    defaults = { bastions = [{ private_endpoint_ip_address = "10.0.0.99" }] }
+    defaults = { bastions = [{ id = "ocid1.bastion.oc1.us-sanjose-1.test", private_endpoint_ip_address = "" }] }
+  }
+  mock_data "oci_bastion_bastion" {
+    defaults = { private_endpoint_ip_address = "10.0.0.99" }
   }
   mock_data "oci_core_instances" {
-    defaults = { instances = [{ private_ip = "10.0.0.50" }] }
+    defaults = { instances = [
+      { id = "ocid1.instance.oc1.us-sanjose-1.old", private_ip = "", state = "TERMINATED" },
+      { id = "ocid1.instance.oc1.us-sanjose-1.test", private_ip = "", state = "STOPPED" },
+    ] }
+  }
+  mock_data "oci_core_vnic_attachments" {
+    defaults = { vnic_attachments = [{ vnic_id = "ocid1.vnic.oc1.us-sanjose-1.test" }] }
+  }
+  mock_data "oci_core_vnic" {
+    defaults = { private_ip_address = "10.0.0.50" }
   }
 }
 
@@ -138,4 +151,28 @@ run "network" {
     condition     = toset(keys(vercel_dns_record.cms)) == toset(["cms", "cms.dev", "cms.stage"])
     error_message = "each instance needs its name"
   }
+}
+
+# The server ignores later changes to its first-boot data, so an empty address has to stop
+# the plan.
+run "no_bastion_address" {
+  command = plan
+
+  override_data {
+    target = data.oci_bastion_bastion.vpn
+    values = { private_endpoint_ip_address = "" }
+  }
+
+  expect_failures = [oci_core_security_list.cms]
+}
+
+run "no_vpn_address" {
+  command = plan
+
+  override_data {
+    target = data.oci_core_vnic.vpn
+    values = { private_ip_address = "" }
+  }
+
+  expect_failures = [oci_core_instance.cms]
 }

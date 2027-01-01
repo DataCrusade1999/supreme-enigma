@@ -75,6 +75,14 @@ sudo ausearch -m avc -ts boot             # SELinux
   it. It won't try that image again until the branch has another, or you delete
   `state/refused` in the instance's home, as its user.
 
+If first boot itself stopped early (`cloud-init` FAIL, or `dnf-automatic.timer` not active),
+run all of it again; it can run any number of times. `cloud-init` keeps saying FAIL, because
+it reports the first run.
+
+```bash
+scripts/ops.sh cms ssh -- sudo /usr/local/sbin/cms-bootstrap.sh
+```
+
 Let's Encrypt gives 5 identical certificates a week. Repair this server with `cms install`;
 don't rebuild it to try something.
 
@@ -90,6 +98,7 @@ gh workflow run terraform.yml --ref main -f stack=cms
 
 After Oracle reclaimed the server, or when it can't be repaired. Dev and stage lose their
 users and tokens; production's come back with its backup, and pictures are in S3.
+The VPN server has to exist, running or stopped: the stack looks up its address.
 
 1. If production still runs, save it: `scripts/ops.sh cms ssh`, then
    `cd / && sudo runuser -u cms-prod -- /opt/cms/instance/cms-backup.sh`.

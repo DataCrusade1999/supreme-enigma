@@ -1,5 +1,6 @@
 # The server lives in the VPN's network (infra/vpn), in a subnet of its own. Found by name,
-# because no stack reads another's state.
+# because no stack reads another's state. The lists give only IDs: Oracle leaves the
+# addresses in them empty, so each address has a lookup of its own.
 data "oci_core_vcns" "vpn" {
   compartment_id = local.compartment_id
   display_name   = "vpn"
@@ -19,17 +20,30 @@ data "oci_bastion_bastions" "vpn" {
   bastion_lifecycle_state = "ACTIVE"
 }
 
+data "oci_bastion_bastion" "vpn" {
+  bastion_id = one(data.oci_bastion_bastions.vpn.bastions[*].id)
+}
+
 data "oci_core_instances" "vpn" {
   compartment_id = local.compartment_id
   display_name   = "vpn"
-  state          = "RUNNING"
+}
+
+data "oci_core_vnic_attachments" "vpn" {
+  compartment_id = local.compartment_id
+  # Oracle lists a deleted server for a while. A stopped one keeps its address.
+  instance_id = one([for i in data.oci_core_instances.vpn.instances : i.id if !contains(["TERMINATING", "TERMINATED"], i.state)])
+}
+
+data "oci_core_vnic" "vpn" {
+  vnic_id = one(data.oci_core_vnic_attachments.vpn.vnic_attachments[*].vnic_id)
 }
 
 locals {
   compartment_id = data.aws_ssm_parameter.terraform["oci_compartment_id"].insecure_value
   vcn_id         = one(data.oci_core_vcns.vpn.virtual_networks[*].id)
-  bastion_ip     = one(data.oci_bastion_bastions.vpn.bastions[*].private_endpoint_ip_address)
-  vpn_ip         = one(data.oci_core_instances.vpn.instances[*].private_ip)
+  bastion_ip     = data.oci_bastion_bastion.vpn.private_endpoint_ip_address
+  vpn_ip         = data.oci_core_vnic.vpn.private_ip_address
 }
 
 resource "oci_core_security_list" "cms" {
@@ -77,6 +91,13 @@ resource "oci_core_security_list" "cms" {
     content {
       protocol    = "all"
       destination = egress_security_rules.value
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = can(cidrhost("${local.bastion_ip}/32", 0))
+      error_message = "Oracle gave no address for the Bastion, so nobody could sign in"
     }
   }
 }
