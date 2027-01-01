@@ -227,6 +227,8 @@ as prod mkdir /home/cms-prod/state/pending
 no "nor does it restart an image on trial" as prod /opt/cms/instance/cms-restart.sh
 as prod rmdir /home/cms-prod/state/pending
 yes "then it restarts" as prod /opt/cms/instance/cms-restart.sh
+# What `sudo runuser` gives on Oracle Linux, as the runbook's commands use it.
+yes "a command by hand finds the programs in /usr/local/bin" as prod env PATH=/sbin:/bin:/usr/sbin:/usr/bin /opt/cms/instance/cms-credentials.sh
 check "the token reaches Caddy" "${token[prod]}" "$(sudo runuser -u caddy -- cat /run/cms-tokens/prod/site)"
 check "one that is no token doesn't" "" "$(sudo runuser -u caddy -- cat /run/cms-tokens/prod/draft)"
 key=$(jq -r '."/cms/server/APP_KEYS"' "$fake/parameters/dev.json")
