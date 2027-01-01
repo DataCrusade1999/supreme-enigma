@@ -158,7 +158,21 @@ hostname. Pi-hole blocks ads for both, and a probe Lambda raises the
   template, `vpn-agent` (Python, tests in the CI `python` job) and the signing
   and deploy scripts. `terraform.yml` plans it on pull requests and applies
   it from `main`. CI holds no Oracle API key: each job swaps its GitHub token for a
-  session of about an hour. `vpn-terraform.yml` also tests it without credentials.
+  session of about an hour. `oracle-terraform.yml` also tests it without credentials.
+
+## CMS server
+
+A second Oracle VM in the same network runs three Strapi instances, for dev, stage and
+production, behind one Caddy (#671). The site doesn't read from it yet. Design:
+`docs/superpowers/specs/2026-12-16-strapi-cms-design.md`; operations: `docs/runbooks/cms.md`.
+
+- Each instance has its own Linux user, rootless container, SQLite database and AWS
+  account. It signs in to AWS with IAM Roles Anywhere, as the VPN server does, and keeps
+  pictures in that account's S3 bucket, shown through CloudFront.
+- The internet reaches only `GET /api/*`, with a token. The admin panel answers only to
+  the VPN server's address, and this server can't open connections to the VPN server.
+- `infra/cms/` is planned and applied like `infra/vpn/`. Each instance pulls its branch's
+  image itself, after checking its signatures; GitHub never signs in to the server.
 
 ## CI/CD
 
@@ -247,6 +261,7 @@ and for the BGM Extractor row.
 | VPN — VCN, internet gateway, security list, ephemeral IP, Bastion (**expected**) | no charge | $0 | ₹0 |
 | VPN — DynamoDB `bgm-looper-vpn` (**expected**) | provisioned 2 RCU / 2 WCU, production only, inside the 25/25 always-free allowance (per payer account, shared across the organization) | $0 | ₹0 |
 | VPN — IAM Roles Anywhere (**expected**) | no charge | $0 | ₹0 |
+| CMS — Oracle A1, 1 OCPU / 6 GB, 50 GB boot volume (**expected**, Always Free) | with the VPN's, all of the free Arm machines and 100 of 200 GB | $0 | ₹0 |
 | **Total** | | **$1.09–$1.69** | **₹104–₹161** |
 
 The VPN rows were added in November 2026 from the design spec.

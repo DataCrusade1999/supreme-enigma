@@ -82,7 +82,7 @@ locals {
   cloud_config = {
     # LF line endings, so a plan on Windows makes the same bytes as one on Linux.
     write_files = [for f in local.files : merge(f, { content = replace(f.content, "\r\n", "\n"), owner = "root:root" })]
-    runcmd      = [["/usr/local/sbin/cms-bootstrap.sh", local.bastion_ip]]
+    runcmd      = [["/usr/local/sbin/cms-bootstrap.sh"]]
   }
 
   # JSON is YAML, and needs no care with indentation or quotes. Compressed once as a whole:

@@ -74,8 +74,8 @@ run "first_boot" {
   }
 
   assert {
-    condition     = local.cloud_config.runcmd == [["/usr/local/sbin/cms-bootstrap.sh", "10.0.0.99"]]
-    error_message = "the bootstrap needs the Bastion's address, or nobody gets in"
+    condition     = local.cloud_config.runcmd == [["/usr/local/sbin/cms-bootstrap.sh"]]
+    error_message = "first boot has to run the bootstrap"
   }
 }
 
