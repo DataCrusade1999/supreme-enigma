@@ -7,6 +7,12 @@ git tags / GitHub Releases cut automatically by the `release` job in
 
 ## [Unreleased]
 
+### Changed
+
+- The VPN server's Terraform is planned on pull requests and applied from `main` by GitHub
+  Actions, which signs in to Oracle without an API key. It no longer needs the owner's
+  machine (#673).
+
 ## [1.25.1] - 2026-12-28
 
 ### Changed

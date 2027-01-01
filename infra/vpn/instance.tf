@@ -1,5 +1,5 @@
 data "oci_core_images" "ol9" {
-  compartment_id           = var.compartment_id
+  compartment_id           = local.compartment_id
   operating_system         = "Oracle Linux"
   operating_system_version = "9"
   shape                    = "VM.Standard.A1.Flex"
@@ -8,8 +8,8 @@ data "oci_core_images" "ol9" {
 }
 
 resource "oci_core_instance" "vpn" {
-  compartment_id      = var.compartment_id
-  availability_domain = var.availability_domain
+  compartment_id      = local.compartment_id
+  availability_domain = data.aws_ssm_parameter.terraform["oci_availability_domain"].insecure_value
   display_name        = "vpn"
   shape               = "VM.Standard.A1.Flex"
 
@@ -30,7 +30,7 @@ resource "oci_core_instance" "vpn" {
   }
 
   metadata = {
-    ssh_authorized_keys = var.ssh_public_key
+    ssh_authorized_keys = data.aws_ssm_parameter.terraform["vpn_ssh_public_key"].insecure_value
     user_data           = base64encode(local.user_data)
   }
 

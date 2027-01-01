@@ -1,7 +1,7 @@
 name: VPN Terraform
 
-# Checks infra/vpn without credentials (#733). terraform.yml skips this stack: it is
-# planned and applied locally (docs/runbooks/vpn.md) until #673.
+# Checks infra/vpn without credentials (#733), with a plan against mocked providers.
+# terraform.yml makes the real plan (#673), but not for Dependabot's pull requests.
 on:
   pull_request:
     branches: [dev]
