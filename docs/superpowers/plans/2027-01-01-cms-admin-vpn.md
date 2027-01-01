@@ -86,9 +86,9 @@ Tasks 1 and 2 can be paused. Tasks 3 to 5 shouldn't be: until the accounts exist
 
 ### Task 3: Open the path on the live VPN server
 
-- [ ] **Step 1: Look first** (read-only): `ops.sh health --deep` passes; `pihole-FTL --config dns.hosts` is empty, or its entries go into `pihole.container`; the number of VPN devices, and that the dashboard says full tunnel with DNS `10.66.66.1`.
+- [ ] **Step 1: Look first** (read-only): `ops.sh health --deep` passes but for the two new checks (the CMS rule FAIL, the name WARN); `pihole-FTL --config dns.hosts` is empty, or its entries go into `pihole.container`; the number of VPN devices, and that the dashboard says full tunnel with DNS `10.66.66.1`.
 - [ ] **Step 2: Try the rule in memory only.** Add it without `--permanent`. From the owner's PC on the VPN, with the address pinned: `10.0.1.10:443` answers `/admin` with 200; `10.0.1.10:22` and `10.0.0.114:853` are refused. Expected: exactly that. If not, remove the rule and stop.
-- [ ] **Step 3: `ops.sh pihole install`** from the merged commit. DNS goes through the fallback for about a minute.
+- [ ] **Step 3: `ops.sh pihole install`** from the merged commit. DNS goes through the fallback for about a minute. Then `ops.sh cms install`, which brings `cms-restart.sh`.
 - [ ] **Step 4: Check.** `health --deep` passes with the two new lines; the three names give `10.0.1.10` on the VPN; ads are still blocked; the owner's phone still works without a change; off the VPN `/admin` is 404.
 - [ ] **To undo:** remove the rule from `wg-out` (runtime and `--permanent`), and run `ops.sh pihole install` from the commit before.
 

@@ -2,6 +2,8 @@
 # Shared by the scripts beside it. They run as one instance's user (cms-dev, cms-stage or
 # cms-prod), whose settings are in /etc/cms/<user>.env.
 set -euo pipefail
+# `sudo runuser` leaves /usr/local/bin out, and aws_signing_helper and cosign are there.
+export PATH=/usr/local/bin:$PATH
 
 user=$(id -un)
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

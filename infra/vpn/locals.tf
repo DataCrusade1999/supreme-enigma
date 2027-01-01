@@ -11,7 +11,7 @@ locals {
   agent_dir = "${path.module}/agent"
 
   # LF line endings, so an apply from Windows ships the same bytes as one from Linux.
-  # dns_stats.py would push user_data past the 32,000-byte limit; deploy-agent
+  # dns_stats.py is left out from when user_data had no room for it; deploy-agent
   # copies it to a rebuilt VM.
   agent_files = {
     for f in setsubtract(

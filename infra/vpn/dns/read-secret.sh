@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Print one Parameter Store value: read-secret /vpn/<name>. Run as root; it reads as the
 # agent, whose AWS role may read only /vpn/*. setup.sh installs it as
-# /usr/local/sbin/read-secret, for pihole/setup.sh too. It is here, not in pihole/,
-# because cloud-init embeds pihole/ and user_data is nearly at its size limit.
+# /usr/local/sbin/read-secret, for pihole/setup.sh too.
 set -euo pipefail
 
 runuser -u vpn-agent -- env HOME=/var/lib/vpn-agent AWS_CONFIG_FILE=/etc/vpn-agent/aws-config \

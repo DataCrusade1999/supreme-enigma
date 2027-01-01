@@ -46,8 +46,9 @@ has to say `10.0.1.10`. If it doesn't:
 - The old answer is still cached, for up to 5 minutes after connecting: `ipconfig /flushdns`.
 - The browser asks another DNS service: turn its "secure DNS" off.
 
-If `nslookup` is right and the page doesn't load, `scripts/ops.sh health --deep` checks the
-firewall rule on the VPN server.
+If `nslookup` is right and the page doesn't load, the device may send only some addresses
+through the VPN: a split tunnel needs `10.0.1.10/32` in the VPN dashboard's list.
+`scripts/ops.sh health --deep` checks the firewall rule on the VPN server.
 
 A forgotten password, as the instance's user on the server (`cms ssh`); it asks for both:
 

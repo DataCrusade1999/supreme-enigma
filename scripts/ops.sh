@@ -848,7 +848,7 @@ cms_token() ( # cms_token INSTANCE site|draft
   printf '{"Name":"%s","Type":"SecureString","Overwrite":true,"Value":"%s"}' "$name" "$token" >"$d/parameter.json"
   awsx "$1" rw ssm put-parameter --cli-input-json "file://$(native_path "$d/parameter.json")" >/dev/null ||
     die 1 "AWS did not store $name"
-  restart="cd / && sudo runuser -u cms-$1 -- env XDG_RUNTIME_DIR=/run/user/\$(id -u cms-$1) systemctl --user restart cms.service"
+  restart="cd / && sudo runuser -u cms-$1 -- /opt/cms/instance/cms-restart.sh"
   cms_run "$restart" </dev/null ||
     die 1 "$name is stored, but cms-$1 did not restart, so it isn't in use yet. In 'ops.sh cms ssh': $restart"
   ok "$1 has its '$2' token"

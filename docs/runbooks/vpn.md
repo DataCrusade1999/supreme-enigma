@@ -268,9 +268,10 @@ as bootstrap step 10. On a rebuilt VM dnsdist is not there yet, so the setup
 only starts an interim Unbound on `10.66.66.1:53` for VPN clients and stops;
 cloud-init does not fail. Run `ops.sh deploy-agent`, `ops.sh dns install` and
 then `ops.sh pihole install` (see [Rebuilt or fresh VM](#rebuilt-or-fresh-vm)).
-cloud-init's `user_data` is compressed once, as a whole, and may be 32,000 bytes. The `VPN Terraform checks` job fails a PR that goes over
+cloud-init's `user_data` is compressed once, as a whole: about 19,000 of Oracle's 32,000
+bytes. The `VPN Terraform checks` job fails a PR that takes it over 24,000
 (`infra/vpn/tests/user_data.tftest.hcl`).
-`vpn_agent/dns_stats.py` is left out of cloud-init to stay under the limit;
+`vpn_agent/dns_stats.py` isn't in cloud-init, from when there was no room;
 `deploy-agent.sh` installs it.
 
 Pi-hole also gives VPN devices the private address of the CMS server, `10.0.1.10`, for
@@ -443,8 +444,8 @@ carry VPN DNS, and restarts Unbound. Check it after a rebuild, before the three
 commands: `dig @10.66.66.1 example.com` from a VPN client answers, and
 `sudo ss -Htuln` on the VM shows Unbound on `10.66.66.1:53`.
 
-cloud-init also leaves out the agent's `dns_stats.py` (it would push
-`user_data` over its limit), so `deploy-agent` comes first. `pihole install`
+cloud-init also leaves out the agent's `dns_stats.py` (there was
+no room for it once), so `deploy-agent` comes first. `pihole install`
 refuses to run before `dns install`. Both read their secret from Parameter
 Store, so [First certificate](#first-certificate) comes before them.
 
