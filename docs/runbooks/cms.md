@@ -113,4 +113,4 @@ users and tokens; production's come back with its backup, and pictures are in S3
 
 Disable its trust anchor in that account's Roles Anywhere console (us-east-1), and make the
 same change in code, or the next apply turns it on again. Production's trust anchor is the
-VPN's too: disable the profile `bgm-looper-cms-instance` there instead.
+VPN's too: disable the profile `bgm-looper-cms` there instead.

@@ -83,6 +83,7 @@ ssh_settings() { # ssh_settings OPEN [HOST]
     # shellcheck disable=SC2034 # for the function eval brings in below
     VIA=auto SSH_KEY=$work/key CACHE_DIR=$work SSH_CFG=$work/cfg VPN_TUNNEL_IP=10.66.66.1 CMS_IP=10.0.1.10
     tcp_open() { [ "$1" = 10.66.66.1 ] && [ "$open" = yes ]; }
+    # shellcheck disable=SC2034 # for the same function
     bastion_session() { VM_IP=${1:-10.0.0.50} BASTION_SESSION=session BASTION_HOST=bastion; }
     bastion_quiet() { :; }
     die() { echo "die $*" >&2; exit "$1"; }
