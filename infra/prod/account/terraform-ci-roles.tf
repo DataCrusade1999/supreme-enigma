@@ -104,7 +104,8 @@ data "aws_iam_policy_document" "tf_apply_prod" {
     resources = [
       "${local.tf_state_bucket_arn}/shared/*",
       "${local.tf_state_bucket_arn}/envs/main/*",
-      "${local.tf_state_bucket_arn}/vpn/*", # infra/vpn, the Oracle stack (#673)
+      "${local.tf_state_bucket_arn}/vpn/*", # infra/vpn, on Oracle (#673)
+      "${local.tf_state_bucket_arn}/cms/*", # infra/cms, on Oracle (#873)
     ]
   }
   # The services the stacks manage, each limited to this project's resources (#401):

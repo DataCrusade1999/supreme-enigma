@@ -51,12 +51,12 @@ for (const [name, stored, secret] of [
 }
 
 // A home that already holds a session, so tf-as.sh skips the sign-in (oci-login.test.mjs covers it).
-function runVpn(command) {
+function runOracle(stack, command) {
   const home = mkdtempSync(join(tmpdir(), "tf-as-"));
   const session = join(home, ".oci/sessions/personal-oci");
   mkdirSync(session, { recursive: true });
   writeFileSync(join(session, "token"), "t");
-  const r = spawnSync("bash", ["-c", `${STUBS} bash .github/scripts/tf-as.sh vpn plan bash -c '${command}'`], {
+  const r = spawnSync("bash", ["-c", `${STUBS} bash .github/scripts/tf-as.sh ${stack} plan bash -c '${command}'`], {
     encoding: "utf8",
     env: {
       ...process.env,
@@ -72,19 +72,21 @@ function runVpn(command) {
   return r;
 }
 
-test("vpn: hides Oracle IDs on both streams and keeps them apart", () => {
-  const r = runVpn("echo out ocid1.vcn.oc1..a; echo err ocid1.vcn.oc1..b >&2");
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stdout.trim(), "out <ocid>");
-  assert.match(r.stderr, /^err <ocid>$/m);
-});
+for (const stack of ["vpn", "cms"]) {
+  test(`${stack}: hides Oracle IDs on both streams and keeps them apart`, () => {
+    const r = runOracle(stack, "echo out ocid1.vcn.oc1..a; echo err ocid1.vcn.oc1..b >&2");
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), "out <ocid>");
+    assert.match(r.stderr, /^err <ocid>$/m);
+  });
 
-test("vpn: passes the Vercel token in, masked", () => {
-  const r = runVpn('[ "$TF_VAR_vercel_api_token" = vercel-token ] && echo passed');
-  assert.equal(r.stdout.trim(), "passed", r.stderr);
-  assert.match(r.stderr, /^::add-mask::vercel-token$/m);
-});
+  test(`${stack}: passes the Vercel token in, masked`, () => {
+    const r = runOracle(stack, '[ "$TF_VAR_vercel_api_token" = vercel-token ] && echo passed');
+    assert.equal(r.stdout.trim(), "passed", r.stderr);
+    assert.match(r.stderr, /^::add-mask::vercel-token$/m);
+  });
 
-test("vpn: keeps the command's exit code, which says whether a plan has changes", () => {
-  for (const code of [0, 1, 2]) assert.equal(runVpn(`exit ${code}`).status, code);
-});
+  test(`${stack}: keeps the command's exit code, which says whether a plan has changes`, () => {
+    for (const code of [0, 1, 2]) assert.equal(runOracle(stack, `exit ${code}`).status, code);
+  });
+}

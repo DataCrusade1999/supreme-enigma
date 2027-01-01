@@ -192,6 +192,7 @@ updates:
       - /infra/stage/account
       - /infra/stage/app
       - /infra/vpn
+      - /infra/cms
     schedule:
       interval: monthly
     cooldown:

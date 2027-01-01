@@ -47,7 +47,7 @@ These would make it a failure even if it works:
 
 - Oracle Always Free and the `aws-org` quota guard: A1 up to 2 OCPUs and 12 GB per availability domain, 200 GB of block storage, no Object Storage, Logging, Notifications, Vault or backups. The quota guard is tenancy-wide. The VPN VM uses 1 OCPU / 6 GB and a 50 GB boot volume, which leaves exactly one more VM of 1 OCPU / 6 GB in the same availability domain.
 - The `personal-oci` user can manage only compartment `vpn` (`aws-org`, `oci/identity.tf`).
-- **Done for `infra/vpn/` on 2027-01-01 (#673):** CI signs in to Oracle as described here, and `infra/cms/` joins it once it exists. What follows is how it stood on 2026-12-16. CI has no Oracle credential today. Oracle sign-in is a browser session token, so `infra/vpn/` is planned and applied locally only. The owner is open to moving the Oracle stacks into GitHub Actions as long as security holds (2026-12-16). Oracle supports that without an Oracle API key: an Identity Propagation Trust in the identity domain exchanges GitHub's OIDC token for a short-lived OCI token, mapped by GitHub subject to a plan identity (pull requests and `dev`, read-only) and an apply identity (`main` only, scoped to the compartment). The documented exchange also sends an OAuth client secret, which is useless without a GitHub token matching the trust's rules. That covers `infra/vpn/` too and needs `aws-org` changes, so it is a separate change (#673, with the identity side in DataCrusade1999/aws-org#55). Until it lands, `infra/cms/` applies locally like `infra/vpn/`. Everything on the AWS and Vercel side goes into the CI-applied stacks either way.
+- **Done for `infra/vpn/` on 2027-01-01 (#673):** CI signs in to Oracle as described here, and plans and applies `infra/cms/` too (#873). What follows is how it stood on 2026-12-16. CI has no Oracle credential today. Oracle sign-in is a browser session token, so `infra/vpn/` is planned and applied locally only. The owner is open to moving the Oracle stacks into GitHub Actions as long as security holds (2026-12-16). Oracle supports that without an Oracle API key: an Identity Propagation Trust in the identity domain exchanges GitHub's OIDC token for a short-lived OCI token, mapped by GitHub subject to a plan identity (pull requests and `dev`, read-only) and an apply identity (`main` only, scoped to the compartment). The documented exchange also sends an OAuth client secret, which is useless without a GitHub token matching the trust's rules. That covers `infra/vpn/` too and needs `aws-org` changes, so it is a separate change (#673, with the identity side in DataCrusade1999/aws-org#55). Until it lands, `infra/cms/` applies locally like `infra/vpn/`. Everything on the AWS and Vercel side goes into the CI-applied stacks either way.
 - Each AWS account is separate, with no cross-account grant (#397). Each GitHub OIDC role trusts only its own branch.
 - The site sends `frame-ancestors 'none'` and `X-Frame-Options: DENY` on every response today.
 - GitHub Actions is free and unlimited on standard runners for public repositories, including the `ubuntu-24.04-arm` runners. `CLAUDE.md`'s "CI minutes" section dates from when minutes were scarce; this design doesn't depend on it changing.
@@ -96,9 +96,9 @@ These would make it a failure even if it works:
   - Ingress 443 from `0.0.0.0/0` (the public API).
   - Ingress 22 only from the existing Bastion's private endpoint address (`/32`), not the whole VPN subnet. The CMS reuses the existing Bastion.
   - Ingress 443 from the VPN VM's private address, for admin traffic from WireGuard clients (below).
-  - Egress to the internet (GHCR, AWS, Let's Encrypt). No egress to the VPN subnet; return traffic is allowed because security lists are stateful.
-- **Terraform**: a new stack, `infra/cms/`, with state in the prod account's state bucket, as `infra/vpn/` does; applied locally until the Oracle stacks move to CI (Constraints). It needs the VCN's ID and the Bastion's address from `infra/vpn/`; it reads them by name through OCI data sources or, once #668 lands, through published parameters, not through the VPN stack's state file.
-- **AWS identifiers on the VM**: each instance needs its account's trust anchor, profile and role ARNs before it can call AWS at all, and the dev and stage ARNs live in other accounts' state. `infra/cms/` takes all nine ARNs as non-secret input variables, copied from the `/bgm-looper/account/cms_*_arn` parameters each account stack publishes, and passes them to the VM in its first-boot data. It reads no other stack's state.
+  - Egress to the internet (GHCR, AWS, Let's Encrypt). No egress to the VPN subnet; return traffic is allowed because security lists are stateful. Oracle's rules can only allow, so this is eight ranges that leave out `10.0.0.0/8` (#873).
+- **Terraform**: a new stack, `infra/cms/`, with state in the prod account's state bucket, as `infra/vpn/` does; planned and applied by CI like it. It needs the VCN, the Bastion's address and the VPN VM's address from `infra/vpn/`, and finds them by name through OCI data sources, not through the VPN stack's state file.
+- **AWS identifiers on the VM**: each instance needs its account's trust anchor, profile and role ARNs before it can call AWS at all, and the dev and stage ARNs live in other accounts' state. `infra/cms/` reads production's three from the `/bgm-looper/account/cms_*_arn` parameters and has dev's and stage's six written in `locals.tf`, copied from theirs, because its role can't read those accounts (#873). None is a secret. It passes them to the VM in its first-boot data. It reads no other stack's state.
 
 ### Admin access over WireGuard
 
@@ -246,7 +246,7 @@ Stays in code:
 
 Oracle may reclaim the VM when it is idle. A rebuild:
 
-1. `terraform apply` in `infra/cms/` (local).
+1. The `Terraform` workflow's `cms` stack, from `main` (`docs/runbooks/cms.md`).
 2. The VM generates a key per instance; the owner signs the three certificates with the offline CA and places them through the Bastion. This step is manual, as it is for the VPN.
 3. The instances pull their verified images and read their secrets from Parameter Store.
 4. Prod restores the latest backup from `cms-backups/`; media is already in S3.
@@ -297,7 +297,7 @@ Made while writing; the owner can override any of them:
 - A public `/api/version` route that returns only the build key.
 - Caddy rejects API requests without the instance's exact token, with no rate limit, so a flood can slow editing but not the sites. Caddy also enforces that only the draft token can read drafts.
 - The content copy leaves out project configuration, and each instance sets its own webhook at start.
-- `infra/cms/` takes the AWS ARNs as input variables rather than reading other stacks' state.
+- `infra/cms/` has dev's and stage's AWS ARNs written in it rather than reading other stacks' state.
 - The CMS's AWS roles in the account stacks, its bucket, CloudFront and Vercel variables in the app stacks, all named `bgm-looper-cms-*`.
 - A new workflow for `cms/`, separate from `deploy.yml`, whose rollout check never gates a release.
 - Branch tags are moved one at a time per branch, always to the image of the branch's head.
