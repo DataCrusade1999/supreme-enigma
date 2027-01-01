@@ -192,13 +192,13 @@ done
 said="$(store "$good "$'\r' stage draft)" || fail "cms token fails (got: $said)"
 [ "$(jq -r '.Name, .Type, .Overwrite, .Value' <"$work/stored" | tr -d '\r' | xargs)" = "/cms/DRAFT_TOKEN SecureString true $good" ] || fail "cms token stores the token, trimmed"
 grep -q "^stage rw ssm put-parameter " "$work/aws" || fail "cms token uses the instance's own account ($(cat "$work/aws"))"
-grep -q "cms-stage .*restart cms.service" "$work/runs" || fail "cms token restarts the instance"
+grep -q "cms-stage .*/opt/cms/instance/cms-restart.sh" "$work/runs" || fail "cms token restarts the instance"
 grep -q "$good" <<<"$said" && fail "cms token shows the token"
 grep -q "$good" "$work/aws" "$work/runs" && fail "cms token puts the token in a command"
 if said="$(store "$good" prod site fail-aws)"; then fail "cms token reports success when AWS refuses"; fi
 [ ! -e "$work/runs" ] || fail "cms token restarts although nothing was stored"
 if said="$(store "$good" prod site fail-run)"; then fail "cms token reports success without a restart"; fi
-grep -q "is stored.*restart cms.service" <<<"$said" || fail "cms token says how to finish (got: $said)"
+grep -q "is stored.*cms-restart.sh" <<<"$said" || fail "cms token says how to finish (got: $said)"
 [ -z "$(ls -A "$work/tmp")" ] || fail "cms token leaves files behind"
 
 help="$(bash "$script" help 2>&1)"
