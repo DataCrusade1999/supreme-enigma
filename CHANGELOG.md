@@ -14,6 +14,8 @@ git tags / GitHub Releases cut automatically by the `release` job in
   creates it, `ops.sh cms` looks after it, and the site doesn't read from it yet (#873).
 - The `CMS image` workflow waits until the branch's server runs the new image, and fails if it
   doesn't within 15 minutes (#873).
+- Each CMS instance keeps at most two images, the running one and the last known good one with
+  the database from before the update, and prepares a new image before it stops the old (#873).
 
 ## [1.26.0] - 2027-01-01
 

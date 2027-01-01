@@ -754,6 +754,8 @@ for i in dev stage prod; do
   else
     say FAIL "$i: not healthy (ops.sh cms ssh -- sudo journalctl _UID=$(id -u "$u") -n 50)"
   fi
+  n=$(as "$u" podman images --quiet | sort -u | wc -l)
+  if [ "$n" -le 2 ]; then say OK "$i: $n of 2 images"; else say WARN "$i: $n images, and 2 are the most it should keep"; fi
   if [ -n "$refused" ]; then say WARN "$i: refused $refused, which did not get healthy"; fi
 done
 extra=$(sudo ss -Htuln 2>/dev/null | awk '{print $1 "/" $5}' | grep -vE '/(127\.[0-9.]+|\[::1\])(%[a-z0-9]+)?:' | grep -vE '^tcp/.*:(22|443)$' | sed -E 's#^(tcp|udp)/.*:([0-9]+)$#\2/\1#' | sort -u | paste -sd' ' -)

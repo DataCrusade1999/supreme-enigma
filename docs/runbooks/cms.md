@@ -71,6 +71,8 @@ sudo ausearch -m avc -ts boot             # SELinux
 - *can't read Parameter Store*, *AWS gave no usable credentials*: the certificate, or the
   role in `infra/modules/cms-identity`.
 - *has no signature from*: the image wasn't promoted. Get that branch's `CMS image` run green.
+- *couldn't delete image*, or `cms status` counts more than two images: an instance keeps the
+  one that runs and the last known good one, 2 GB each. `podman images`, as its user, lists them.
 - *doesn't get healthy*: the image is at fault, and the instance went back to the one before
   it. It won't try that image again until the branch has another, or you delete
   `state/refused` in the instance's home, as its user.
